@@ -30,7 +30,7 @@
     </div>
     <p v-else class="research-status__empty-source">未获得可验证来源</p>
 
-    <button v-if="research.retryable" class="research-status__retry" type="button" @click="$emit('retry')">重试研究</button>
+    <button v-if="showRetry && research.retryable" class="research-status__retry" type="button" @click="$emit('retry')">重试研究</button>
   </section>
 </template>
 
@@ -39,6 +39,7 @@ import { computed } from 'vue'
 
 const props = defineProps({
   research: { type: Object, required: true },
+  showRetry: { type: Boolean, default: true },
 })
 
 defineEmits(['retry'])

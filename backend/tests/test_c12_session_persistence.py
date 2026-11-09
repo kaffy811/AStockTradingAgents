@@ -56,14 +56,15 @@ class TestSessionServiceContract:
         db.get = AsyncMock(return_value=mock_session)
         from sqlalchemy import Result
         mock_result = MagicMock()
-        mock_result.scalars.return_value.all.return_value = [mock_msg]
+        mock_result.scalar_one_or_none.return_value = mock_session
+        mock_result.all.return_value = [(mock_msg, None)]
         db.execute = AsyncMock(return_value=mock_result)
 
         session, messages = await get_session_with_messages(db, mock_session.id, mock_session.user_id)
 
         assert session is not None
         assert len(messages) == 1
-        assert messages[0].tool_events == [{"name": "get_quote_tool", "status": "success", "detail": "OK"}]
+        assert messages[0].tool_events == [{"name": "get_quote_tool", "status": "success"}]
         assert messages[0].role == "assistant"
         assert messages[0].confirmation is None
 
@@ -104,7 +105,8 @@ class TestSessionServiceContract:
         db = AsyncMock()
         db.get = AsyncMock(return_value=mock_session)
         mock_result = MagicMock()
-        mock_result.scalars.return_value.all.return_value = [mock_msg]
+        mock_result.scalar_one_or_none.return_value = mock_session
+        mock_result.all.return_value = [(mock_msg, None)]
         db.execute = AsyncMock(return_value=mock_result)
 
         _, messages = await get_session_with_messages(db, mock_session.id, mock_session.user_id)

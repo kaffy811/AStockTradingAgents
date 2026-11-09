@@ -98,7 +98,7 @@ python -m compileall backend/app -q
 
 ## 四、Docker Compose 部署
 
-### 4.1 首次部署
+### 4.1 隔离开发项目初始化
 
 ```bash
 # 在项目根目录
@@ -123,19 +123,12 @@ docker compose up -d backend frontend
 
 访问 `http://localhost`（Nginx 在 80 端口提供服务）。
 
-### 4.2 后续更新部署
+### 4.2 生产发布与恢复
+
+使用 [固定镜像与发布清单](deployment_docker.md#d2-f-私有候选发布门禁)。正常发布及迁移后的显式续跑使用同一入口。
 
 ```bash
-git pull
-docker compose build
-docker compose run --rm migrate   # 仅当有新 migration 时必需
-docker compose up -d
-```
-
-### 4.3 日常重启（无代码/schema 变更）
-
-```bash
-docker compose up -d
+bash scripts/deploy_smoke_check.sh /absolute/path/release-manifest.json
 ```
 
 ### 4.4 服务架构
@@ -229,23 +222,9 @@ CORS_ORIGINS=https://yourdomain.com,http://localhost
 
 ## 七、部署验证
 
-### 快速验证（推荐）
+### 生产验证
 
-```bash
-# 运行完整的 Docker Deploy Smoke Check
-chmod +x scripts/deploy_smoke_check.sh
-./scripts/deploy_smoke_check.sh
-```
-
-该脚本自动检查：
-1. Docker / docker compose 版本
-2. `.env` 存在且无 placeholder 值
-3. `docker compose config` 验证
-4. 镜像构建
-5. Redis healthcheck
-6. Alembic migration
-7. 后端健康检查
-8. 前端 bundle 无硬编码 `localhost:8000`
+由 [发布清单门禁](deployment_docker.md#d2-f-私有候选发布门禁) 执行迁移版本核对、私有候选严格就绪、真实认证、切流和回切验证。以下命令用于隔离开发诊断。
 
 ### 手动验证
 

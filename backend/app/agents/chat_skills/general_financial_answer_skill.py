@@ -46,7 +46,7 @@ _ACTION_OR_COMPARE_INTENT = re.compile(
     re.IGNORECASE,
 )
 _FINANCIAL_SIGNAL = re.compile(
-    r"股票|股价|行情|价格|走势|技术|K线|成交量|涨跌|表现|公司|行业|板块|资金|"
+    r"股票|股价|行情|报价|价格|走势|技术|K线|成交量|涨跌|表现|公司|行业|板块|资金|"
     r"财报|年报|季报|中报|半年报|营收|利润|现金流|毛利率|估值|PE|PB|ROE|分红|盈利|基本面|市场|研究|分析|"
     r"\b\d{6}\b|\b[A-Z]{1,5}\b|茅台|贵州茅台|宁德时代|中船特气|紫金矿业|腾讯|阿里|美团|苹果|英伟达|特斯拉",
     re.IGNORECASE,
@@ -219,6 +219,21 @@ class GeneralFinancialAnswerSkill(BaseSkill):
                 metadata={"routing_decision": {"action": decision.action, "reason": decision.reason}},
             )
 
+        from app.agents.chat_context_delta import canonical_subject
+        from app.services.security_entity_resolver import qualified_cn_codes
+
+        metadata = context.metadata or {}
+        security = canonical_subject(metadata.get("primary_entity"))
+        qualified = qualified_cn_codes(message) | qualified_cn_codes(decision.effective_query)
+        if metadata.get("ambiguity") or len(metadata.get("resolved_entities") or []) > 1 or (
+            qualified and (security is None or qualified != {security.ts_code})
+        ):
+            return SkillResult(
+                ok=False, skill_name=self.name,
+                answer="请核对交易所后缀并指定一只证券。" + _DISCLAIMER,
+                data={"status": "clarification_required", "error_code": "SECURITY_CLARIFICATION_REQUIRED"},
+            )
+        verified_facts: list[dict] = []
         # ── Route through FinancialAgent for real tool calls + streaming ──────
         try:
             from app.agents.financial_agent import FinancialAgent
@@ -232,14 +247,16 @@ class GeneralFinancialAnswerSkill(BaseSkill):
                 output_language=context.output_language,
                 event_callback=context.event_callback,
                 timeout_seconds=40.0,
+                **({"security": security} if security is not None else {}),
             )
             answer = response.answer_text
+            verified_facts = getattr(response, "verified_facts", []) or []
 
             # Record tool calls as tool events for audit trail
             for tc in response.tool_calls:
                 events.append(self._tool_event(
                     tc.tool_name,
-                    tc.result_summary or "",
+                    "",
                     "success" if tc.status == "success" else "error",
                 ))
 
@@ -266,6 +283,7 @@ class GeneralFinancialAnswerSkill(BaseSkill):
             answer=answer,
             tool_events=events,
             cards=cards,
+            data={"verified_facts": verified_facts},
             metadata={"routing_decision": {"action": decision.action, "reason": decision.reason}},
         )
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 
 from app.agents.chat_skills.base import BaseSkill, SkillContext, SkillResult
+from app.agents.bilingual_query import routing_query
 from app.agents.financial_safety_postprocessor import sanitize_financial_answer
 from app.agents.chat_skills.spec_loader import (
     check_skill_available,
@@ -126,6 +127,7 @@ class SkillRegistry:
 
     def select_skill(self, message: str, context: SkillContext) -> BaseSkill | None:
         """Return the first enabled+available skill that can handle the message."""
+        message = routing_query(message)
         for skill in self._skills:
             if not self.is_skill_enabled(skill.name):
                 continue
@@ -158,6 +160,7 @@ class SkillRegistry:
     # ── Run ───────────────────────────────────────────────────────────────────
 
     async def run(self, message: str, context: SkillContext) -> SkillResult | None:
+        message = routing_query(message)
         skill = self.select_skill(message, context)
         if skill is None:
             return None

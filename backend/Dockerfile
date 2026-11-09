@@ -6,6 +6,9 @@
 
 FROM python:3.12-slim
 
+ARG DEPLOYMENT_SHA=unknown
+LABEL org.opencontainers.image.revision=$DEPLOYMENT_SHA
+
 # Install uv (pinned version for reproducibility)
 COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /usr/local/bin/uv
 

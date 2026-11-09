@@ -134,8 +134,12 @@
               <ChatConfirmationCard
                 v-if="msg.confirmation"
                 :confirmation="msg.confirmation"
+                :disabled="isSending"
+                :pending="msg.confirmationPending"
+                :uncertain="msg.confirmationUncertain"
                 @confirm="(c) => $emit('confirm', msg.id, c)"
                 @cancel="(c) => $emit('cancel', msg.id, c)"
+                @refresh="$emit('refresh-confirmation', msg.id)"
               />
 
               <!-- Result card -->
@@ -156,7 +160,7 @@
               <ChatResearchStatusCard
                 v-if="msg.research"
                 :research="msg.research"
-                @retry="$emit('retry-ai', msg.id)"
+                :show-retry="false"
               />
 
               <!-- C29.1.6: Data quality card — debug only -->
@@ -177,8 +181,9 @@
           </div>
 
           <!-- C29.2.1: action bar — copy always; retry only for latest assistant msg -->
-          <div v-if="!msg.isStreaming && msg.content" class="msg-action-bar msg-action-bar--ai">
+          <div v-if="!msg.isStreaming && (msg.content || msg.clientTurnId)" class="msg-action-bar msg-action-bar--ai">
             <button
+              v-if="msg.content"
               class="msg-action-btn"
               @click="onCopy(msg.id, msg.content)"
               :title="t('chat_copy')"
@@ -187,12 +192,23 @@
               <span v-else>{{ t('chat_copy') }}</span>
             </button>
             <button
-              v-if="msg.id === latestAssistantMsgId && (!msg.research || msg.research.retryable)"
+              v-if="msg.clientTurnId && msg.turnState !== 'completed'"
               class="msg-action-btn"
-              :disabled="isSending"
+              :disabled="isSending || msg.recovering"
               @click="$emit('retry-ai', msg.id)"
-              :title="t('chat_retry')"
-            >{{ t('chat_retry') }}</button>
+            >{{ t('chat_restore_turn') }}</button>
+            <button
+              v-if="msg.turnState === 'not_registered' && allowTurnResend"
+              class="msg-action-btn"
+              :disabled="isSending || msg.recovering"
+              @click="$emit('resend-turn', msg.id)"
+            >{{ t('chat_resend_turn') }}</button>
+            <button
+              v-if="msg.id === latestAssistantMsgId && msg.turnState !== 'running' && (!msg.research || msg.research.retryable)"
+              class="msg-action-btn"
+              :disabled="isSending || msg.recovering"
+              @click="$emit('regenerate-ai', msg.id)"
+            >{{ t('chat_regenerate') }}</button>
           </div>
         </template>
 
@@ -226,11 +242,12 @@ import {
 const props = defineProps({
   messages:     { type: Array,   default: () => [] },
   isSending:    { type: Boolean, default: false },
+  allowTurnResend: { type: Boolean, default: false },
   // C32.3: id of the message currently being highlighted by ConversationMarkers
   highlightedId: { type: String, default: null },
 })
 
-const emit = defineEmits(['confirm', 'cancel', 'action', 'edit-user', 'retry-ai', 'select-candidate'])
+const emit = defineEmits(['confirm', 'cancel', 'refresh-confirmation', 'action', 'edit-user', 'retry-ai', 'resend-turn', 'regenerate-ai', 'select-candidate'])
 
 const { t } = useI18n()
 const listRef = ref(null)

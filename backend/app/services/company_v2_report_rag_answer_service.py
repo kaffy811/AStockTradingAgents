@@ -36,6 +36,8 @@ def _sentences(text: str) -> list[str]:
 
 
 def _best_sentences(excerpt: str, question: str, limit: int = 3) -> list[str]:
+    from app.agents.bilingual_query import routing_query
+    question = routing_query(question)
     keywords = [
         "营业收入", "归属于上市公司股东的净利润", "净利润", "经营活动产生的现金流量净额",
         "现金流", "风险", "前五名客户", "销售额占比", "主营业务", "主要业务", "利润保证",

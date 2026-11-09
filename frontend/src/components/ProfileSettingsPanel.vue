@@ -132,6 +132,7 @@
         <select
           class="psp-select"
           :value="settings.report_language || 'zh-CN'"
+          :disabled="settings.language === 'en-US'"
           @change="patch('report_language', $event.target.value)"
         >
           <option value="zh-CN">{{ t('lang_zh_cn') }}</option>

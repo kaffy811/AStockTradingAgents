@@ -163,6 +163,14 @@ npm run dev                  # http://localhost:3001
 
 ## Docker 部署
 
+生产发布统一走 [固定镜像与发布清单](docs/deployment_docker.md#d2-f-私有候选发布门禁)。
+
+```bash
+bash scripts/deploy_smoke_check.sh /absolute/path/release-manifest.json
+```
+
+### 隔离开发项目初始化
+
 ```bash
 cp .env.example .env
 # 填写 DATABASE_URL, SECRET_KEY, DEEPSEEK_API_KEY

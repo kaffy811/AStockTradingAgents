@@ -194,7 +194,7 @@ def _parse_quote(raw: str, symbol: str, market: str) -> dict:
     amount = _parse_cn_amount(fields) if market == "CN" else _parse_hk_amount(fields)
 
     return {
-        "symbol":     _ss(fields, 2) or symbol,
+        "symbol":     _ss(fields, 2),
         "name":       _ss(fields, 1),
         "price":      price,
         "prev_close": prev_close,
@@ -244,7 +244,7 @@ class TencentQuoteProvider(BaseStockDataProvider):
                 f"Tencent quote 请求失败 [{market}/{symbol}]: {exc}"
             ) from exc
 
-        match = re.search(r'"([^"]*)"', text)
+        match = re.search(rf'\bv_{re.escape(t_sym)}\s*=\s*"([^"]*)"', text)
         if not match:
             raise RuntimeError(
                 f"Tencent quote 响应格式异常 [{market}/{symbol}]: {text[:120]!r}"

@@ -19,12 +19,23 @@ Tests:
 from __future__ import annotations
 
 import asyncio
+import hashlib
+from io import BytesIO
 import pytest
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch, mock_open
+from pypdf import PdfWriter
 
 
 # ── Helper: mock ReportDocument ───────────────────────────────────────────────
+
+def _pdf_bytes() -> bytes:
+    writer = PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    target = BytesIO()
+    writer.write(target)
+    return target.getvalue()
+
 
 def _mock_doc(
     report_id=1,
@@ -123,10 +134,16 @@ async def test_download_already_downloaded(tmp_path):
     from app.services.report_pdf_download_service import ReportPdfDownloadService
 
     existing_file = tmp_path / "existing.pdf"
-    existing_file.write_bytes(b"%PDF-1.4 mock content")
+    content = _pdf_bytes()
+    existing_file.write_bytes(content)
 
     svc = ReportPdfDownloadService(download_dir=tmp_path)
-    doc = _mock_doc(download_status="downloaded", local_path=str(existing_file))
+    doc = _mock_doc(
+        pdf_url="https://static.cninfo.com.cn/finalpage/test.PDF",
+        download_status="downloaded",
+        local_path=str(existing_file),
+        file_sha256=hashlib.sha256(content).hexdigest(),
+    )
     db = _mock_db_with_doc(doc)
     result = await svc.download(1, db)
     assert result["status"] == "exists"
@@ -196,10 +213,13 @@ async def test_download_success(tmp_path):
     from app.services.report_pdf_download_service import ReportPdfDownloadService
 
     svc = ReportPdfDownloadService(download_dir=tmp_path)
-    doc = _mock_doc()
+    existing_file = tmp_path / "existing.pdf"
+    existing_file.write_bytes(b"%PDF-1.4 unverified HTTP content")
+    doc = _mock_doc(download_status="downloaded", local_path=str(existing_file))
+    https_url = doc.pdf_url.replace("http://", "https://", 1)
     db = _mock_db_with_doc(doc)
 
-    pdf_content = b"%PDF-1.4 sample content for test"
+    pdf_content = _pdf_bytes()
     mock_resp = MagicMock()
     mock_resp.raise_for_status = MagicMock()
     mock_resp.headers = {"content-type": "application/pdf"}
@@ -214,11 +234,14 @@ async def test_download_success(tmp_path):
 
         result = await svc.download(1, db)
 
+    assert mock_client.get.await_args.args == (https_url,)
+    assert mock_cls.call_args.kwargs["follow_redirects"] is False
     assert result["status"] == "downloaded", f"Expected downloaded, got: {result}"
     assert result["file_size"] == len(pdf_content)
     assert result["sha256"]
     # Verify DB fields were set
     assert doc.download_status == "downloaded"
+    assert doc.pdf_url == https_url
     assert doc.file_sha256 == result["sha256"]
     assert doc.file_size == len(pdf_content)
 

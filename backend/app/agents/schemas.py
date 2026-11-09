@@ -97,4 +97,5 @@ class AgentResponse(BaseModel):
     thinking_steps: list[ThinkingStep] = []
     tool_calls: list[ToolCallRecord] = []
     final_answer: FinalAnswer
+    verified_facts: list[dict] = Field(default_factory=list)
     answer_text: str = ""  # Full markdown answer for existing answer_delta channel

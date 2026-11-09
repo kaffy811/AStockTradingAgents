@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+from app.agents.bilingual_query import routing_query
 
 
 SYSTEM_RULES = [
@@ -38,7 +39,7 @@ INVESTMENT_ADVICE_PATTERNS = [
 
 
 def classify_question(question: str) -> QuestionClassification:
-    q = (question or "").strip()
+    q = routing_query(question).strip()
     if not q:
         return QuestionClassification("insufficient_or_out_of_scope", True, "empty_question")
     if any(re.search(pattern, q) for pattern in INVESTMENT_ADVICE_PATTERNS):

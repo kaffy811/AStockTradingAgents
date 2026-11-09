@@ -9,21 +9,15 @@
 # PostgreSQL is NOT included here — continue using Supabase cloud (DATABASE_URL
 # in .env points to the Supabase Transaction Pooler endpoint).
 #
-# First deploy:
+# Isolated development project initialization:
 #   cp .env.example .env
 #   # Fill in DATABASE_URL, SECRET_KEY, DEEPSEEK_API_KEY
 #   docker compose up -d redis
 #   docker compose run --rm migrate
 #   docker compose up -d backend frontend
 #
-# Subsequent deploys (after code changes):
-#   git pull
-#   docker compose build
-#   docker compose run --rm migrate
-#   docker compose up -d
+# Subsequent releases use scripts/deploy_smoke_check.sh and an immutable manifest.
 #
-# Day-to-day restart (no schema changes):
-#   docker compose up -d
 
 services:
 
@@ -75,6 +69,8 @@ services:
       - REDIS_URL=redis://redis:6379
       - APP_ENV=production
       - DEBUG=false
+      - ENABLE_CREATE_ALL=false
+      - DYNAMIC_ENGLISH_MODE=off
       # Analysis Run Registry mode. Default: memory (in-process, single-worker only).
       # Set to redis for multi-worker / cross-process state sharing (M40-b).
       # Requires REDIS_URL to be reachable; Redis unavailable = fail-fast (HTTP 503).
@@ -88,6 +84,12 @@ services:
       # Expose port 8000 to other containers on the internal network only.
       # Do NOT add a "ports:" section here — traffic comes through Nginx.
       - "8000"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import json, sys, urllib.request; sys.exit(json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=5))['status'] != 'ready')"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
     depends_on:
       redis:
         condition: service_healthy
@@ -107,7 +109,8 @@ services:
     ports:
       - "80:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - internal
 

@@ -72,10 +72,9 @@ class ToolRegistry:
             result.started_at   = started_at
             await safe_emit(event_callback, "tool_completed", {
                 "tool_name": tool_name,
-                "status": "success",
-                "ok": True,
+                "status": "success" if result.ok else "failed",
+                "ok": result.ok,
                 "duration_ms": duration_ms,
-                "summary": result.summary or "",
                 "permission_level": tool.permission_level,
                 "source": "tool_registry",
             })

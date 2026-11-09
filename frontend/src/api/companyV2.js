@@ -1,5 +1,6 @@
 import { readJsonResponse } from './response.js'
 import { useAuthStore } from '../stores/auth.js'
+import { getSettings } from '../utils/settings.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000/api/v1'
 const API_ROOT = API_BASE.replace(/\/api\/v1\/?$/, '')
@@ -118,7 +119,7 @@ export function getCompanyV2ReportRagStatus(market, symbol, reportId) {
 export function queryCompanyV2ReportRag(market, symbol, reportId, body) {
   return v2Fetch(`/api/v2/company/${market}/${symbol}/reports/${reportId}/rag/query`, {
     method: 'POST',
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, ...(getSettings().language === 'en-US' ? { language: 'en' } : {}) }),
   })
 }
 

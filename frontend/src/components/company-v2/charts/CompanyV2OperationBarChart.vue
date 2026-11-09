@@ -11,6 +11,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../../utils/englishPresentation.js'
+
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { classifyRowsPeriod, extractXLabels, sortedRows } from '../../../utils/companyV2PeriodClassifier.js'
 
@@ -54,7 +56,7 @@ function render() {
   const xData = extractXLabels(sorted, pt)
   const colors = ['#6366f1', '#10b981', '#f59e0b', '#3b82f6']
   const useLog = hasScaleWarning.value
-  ec.setOption({
+  setLocalizedChartOption(ec, {
     tooltip: { trigger: 'axis' },
     legend: { data: metrics.map(m => m.label), top: 0, textStyle: { fontSize: 11 } },
     grid: { left: 55, right: 20, top: 35, bottom: 50 },

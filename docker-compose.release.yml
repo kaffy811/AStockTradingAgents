@@ -1,0 +1,32 @@
+# Private candidate. The release controller owns migration and proxy changes.
+services:
+  candidate-api:
+    image: ${RELEASE_BACKEND_IMAGE:?pinned backend image required}
+    env_file: ${RELEASE_CONFIG_FILE:?runtime config required}
+    environment:
+      APP_ENV: ${RELEASE_APP_ENV:?release environment required}
+      DEBUG: "false"
+      ENABLE_CREATE_ALL: "false"
+      DYNAMIC_ENGLISH_MODE: "off"
+      DEPLOYMENT_RELEASE_ID: ${RELEASE_ID:?release ID required}
+    networks:
+      default:
+        aliases: [backend]
+      dependencies: {}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import json, sys, urllib.request; sys.exit(json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=5))['status'] != 'ready')"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
+  frontend:
+    image: ${RELEASE_FRONTEND_IMAGE:?pinned frontend image required}
+    ports:
+      - "127.0.0.1:${RELEASE_PRIVATE_PORT:?private port required}:80"
+    depends_on:
+      candidate-api:
+        condition: service_healthy
+networks:
+  dependencies:
+    external: true
+    name: ${RELEASE_DEPENDENCY_NETWORK:?dependency network required}

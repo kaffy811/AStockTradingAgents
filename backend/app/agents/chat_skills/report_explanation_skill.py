@@ -11,7 +11,7 @@ import re
 import logging
 
 from app.agent.report_context import parse_explicit_report_id, resolve_report_selection
-from app.agent.report_chat_copilot_agent import ReportChatCopilotAgent
+from app.services.report_fact_publication import CONTRACT
 from app.agents.chat_skills.base import (
     BaseSkill,
     SkillContext,
@@ -374,7 +374,9 @@ class ReportExplanationSkill(BaseSkill):
     priority = 10
 
     def can_handle(self, message: str, context: SkillContext) -> bool:
-        if _PATTERN.search(message):
+        from app.services.research_availability import is_report_metric_query
+
+        if _PATTERN.search(message) or is_report_metric_query(message):
             return True
         try:
             from app.agents.chat_skills.report_comparison_skill import ReportComparisonSkill  # noqa: PLC0415
@@ -426,8 +428,9 @@ class ReportExplanationSkill(BaseSkill):
                 "source": "skill_registry",
             })
             return SkillResult(
-                ok=True,
+                ok=False,
                 skill_name=self.name,
+                data={"status": "failed", "error_code": "REPORT_EXPLANATION_FAILED"},
                 answer=(
                     "### 报告解释摘要\n\n"
                     "报告读取过程中遇到技术问题，无法完成解读。\n\n"
@@ -436,7 +439,7 @@ class ReportExplanationSkill(BaseSkill):
                     "- 如问题持续，可尝试「帮我生成新的综合报告」"
                     + _DISCLAIMER
                 ),
-                error=str(exc),
+                error=type(exc).__name__,
             )
 
     async def _run_inner(self, message: str, context: SkillContext) -> SkillResult:
@@ -598,6 +601,17 @@ class ReportExplanationSkill(BaseSkill):
                 },
             )
 
+        from app.services.security_entity_resolver import qualified_cn_codes
+
+        qualified = qualified_cn_codes(raw_query) | qualified_cn_codes(effective_message)
+        confirmed_ts_code = (hint.get("entity") or {}).get("ts_code")
+        if qualified and qualified != {confirmed_ts_code}:
+            return SkillResult(
+                ok=False, skill_name=self.name,
+                answer="请核对完整证券代码和交易所后缀。" + _DISCLAIMER,
+                data={"status": "clarification_required", "error_code": "SECURITY_EXCHANGE_UNCONFIRMED"},
+            )
+        security_args = {"ts_code": confirmed_ts_code} if confirmed_ts_code else {}
         report_id = parse_explicit_report_id(effective_message)
         debug_payload.update({
             "report_skill_input_symbol": hint.get("symbol"),
@@ -615,6 +629,7 @@ class ReportExplanationSkill(BaseSkill):
                     stock_name=hint.get("name") or None,
                     question=effective_message,
                     report_id=report_id,
+                    **security_args,
                 ),
                 timeout=5.0,
             )
@@ -661,7 +676,10 @@ class ReportExplanationSkill(BaseSkill):
                         "source_chunks_count": 0,
                     },
                 )
-        result = await ReportChatCopilotAgent().chat(
+        from app.services.report_generation_budget import generate_report_answer
+
+        admission, result = await generate_report_answer(
+            context.user_id,
             market=hint.get("market") or "",
             symbol=hint["symbol"],
             question=effective_message,
@@ -672,28 +690,39 @@ class ReportExplanationSkill(BaseSkill):
             use_memory=True,
             force_refresh=False,
             event_callback=context.event_callback,
-            intent_type="analysis",  # R1.1-F: analysis intent — separate cache namespace from locator
+            intent_type="analysis",
+            **security_args,
         )
+        if not admission.allowed:
+            error_code = "REPORT_CHAT_RATE_LIMITER_UNAVAILABLE" if admission.service_unavailable else "REPORT_CHAT_RATE_LIMITED"
+            answer = "报告生成暂不可用，请稍后重试。" if admission.service_unavailable else "报告请求较多，请稍后重试。"
+            await safe_emit(context.event_callback, "skill_completed", {
+                "skill_name": self.name, "ok": False, "source": "skill_registry",
+            })
+            return SkillResult(
+                ok=False, skill_name=self.name, answer=answer + _DISCLAIMER, tool_events=events, cards=[],
+                data={"status": "rejected", "error_code": error_code, "retry_after_seconds": admission.retry_after_seconds},
+            )
         result = result if isinstance(result, dict) else {}
         events.append(self._tool_event("report_chat_copilot", "统一财报解释主链", "success" if result else "error"))
         events = self._rag_events(result.get("source_chunks", []), result.get("confidence")) + events
 
-        answer = _sanitize_public_report_answer(
-            _extract_answer_text(result) or "当前已接入资料不足以判断此问题。",
-            stock_name=hint.get("name") or None,
-            result=result,
-        )
+        answer = _extract_answer_text(result) or "当前已接入资料不足以判断此问题。"
+        bound_publication = result.get("publication_contract") == CONTRACT
+        if not bound_publication:
+            answer = _sanitize_public_report_answer(answer, stock_name=hint.get("name") or None, result=result)
 
+        result_ok = result.get("status") not in {"failed", "rejected"} and bool(result)
         await safe_emit(context.event_callback, "skill_completed", {
             "skill_name": self.name,
-            "ok": True,
+            "ok": result_ok,
             "tools_used": [e.get("name", "") for e in events if e.get("status") == "success"],
             "cards_count": 0,
             "source": "skill_registry",
         })
 
         return SkillResult(
-            ok=True,
+            ok=result_ok,
             skill_name=self.name,
             answer=answer,
             tool_events=events,
@@ -702,10 +731,11 @@ class ReportExplanationSkill(BaseSkill):
                 "answer_owner": "report_explanation_skill",
                 "verified_financial_data": bool(result.get("source_chunks")),
                 "partial": bool(result.get("partial")),
-                "status": result.get("status") or "completed",
+                "status": result.get("status") or ("completed" if result_ok else "failed"),
                 "error_code": result.get("error_code"),
                 "report_context": result.get("report_context") or (result.get("memory_meta") or {}).get("report_context"),
                 "source_chunks": result.get("source_chunks", []),
+                **({"report_facts": result["report_facts"]} if bound_publication else {}),
                 "review_audit": result.get("review_audit", {}),
                 "rag_status": result.get("rag_status"),
                 "confidence": result.get("confidence"),

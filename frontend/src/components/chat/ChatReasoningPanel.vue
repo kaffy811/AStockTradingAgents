@@ -86,6 +86,7 @@
 </template>
 
 <script setup>
+import { isMarketDataTool } from '../../utils/chatEventNormalizer.js'
 import { ref, computed, reactive } from 'vue'
 
 const props = defineProps({
@@ -137,7 +138,12 @@ function _skillDisplayTitle(title, key) {
 const unifiedSteps = computed(() => {
   // If reasoningSteps populated (new normalizer path), use those + toolTrace
   // If only agentTrace (Phase 2E-2 direct path, e.g. no normalizer), fall back to agentTrace
-  const rs = (props.reasoningSteps ?? []).map(s => ({ ...s, _isStep: true }))
+  const rs = (props.reasoningSteps ?? []).map(step => ({
+    ...step,
+    summary: isMarketDataTool(step.key) ? '' : step.summary,
+    detail: isMarketDataTool(step.key) ? '' : step.detail,
+    _isStep: true,
+  }))
   const tt = (props.toolTrace ?? []).map(t => {
     const key = t.key ?? t.name
     // Apply Chinese title for skill steps
@@ -148,7 +154,7 @@ const unifiedSteps = computed(() => {
       key,
       title,
       status:    t.status,
-      summary:   t.summary ?? t.detail ?? '',
+      summary:   isMarketDataTool(key) ? '' : (t.summary ?? t.detail ?? ''),
       riskFlags: t.riskFlags ?? [],
       startedAt: t.startedAt ?? Date.now(),
       _isTool:   true,

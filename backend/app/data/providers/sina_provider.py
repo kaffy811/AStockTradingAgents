@@ -95,7 +95,7 @@ class SinaQuoteProvider(BaseStockDataProvider):
             ) from exc
 
         # 提取引号内数据：var hq_str_sh600519="...";
-        match = re.search(r'"([^"]*)"', text)
+        match = re.search(rf'\bhq_str_{re.escape(sina_sym)}\s*=\s*"([^"]*)"', text)
         if not match:
             raise RuntimeError(
                 f"Sina 响应格式异常 [{symbol}]: {text[:120]!r}"

@@ -1,24 +1,19 @@
 """Shared report selection and prompt-context helpers for report explanation chains."""
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
 
 from app.models.report_document import ReportDocument
-from app.services.report_document_classifier import KIND_ANNUAL_FULL, classify_report_document
+from app.services.report_document_classifier import (
+    KIND_ANNUAL_FULL, KIND_QUARTERLY, KIND_SEMI_ANNUAL_FULL, classify_report_document,
+)
+from app.services.report_period import ReportPeriod, canonical_report_type, parse_report_period
 
 
 FORMAL_REPORT_TYPES = ("annual", "semi", "semi_annual", "q1", "q3")
-
-_REPORT_ID_RE = re.compile(r"\breport_id\s*[=:：]?\s*(\d+)\b", re.IGNORECASE)
-# Use digit-boundary lookarounds instead of \b: Chinese chars are \w in Python
-# Unicode mode so \b fails between CJK text and ASCII digits (e.g. "茅台2024年").
-_YEAR_RE = re.compile(r"(?<!\d)(20\d{2})(?!\d)\s*(?:年|年度)?")
-_PERIOD_RE = re.compile(r"(?<!\d)(20\d{2})[-/](0[1369]|12)[-/](3[01]|30)(?!\d)")
-
 
 @dataclass(frozen=True)
 class ReportSelection:
@@ -69,44 +64,19 @@ class ReportSelection:
 
 
 def parse_explicit_report_id(text: str) -> int | None:
-    match = _REPORT_ID_RE.search(text or "")
-    if not match:
-        return None
-    try:
-        return int(match.group(1))
-    except ValueError:
-        return None
+    return parse_report_period(text).report_id
 
 
 def parse_explicit_year(text: str) -> int | None:
-    period = _PERIOD_RE.search(text or "")
-    if period:
-        return int(period.group(1))
-    match = _YEAR_RE.search(text or "")
-    if not match:
-        return None
-    return int(match.group(1))
+    return parse_report_period(text).year
 
 
 def parse_explicit_period(text: str) -> str | None:
-    match = _PERIOD_RE.search(text or "")
-    return match.group(0).replace("/", "-") if match else None
+    return parse_report_period(text).period_end
 
 
 def parse_explicit_report_type(text: str, report_types: list[str] | None = None) -> str | None:
-    normalized = [str(item).strip() for item in (report_types or []) if str(item).strip()]
-    if normalized:
-        return normalized[0]
-    text = text or ""
-    if "年报" in text or "年度报告" in text:
-        return "annual"
-    if "半年报" in text or "中报" in text or "半年度报告" in text:
-        return "semi"
-    if "一季报" in text or "第一季度" in text:
-        return "q1"
-    if "三季报" in text or "第三季度" in text:
-        return "q3"
-    return None
+    return parse_report_period(text, report_types=report_types).report_type
 
 
 def latest_memory_report_id(memory_turns: list[dict] | None) -> int | None:
@@ -124,11 +94,9 @@ def latest_memory_report_id(memory_turns: list[dict] | None) -> int | None:
 def _ts_code_for(market: str, symbol: str) -> str:
     if "." in symbol:
         return symbol.upper()
-    market = (market or "CN").upper()
-    if market == "CN":
-        suffix = "SH" if symbol.startswith(("6", "9")) else "SZ"
-        return f"{symbol}.{suffix}"
-    return symbol.upper()
+    from app.services.security_entity_resolver import ts_code_for
+
+    return ts_code_for((market or "CN").upper(), symbol)
 
 
 def _empty_selection(*, market: str, symbol: str, reason: str, error: str, stock_name: str | None = None) -> ReportSelection:
@@ -190,30 +158,23 @@ def _formal_stmt(ts_code: str):
     )
 
 
-def _is_formal_doc_for_question(doc: ReportDocument, explicit_type: str | None = None) -> bool:
+def _is_formal_doc_for_question(doc: ReportDocument, period: ReportPeriod) -> bool:
+    if not period.matches(doc.report_year, doc.report_type, doc.period_end, report_id=doc.id):
+        return False
     classification = classify_report_document(doc.title, report_type=doc.report_type, category=doc.source)
-    requested_type = explicit_type or doc.report_type
-    if requested_type == "annual":
-        return classification.report_document_kind == KIND_ANNUAL_FULL
-    return classification.report_document_kind in {KIND_ANNUAL_FULL, "semi_annual_full", "quarterly"}
+    expected_kind = {
+        "annual": KIND_ANNUAL_FULL, "semi": KIND_SEMI_ANNUAL_FULL,
+        "q1": KIND_QUARTERLY, "q3": KIND_QUARTERLY,
+    }.get(canonical_report_type(doc.report_type))
+    return classification.report_document_kind == expected_kind
 
 
-def _first_formal_doc(docs: list[ReportDocument], explicit_type: str | None = None) -> ReportDocument | None:
-    for doc in docs:
-        if _is_formal_doc_for_question(doc, explicit_type):
-            return doc
-    return None
-
-
-def _scalars_to_formal_doc(scalars: Any, explicit_type: str | None = None) -> ReportDocument | None:
-    if hasattr(scalars, "all"):
-        docs = scalars.all()
-        if isinstance(docs, (list, tuple)):
-            return _first_formal_doc(list(docs), explicit_type)
-    doc = scalars.first() if hasattr(scalars, "first") else None
-    if doc is not None and _is_formal_doc_for_question(doc, explicit_type):
-        return doc
-    return None
+def _scalars_to_formal_doc(scalars: Any, period: ReportPeriod, ts_code: str) -> ReportDocument | None:
+    docs = scalars.all() if hasattr(scalars, "all") else None
+    if not isinstance(docs, (list, tuple)):
+        docs = [scalars.first()]
+    return next((doc for doc in docs if doc is not None and doc.ts_code == ts_code
+                 and _is_formal_doc_for_question(doc, period)), None)
 
 
 async def resolve_report_selection(
@@ -221,6 +182,7 @@ async def resolve_report_selection(
     db: Any,
     market: str,
     symbol: str,
+    ts_code: str | None = None,
     stock_name: str | None = None,
     question: str,
     report_id: int | None = None,
@@ -246,13 +208,16 @@ async def resolve_report_selection(
         )
 
     market = market.upper()
-    ts_code = _ts_code_for(market, symbol)
-    explicit_report_id = report_id or parse_explicit_report_id(question)
-    explicit_year = (years or [None])[0] or parse_explicit_year(question)
-    explicit_period = parse_explicit_period(question)
-    explicit_type = parse_explicit_report_type(question, report_types)
+    ts_code = ts_code or _ts_code_for(market, symbol)
+    period = parse_report_period(question, years=years, report_types=report_types, report_id=report_id)
     memory_report_id = latest_memory_report_id(memory_turns)
+    if period.conflict:
+        return _empty_selection(
+            market=market, symbol=symbol, stock_name=stock_name,
+            reason="explicit_period_conflict", error="报告期、报告类型或报告 ID 存在冲突，请指定一份报告。",
+        )
 
+    explicit_report_id = period.report_id
     if explicit_report_id is not None:
         result = await db.execute(select(ReportDocument).where(ReportDocument.id == int(explicit_report_id)))
         doc = result.scalars().first()
@@ -272,25 +237,32 @@ async def resolve_report_selection(
                 reason="explicit_report_id_mismatch",
                 error=f"report_id={explicit_report_id} 不属于 {market}/{symbol}，不能混用其他公司的报告。",
             )
+        if not _is_formal_doc_for_question(doc, period):
+            return _empty_selection(
+                market=market, symbol=symbol, stock_name=stock_name,
+                reason="explicit_report_period_mismatch", error="指定报告 ID 与请求的报告期或类型不一致。",
+            )
         return _from_doc(doc, market=market, symbol=symbol, stock_name=stock_name, reason="explicit_report_id")
 
-    if explicit_year or explicit_period:
+    if period.year or period.period_end or period.report_type:
         stmt = _formal_stmt(ts_code)
-        if explicit_year:
-            stmt = stmt.where(ReportDocument.report_year == int(explicit_year))
-        if explicit_period:
-            stmt = stmt.where(ReportDocument.period_end == explicit_period)
-        if explicit_type:
-            stmt = stmt.where(ReportDocument.report_type == explicit_type)
+        if period.year:
+            stmt = stmt.where(ReportDocument.report_year == period.year)
+        if period.period_end:
+            stmt = stmt.where(ReportDocument.period_end == period.period_end)
+        if period.report_type == "semi":
+            stmt = stmt.where(ReportDocument.report_type.in_(("semi", "semi_annual")))
+        elif period.report_type:
+            stmt = stmt.where(ReportDocument.report_type == period.report_type)
         stmt = stmt.order_by(
             ReportDocument.period_end.desc().nullslast(),
             ReportDocument.disclosure_date.desc().nullslast(),
             ReportDocument.id.desc(),
         )
         result = await db.execute(stmt.limit(20))
-        doc = _scalars_to_formal_doc(result.scalars(), explicit_type)
+        doc = _scalars_to_formal_doc(result.scalars(), period, ts_code)
         if doc is None:
-            detail = f"{explicit_year or explicit_period}"
+            detail = period.period_end or period.year or period.report_type
             return _empty_selection(
                 market=market,
                 symbol=symbol,
@@ -313,7 +285,7 @@ async def resolve_report_selection(
         ReportDocument.id.desc(),
     )
     result = await db.execute(stmt.limit(20))
-    doc = _scalars_to_formal_doc(result.scalars(), None)
+    doc = _scalars_to_formal_doc(result.scalars(), period, ts_code)
     if doc is None:
         return _empty_selection(
             market=market,

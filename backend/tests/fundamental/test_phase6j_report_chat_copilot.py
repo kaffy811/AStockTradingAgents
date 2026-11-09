@@ -23,11 +23,14 @@ Phase 6J: 问财报 Chat Copilot — 16 tests
 from __future__ import annotations
 
 import asyncio
+import json
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+
+from tests.report_revision_fixtures import load_fixture_revision
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -74,8 +77,18 @@ def _make_selection(report_id: int = 1):
         period_end="2023-12-31",
         title="贵州茅台2023年年度报告",
         disclosure_date="2024-03-30",
+        source_url="https://static.cninfo.com.cn/example.pdf",
         selection_reason="latest_formal_report",
     )
+
+
+def _verified_cashflow(chunk_id: int) -> dict:
+    return _make_chunk(chunk_id, "2023年1—12月合并口径。单位：元 币种：人民币。经营活动现金流量净额120元。")
+
+
+async def _choose_fact(messages, **kwargs) -> str:
+    facts = json.loads(messages[-1]["content"])["facts"]
+    return json.dumps({"fact_ids": [facts[0]["fact_id"]]})
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -348,12 +361,23 @@ def test_api_code_parsing_us():
 async def test_hk_market_graceful_degradation():
     from fastapi.testclient import TestClient
     from app.main import app
+    from app.dependencies import get_current_user
+    from app.services.rate_limit_service import RateLimitResult
+    from types import SimpleNamespace
+    import uuid
 
     client = TestClient(app)
-    resp = client.post(
-        "/api/v1/stock/00700.HK/report-chat",
-        json={"question": "主营业务？"},
-    )
+    previous = dict(app.dependency_overrides)
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=uuid.uuid4())
+    try:
+        with patch("app.services.rate_limit_service.check_rate_limit", AsyncMock(return_value=RateLimitResult(True, 10, 100, 9, 99, None))):
+            resp = client.post(
+                "/api/v1/stock/00700.HK/report-chat",
+                json={"question": "主营业务？"},
+            )
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous)
     assert resp.status_code == 200
     data = resp.json()
     assert data["partial"] is True
@@ -514,19 +538,20 @@ async def test_pdf_question_uses_fast_path_without_rag_or_llm():
 async def test_llm_timeout_with_chunks_returns_evidence_fallback():
     from app.agent.report_chat_copilot_agent import ReportChatCopilotAgent
 
-    chunks = [_make_chunk(10, "营业收入和净利润相关报告片段。经营活动现金流量净额保持为正。")]
+    chunks = [_verified_cashflow(10)]
 
     async def fake_rag_query(*args, **kwargs):
         return _make_rag_result(chunks=chunks)
 
-    with patch("app.agent.report_chat_copilot_agent.resolve_report_selection", AsyncMock(return_value=_make_selection())), \
+    with patch("app.agent.report_chat_copilot_agent.load_verified_report", side_effect=load_fixture_revision), \
+        patch("app.agent.report_chat_copilot_agent.resolve_report_selection", AsyncMock(return_value=_make_selection())), \
         patch("app.services.report_rag_service.ReportRagService") as MockRag, \
         patch("app.llm.deepseek_client.DeepSeekClient") as MockLLM, \
         patch("app.core.config.settings") as mock_settings:
         mock_rag = MagicMock()
         mock_rag.query = fake_rag_query
         MockRag.return_value = mock_rag
-        MockLLM.return_value.chat = MagicMock(side_effect=asyncio.TimeoutError())
+        MockLLM.return_value.achat_flash = AsyncMock(side_effect=asyncio.TimeoutError())
         mock_settings.ai_enabled = True
         mock_settings.ai_api_key = "test"
         mock_settings.deepseek_model = "test-model"
@@ -543,7 +568,7 @@ async def test_llm_timeout_with_chunks_returns_evidence_fallback():
     assert result["status"] == "partial_success"
     assert result["error_code"] == "REPORT_LLM_TIMEOUT"
     assert "自动总结未完成" in result["answer"]
-    assert "经营活动现金流量净额保持为正" in result["answer"]
+    assert "经营活动产生的现金流量净额 120 元" in result["answer"]
     assert result["source_chunks"]
 
 
@@ -585,21 +610,22 @@ async def test_report_selection_cache_hit_skips_db_selection():
 async def test_rag_evidence_cache_hit_skips_rag_query():
     from app.agent.report_chat_copilot_agent import ReportChatCopilotAgent
 
-    chunks = [_make_chunk(88, "缓存中的财报证据片段。")]
+    from app.services.report_fact_publication import CONTRACT
+
+    chunks = [_verified_cashflow(88)]
 
     async def fake_cache_get(key):
         if "report_chat:evidence" in key:
-            return {"chunks": chunks, "rag_result": _make_rag_result(chunks=chunks), "rag_status": "mock"}
+            return {"publication_contract": CONTRACT, "chunks": chunks, "rag_result": _make_rag_result(chunks=chunks), "rag_status": "mock"}
         return None
 
-    with patch("app.agent.report_chat_copilot_agent.resolve_report_selection", AsyncMock(return_value=_make_selection())), \
+    with patch("app.agent.report_chat_copilot_agent.load_verified_report", side_effect=load_fixture_revision), \
+        patch("app.agent.report_chat_copilot_agent.resolve_report_selection", AsyncMock(return_value=_make_selection())), \
         patch("app.agent.report_chat_copilot_agent._cache_get_json", AsyncMock(side_effect=fake_cache_get)), \
         patch("app.services.report_rag_service.ReportRagService") as MockRag, \
         patch("app.llm.deepseek_client.DeepSeekClient") as MockLLM, \
-        patch("app.agent.fundamental_review_agent.FundamentalReviewAgent") as MockReview, \
         patch("app.core.config.settings") as mock_settings:
-        MockLLM.return_value.chat = MagicMock(return_value='{"answer":"基于缓存证据的回答","confidence":"medium","source_chunks":[]}')
-        MockReview.return_value.review = AsyncMock(return_value={"final": {"answer": "基于缓存证据的回答", "confidence": "medium"}, "status": "skipped"})
+        MockLLM.return_value.achat_flash = AsyncMock(side_effect=_choose_fact)
         mock_settings.ai_enabled = True
         mock_settings.ai_api_key = "test"
         mock_settings.deepseek_model = "test-model"
@@ -609,11 +635,12 @@ async def test_rag_evidence_cache_hit_skips_rag_query():
         result = await ReportChatCopilotAgent().chat(
             market="CN",
             symbol="600519",
-            question="主营业务是什么？",
+            question="经营活动现金流量净额是多少？",
             db=MagicMock(),
         )
 
-    assert result["answer"] == "基于缓存证据的回答"
+    assert result["status"] == "completed"
+    assert result["source_chunks"][0]["source_chunk_id"] == "pdf-p5"
     MockRag.assert_not_called()
 
 
@@ -624,16 +651,15 @@ async def test_indexed_report_uses_company_v2_fast_path_before_legacy_rag():
     selection = replace(_make_selection(), parsed=True, rag_status="indexed", chunk_count=211)
 
     async def fake_fast_path(**kwargs):
-        return _make_rag_result(chunks=[_make_chunk(99, "Company V2 indexed evidence")])
+        return _make_rag_result(chunks=[_verified_cashflow(99)])
 
-    with patch("app.agent.report_chat_copilot_agent.resolve_report_selection", AsyncMock(return_value=selection)), \
+    with patch("app.agent.report_chat_copilot_agent.load_verified_report", side_effect=load_fixture_revision), \
+        patch("app.agent.report_chat_copilot_agent.resolve_report_selection", AsyncMock(return_value=selection)), \
         patch("app.agent.report_chat_copilot_agent._query_indexed_report_db_evidence", AsyncMock(side_effect=fake_fast_path)) as mock_fast, \
         patch("app.services.report_rag_service.ReportRagService") as MockLegacyRag, \
         patch("app.llm.deepseek_client.DeepSeekClient") as MockLLM, \
-        patch("app.agent.fundamental_review_agent.FundamentalReviewAgent") as MockReview, \
         patch("app.core.config.settings") as mock_settings:
-        MockLLM.return_value.chat = MagicMock(return_value='{"answer":"indexed fast path answer","confidence":"medium","source_chunks":[]}')
-        MockReview.return_value.review = AsyncMock(return_value={"final": {"answer": "indexed fast path answer", "confidence": "medium"}, "status": "skipped"})
+        MockLLM.return_value.achat_flash = AsyncMock(side_effect=_choose_fact)
         mock_settings.ai_enabled = True
         mock_settings.ai_api_key = "test"
         mock_settings.deepseek_model = "test-model"
@@ -647,6 +673,7 @@ async def test_indexed_report_uses_company_v2_fast_path_before_legacy_rag():
             db=MagicMock(),
         )
 
-    assert result["answer"] == "indexed fast path answer"
+    assert result["status"] == "completed"
+    assert result["source_chunks"][0]["source_chunk_id"] == "pdf-p5"
     mock_fast.assert_called_once()
     MockLegacyRag.assert_not_called()

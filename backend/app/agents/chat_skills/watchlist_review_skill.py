@@ -16,6 +16,7 @@ from app.agents.chat_skills.base import (
     SkillResult,
     _DISCLAIMER,
 )
+from app.services.market_data_provenance import format_quote_snapshot, quote_freshness
 from app.agents.chat_events import safe_emit
 
 _PATTERN = re.compile(
@@ -103,18 +104,16 @@ class WatchlistReviewSkill(BaseSkill):
             )
             events.append(self._result_event(quote))
 
-            if quote.ok and quote.data:
-                price = quote.data.get("price", "—")
+            quote_text = format_quote_snapshot(quote.data) if quote.ok else ""
+            if quote_text:
                 chg = quote.data.get("change_pct", "—")
-                chg_dir = quote.data.get("change_dir", "flat")
-                direction = "↑" if chg_dir == "up" else ("↓" if chg_dir == "down" else "→")
-                line = f"- **{name}（{market}/{symbol}）** 当前价 {price}，涨跌 {direction}{chg}"
+                line = f"- **{name}（{market}/{symbol}）** {quote_text}"
                 # Flag significant movers as research hints
                 research_lines.append(line)
                 # Heuristic: flag large moves as potential research focus
                 try:
                     pct_val = float(str(chg).replace("%", "").replace("+", ""))
-                    if abs(pct_val) > 5:
+                    if abs(pct_val) > 5 and quote_freshness(quote.data) != "stale":
                         anomaly_lines.append(
                             f"- **{name}（{symbol}）** 涨跌幅 {chg}，建议关注异动原因"
                         )

@@ -11,6 +11,16 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
 
 
+def subtract_cumulative_cashflow(half_year: Decimal, first_quarter: Decimal) -> Decimal:
+    """Compute the quarter from already matched cumulative operating cashflows."""
+    return half_year - first_quarter
+
+
+def net_margin_percentage(profit: Decimal, revenue: Decimal) -> Decimal:
+    """Compute a ratio from already matched revenue and profit operands."""
+    return profit / revenue * Decimal("100")
+
+
 _NUMBER = r"(?<![\d,，.])([-+]?\d[\d,，]*(?:\.\d+)?)(?![\d,，.])"
 _DIRECT_LABELS = {
     "revenue": ("营业收入", "营业总收入"),
@@ -199,7 +209,7 @@ def build_report_derived_facts(
             denominator = _decimal(revenue["canonical_value"])
             numerator = _decimal(profit["canonical_value"])
             if numerator is not None and denominator not in {None, Decimal("0")}:
-                records.append(_record("net_margin", "ratio", [profit, revenue], numerator / denominator * Decimal("100"), "%"))
+                records.append(_record("net_margin", "ratio", [profit, revenue], net_margin_percentage(numerator, denominator), "%"))
 
     for metric in ("investing_cashflow", "financing_cashflow", "total_assets"):
         if not _metric_requested(question, metric):

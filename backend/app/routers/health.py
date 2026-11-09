@@ -12,11 +12,13 @@ from __future__ import annotations
 import importlib
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import async_engine, get_redis
+from app.core.release_readiness import readiness
 from app.core.runtime_reliability import runtime_reliability_snapshot
 
 log = logging.getLogger(__name__)
@@ -32,8 +34,9 @@ _APP_ENV = settings.app_env
 # ── /health ────────────────────────────────────────────────────────────────────
 
 @router.get("")
-async def health():
+async def health(response: Response):
     """Fast liveness probe — checks DB + Redis connectivity."""
+    response.headers["Cache-Control"] = "no-store"
     db_ok = False
     redis_ok = False
 
@@ -59,11 +62,26 @@ async def health():
         "app": settings.app_name,
         "version": _APP_VERSION,
         "env": _APP_ENV,
+        "release_id": settings.deployment_release_id,
         "db_status": "ok" if db_ok else "unavailable",
         "redis_status": "ok" if redis_ok else "unavailable",
         "data_mode": settings.data_mode,
         "report_rag_enabled": settings.enable_report_rag,
     }
+
+
+@router.get("/ready")
+async def health_ready() -> JSONResponse:
+    head, error = await readiness()
+    content: dict[str, str | bool | None] = {
+        "status": "unavailable" if error else "ready", "release_id": settings.deployment_release_id,
+    }
+    if error:
+        content["reason_code"] = error
+    else:
+        content["schema_version"] = head
+        content["report_rag_enabled"] = settings.enable_report_rag
+    return JSONResponse(content, status_code=503 if error else 200, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/runtime")

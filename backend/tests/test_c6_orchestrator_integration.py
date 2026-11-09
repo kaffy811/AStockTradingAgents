@@ -155,11 +155,11 @@ async def test_orchestrator_uses_skill_for_risk_first():
 
 @pytest.mark.asyncio
 async def test_orchestrator_uses_skill_for_industry():
-    """'哪些行业值得重点研究' → IndustryHotspotSkill."""
+    """The allowed heat-ranking intent still uses IndustryHotspotSkill."""
     with patch("app.agents.chat_orchestrator._registry.call", side_effect=[
         _ok_industry_hot()
     ]):
-        result = await process_message("哪些行业值得重点研究", DB, USER_ID)
+        result = await process_message("板块热度排行", DB, USER_ID)
     assert result.metadata.get("skill_name") == "industry_hotspot_skill"
 
 
@@ -212,7 +212,7 @@ async def test_skill_result_cards_preserved():
     with patch("app.agents.chat_orchestrator._registry.call", side_effect=[
         _ok_industry_hot()
     ]):
-        result = await process_message("行业热点有哪些", DB, USER_ID)
+        result = await process_message("板块热度排行", DB, USER_ID)
     # IndustryHotspotSkill adds cards from the industry hot tool
     assert result.metadata.get("skill_name") == "industry_hotspot_skill"
     assert isinstance(result.cards, list)

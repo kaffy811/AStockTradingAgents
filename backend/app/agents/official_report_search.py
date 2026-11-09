@@ -212,6 +212,8 @@ def parse_financial_analysis_intent(query: str) -> dict:
     """
     # Imports here to avoid circular import with financial_agent
     from app.agents.financial_agent import _detect_intent  # noqa: PLC0415
+    from app.agents.bilingual_query import routing_query
+    query = routing_query(query)
 
     base = _detect_intent(query)
     symbol  = base["symbol"]

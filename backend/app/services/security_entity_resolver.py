@@ -136,6 +136,12 @@ def normalize_security_text(text: str | None, *, strip_corp_suffix: bool = True,
     return value
 
 
+def qualified_cn_codes(query: str) -> set[str]:
+    """Read the exchange-qualified identifiers as written, without inferring an exchange."""
+    text = unicodedata.normalize("NFKC", query or "")
+    return {f"{match[1]}.{match[2].upper()}" for match in _TS_CODE_RE.finditer(text)}
+
+
 def _query_terms(text: str) -> list[str]:
     cleaned = _QUERY_NOISE_RE.sub(" ", str(text or ""))
     parts = re.split(r"[\s,，。:：;；、和与/\\()（）]+", cleaned)
@@ -150,6 +156,8 @@ def infer_exchange(market: str, symbol: str) -> str:
     market = (market or "").upper()
     symbol = str(symbol or "")
     if market == "CN":
+        if symbol.startswith("920"):
+            return "BSE"
         if symbol.startswith(("6", "5", "9")):
             return "SSE"
         if symbol.startswith(("0", "2", "3")):
@@ -232,7 +240,7 @@ class SecurityEntityResolver:
         context_entities: list[dict[str, Any]] | None = None,
         min_confidence: float = 0.82,
     ) -> dict[str, Any]:
-        text = str(query or "")
+        text = unicodedata.normalize("NFKC", str(query or ""))
         context_rows = list(context_entities or [])
         if context_entity:
             context_rows.insert(0, context_entity)
@@ -272,6 +280,10 @@ class SecurityEntityResolver:
                 selected.append(self._entity_from_row(ctx, confidence=0.95, match_type="context_reference"))
 
         selected = self._dedupe_entities(selected)[:5]
+        if qualified_cn_codes(text) - {entity.ts_code for entity in selected if entity.market == "CN"}:
+            # A name or conversation reference cannot override an explicit exchange.
+            selected = []
+            candidates = []
         ambiguous = False
         is_comparison_query = any(token in text for token in ("对比", "比较", "相比", "和", "与", "、", "VS", "vs"))
         if not selected and candidates:

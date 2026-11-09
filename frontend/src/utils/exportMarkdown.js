@@ -1,4 +1,6 @@
 import { AGENT_LABELS, SECTION_DEFS, translateWarning } from './warningMap.js'
+import { getLocale } from './i18n.js'
+import { englishTextForExport } from './englishPresentation.js'
 
 /**
  * Resolve the best available timestamp from a result object.
@@ -174,7 +176,7 @@ export function buildReportMarkdown(result) {
   const sections = result.sections ?? {}
   const date     = resolveDate(result)
   const scope    = result.metadata?.analysis_scope || result.analysis_scope || 'comprehensive'
-  const lang     = result.output_language || result.metadata?.output_language || 'zh-CN'
+  const lang     = getLocale() === 'en-US' ? 'en-US' : result.output_language || result.metadata?.output_language || 'zh-CN'
   const titleLabel = _lbl(lang, `scope_${scope}`) || _lbl('zh-CN', 'scope_comprehensive')
 
   const lines = []
@@ -182,7 +184,7 @@ export function buildReportMarkdown(result) {
   // ── Header ──────────────────────────────────────────────────────────────
   lines.push(`# ${titleLabel}：${market} / ${symbol}`)
   lines.push('')
-  lines.push(`> 生成时间：${formatDateDisplay(date)}`)
+  lines.push(`> ${lang === 'en-US' ? 'Generated: ' : '生成时间：'}${formatDateDisplay(date)}`)
   lines.push('')
   lines.push('---')
   lines.push('')
@@ -190,11 +192,11 @@ export function buildReportMarkdown(result) {
   // ── Agent status table ───────────────────────────────────────────────────
   lines.push(`## ${_lbl(lang, 'agent_status')}`)
   lines.push('')
-  lines.push('| 模块 | 状态 | 说明 |')
+  lines.push(lang === 'en-US' ? '| Section | Status | Notes |' : '| 模块 | 状态 | 说明 |')
   lines.push('|---|---|---|')
 
   for (const { key } of SECTION_DEFS) {
-    const label  = AGENT_LABELS[key] ?? key
+    const label  = lang === 'en-US' ? _lbl(lang, _SECTION_KEY_MAP[key] ?? key) : AGENT_LABELS[key] ?? key
     const info   = agents[key]
     const status = info?.status ?? '—'
     const note   = info?.error  ?? '-'
@@ -265,8 +267,8 @@ export function buildFilename(result) {
  *
  * @param {object} result
  */
-export function downloadMarkdown(result) {
-  const content  = buildReportMarkdown(result)
+export async function downloadMarkdown(result) {
+  const content  = await englishTextForExport(buildReportMarkdown(result))
   const filename = buildFilename(result)
 
   const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' })

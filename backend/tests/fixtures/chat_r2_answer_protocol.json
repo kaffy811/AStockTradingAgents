@@ -1,0 +1,5 @@
+[
+  {"event_type":"answer_delta","payload":{"delta":"已核验的最终回答"}},
+  {"event_type":"final_answer","payload":{"full_text":"已核验的最终回答"}},
+  {"event_type":"answer_completed","payload":{"answer":"已核验的最终回答","final_answer":"已核验的最终回答","answer_length":8,"status":"completed","error_code":null}}
+]

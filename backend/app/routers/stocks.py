@@ -430,7 +430,8 @@ async def get_stock_news(
     symbol:     str,
     hours_back: int = Query(default=72,  ge=1,  le=720, description="最近 N 小时内的新闻"),
     limit:      int = Query(default=20,  ge=1,  le=50,  description="最多返回条数"),
-    _: User = Depends(get_current_user),
+    language:   str = Query(default="zh-CN", pattern="^(zh-CN|en-US)$"),
+    user: User = Depends(get_current_user),
 ) -> NewsResponse:
     market = market.upper()
     symbol = symbol.strip()

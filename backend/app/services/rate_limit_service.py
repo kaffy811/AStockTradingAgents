@@ -6,10 +6,11 @@ Key pattern:
   rl:{scope}:{bucket_key}:min:{window_minute}
   rl:{scope}:{bucket_key}:hr:{window_hour}
 
-Bucket key priority: user_id → session_id → ip → "anon"
+Bucket key priority: authenticated user_id → peer ip → "anon".
+Client session IDs are not a security boundary.
 Returns RateLimitResult with remaining counts and retry_after hint.
 
-Redis unavailable → silently allow (fail-open for availability).
+Redis unavailable → deny costly generation until limits are enforceable.
 """
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ class RateLimitResult:
     remaining_hour: int
     # If blocked, seconds until the current window resets (for Retry-After header)
     retry_after_seconds: int | None
+    service_unavailable: bool = False
 
 
 def _make_bucket_key(
@@ -39,11 +41,9 @@ def _make_bucket_key(
     session_id: str | None,
     ip: str | None,
 ) -> str:
-    """Choose a bucket key with priority: user_id > session_id > ip > 'anon'."""
+    """Never let a caller create a new budget by rotating a session ID."""
     if user_id is not None:
         return f"u:{user_id}"
-    if session_id:
-        return f"s:{session_id[:32]}"  # truncate long session IDs
     if ip:
         return f"ip:{ip}"
     return "anon"
@@ -71,7 +71,7 @@ async def check_rate_limit(
     """
     Check and increment rate limit counters.
 
-    Returns RateLimitResult. If Redis is unavailable, allows the request (fail-open).
+    Returns RateLimitResult. Redis failure denies generation (fail closed).
     This call always increments the counter even on success — callers should not call
     it speculatively.
     """
@@ -92,15 +92,15 @@ async def check_rate_limit(
 
     redis = await _get_redis()
     if redis is None:
-        # Fail-open: Redis unavailable → allow
-        log.debug("rate_limit_service: Redis unavailable, allowing request")
+        log.warning("report_chat_rate_limiter_unavailable")
         return RateLimitResult(
-            allowed=True,
+            allowed=False,
             limit_minute=limit_min,
             limit_hour=limit_hr,
-            remaining_minute=limit_min,
-            remaining_hour=limit_hr,
-            retry_after_seconds=None,
+            remaining_minute=0,
+            remaining_hour=0,
+            retry_after_seconds=30,
+            service_unavailable=True,
         )
 
     bucket = _make_bucket_key(user_id, session_id, ip)
@@ -149,14 +149,15 @@ async def check_rate_limit(
         )
 
     except Exception as e:
-        log.debug("rate_limit_service error: %s — allowing request", e)
+        log.warning("report_chat_rate_limiter_failed error_class=%s", type(e).__name__)
         return RateLimitResult(
-            allowed=True,
+            allowed=False,
             limit_minute=limit_min,
             limit_hour=limit_hr,
-            remaining_minute=limit_min,
-            remaining_hour=limit_hr,
-            retry_after_seconds=None,
+            remaining_minute=0,
+            remaining_hour=0,
+            retry_after_seconds=30,
+            service_unavailable=True,
         )
 
 

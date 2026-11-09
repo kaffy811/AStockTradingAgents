@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from tests.report_revision_fixtures import load_fixture_revision
+
 
 def _doc(
     report_id: int,
@@ -70,6 +72,7 @@ def _selection(report_id: int = 2, reason: str = "explicit_report_id"):
         period_end="2024-12-31",
         title="贵州茅台2024年年度报告",
         disclosure_date="2025-03-30",
+        source_url="https://static.cninfo.com.cn/example.pdf",
         selection_reason=reason,
     )
 
@@ -83,7 +86,7 @@ def _chunk(chunk_id: int = 10):
         "report_year": 2024,
         "period": "2024-12-31",
         "section_title": "管理层讨论",
-        "content": "2024年年度报告披露，经营活动现金流量净额为正。",
+        "content": "2024年1—12月合并口径。单位：元 币种：人民币。经营活动现金流量净额120元。",
         "score": 0.9,
     }
 
@@ -92,7 +95,7 @@ def _chunk(chunk_id: int = 10):
 async def test_phase6u_report_selection_priority_and_no_fallback():
     from app.agent.report_context import resolve_report_selection
 
-    db = _FakeDb(_doc(2, report_year=2023), _doc(3, report_year=2024))
+    db = _FakeDb(_doc(2, report_year=2024), _doc(3, report_year=2024))
     selected = await resolve_report_selection(
         db=db,
         market="CN",
@@ -203,11 +206,12 @@ async def test_phase6u_agent_uses_selected_report_for_rag_and_schema():
     async def fake_review(analysis, data_pack):
         return {"status": "approved", "final": analysis, "audit": {"source_chunks_checked": True}}
 
-    with patch("app.agent.report_chat_copilot_agent.resolve_report_selection", AsyncMock(return_value=_selection(2))):
+    with patch("app.agent.report_chat_copilot_agent.load_verified_report", side_effect=load_fixture_revision), \
+        patch("app.agent.report_chat_copilot_agent.resolve_report_selection", AsyncMock(return_value=_selection(2))):
         with patch("app.services.report_rag_service.ReportRagService") as MockRag:
             MockRag.return_value.query = fake_rag_query
             with patch("app.llm.deepseek_client.DeepSeekClient") as MockClient:
-                MockClient.return_value.chat = MagicMock(return_value=json.dumps(llm_payload, ensure_ascii=False))
+                MockClient.return_value.achat_flash = AsyncMock(return_value=json.dumps(llm_payload, ensure_ascii=False))
                 with patch("app.agent.fundamental_review_agent.FundamentalReviewAgent") as MockReview:
                     MockReview.return_value.review = fake_review
                     with patch("app.core.config.settings") as mock_settings:
@@ -244,7 +248,9 @@ async def test_phase6u_agent_uses_selected_report_for_rag_and_schema():
         "safety_meta",
     }:
         assert key in result
-    assert result["source_chunks"] == [{"chunk_id": 10, "citation": "管理层讨论"}]
+    assert result["source_chunks"][0]["source_chunk_id"] == "pdf-p5"
+    assert result["report_facts"][0]["value"] == "120"
+    assert result["numeric_validation"]["valid"] is False
     assert "chain of thought" not in result["answer"].lower()
     assert "/Users/" not in result["answer"]
 
@@ -266,11 +272,12 @@ async def test_phase6u_rejected_review_downgrades_answer_and_marks_partial():
     async def fake_review(analysis, data_pack):
         return {"status": "rejected", "final": analysis, "audit": {"source_chunks_checked": False}}
 
-    with patch("app.agent.report_chat_copilot_agent.resolve_report_selection", AsyncMock(return_value=_selection(2))):
+    with patch("app.agent.report_chat_copilot_agent.load_verified_report", side_effect=load_fixture_revision), \
+        patch("app.agent.report_chat_copilot_agent.resolve_report_selection", AsyncMock(return_value=_selection(2))):
         with patch("app.services.report_rag_service.ReportRagService") as MockRag:
             MockRag.return_value.query = fake_rag_query
             with patch("app.llm.deepseek_client.DeepSeekClient") as MockClient:
-                MockClient.return_value.chat = MagicMock(return_value=json.dumps({
+                MockClient.return_value.achat_flash = AsyncMock(return_value=json.dumps({
                     "answer": "2024年年报显示利润大幅改善。",
                     "confidence": "high",
                     "evidence_used": [],
@@ -293,9 +300,9 @@ async def test_phase6u_rejected_review_downgrades_answer_and_marks_partial():
                         )
 
     assert result["partial"] is True
-    assert result["confidence"] == "low"
-    assert "证据审核未通过" in result["answer"]
-    assert "证据审核未通过，强结论已降级" in result["data_limitations"]
+    assert "利润大幅改善" not in result["answer"]
+    assert result["report_facts"][0]["value"] == "120"
+    assert result["error_code"] == "REPORT_CLAIMS_UNVERIFIED"
 
 
 @pytest.mark.asyncio
@@ -322,7 +329,7 @@ async def test_phase6u_no_chunks_and_narrow_question_do_not_fabricate_numbers():
     assert "## 结论" in result["answer"]
     assert "## 关键数据" in result["answer"]
     assert "## 结论摘要" not in result["answer"]
-    assert "不能编造" in result["answer"] or "不能使用模型记忆" in result["answer"]
+    assert "暂无可发布的财务数值" in result["answer"]
 
 
 @pytest.mark.asyncio
@@ -352,8 +359,12 @@ async def test_phase6u_report_explanation_skill_uses_copilot_and_preserves_conte
         active_entities=[SimpleNamespace(type="stock", code="600519", market="CN", name="贵州茅台")],
     )
 
-    with patch("app.agents.chat_skills.report_explanation_skill.ReportChatCopilotAgent") as MockAgent:
-        MockAgent.return_value.chat = fake_chat
+    from app.services.rate_limit_service import RateLimitResult
+
+    async def fake_generate(actor, **kwargs):
+        return RateLimitResult(True, 10, 100, 9, 99, None), await fake_chat(**kwargs)
+
+    with patch("app.services.report_generation_budget.generate_report_answer", side_effect=fake_generate):
         result = await ReportExplanationSkill().run(
             "那现金流呢？",
             SkillContext(db=MagicMock(), user_id="u1", session_id="s1", memory_context=memory_context),

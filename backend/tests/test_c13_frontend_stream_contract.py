@@ -3,9 +3,9 @@ C13-a: Frontend Stream Contract Tests.
 
 Verifies frontend SSE contract assumptions:
 1. sendChatMessageStream function exists in chat.js
-2. Locale key chat_stream_fallback exists in all 6 locale files
+2. Interrupted streams have a localized status
 3. AbortController signal wired to stop button
-4. Fallback to sync path if stream fails
+4. No implicit sync or demo fallback after a stream failure
 5. Banned trading words not in streaming responses
 6. RAG events (rag_retrieve/rag_review) exist as known event types or tool events
 7. Keepalive format is correct
@@ -13,7 +13,6 @@ Verifies frontend SSE contract assumptions:
 """
 
 import os
-import re
 import uuid
 import pytest
 from unittest.mock import AsyncMock, patch
@@ -101,80 +100,34 @@ class TestSendChatMessageStreamFunction:
         assert "onCompleted" in content
 
 
-# ── 2. Fallback contract ──────────────────────────────────────────────────────
+# ── 2. Chat submission contract ───────────────────────────────────────────────
 
-class TestFallbackContract:
+class TestSubmissionContract:
 
-    def _load_chat_view(self) -> str:
-        path = os.path.join(
-            os.path.dirname(__file__),
-            "../../frontend/src/views/ChatCopilotView.vue"
-        )
-        with open(os.path.abspath(path)) as f:
+    def _load_frontend(self, relative_path: str) -> str:
+        path = os.path.join(os.path.dirname(__file__), "../../frontend/src", relative_path)
+        with open(os.path.abspath(path), encoding="utf-8") as f:
             return f.read()
 
-    def test_sendApiStream_function_exists(self):
-        """_sendApiStream function must exist in ChatCopilotView.vue."""
-        content = self._load_chat_view()
-        assert "_sendApiStream" in content, (
-            "_sendApiStream function not found in ChatCopilotView.vue"
-        )
+    def test_chat_page_sends_only_the_stream_request(self):
+        content = self._load_frontend("views/ChatCopilotView.vue")
+        assert "await _sendApiStream(" in content
+        assert "_sendApiSync" not in content
+        assert "sendChatMessage(" not in content
 
-    def test_sendApiSync_fallback_function_exists(self):
-        """_sendApiSync fallback function must exist in ChatCopilotView.vue."""
-        content = self._load_chat_view()
-        assert "_sendApiSync" in content, (
-            "_sendApiSync fallback function not found in ChatCopilotView.vue"
-        )
+    def test_sync_api_still_available_for_explicit_callers(self):
+        content = self._load_frontend("api/chat.js")
+        assert "export function sendChatMessage(" in content
+        assert "`/chat/sessions/${sessionId}/messages`" in content
 
-    def test_fallback_uses_sendChatMessage_sync(self):
-        """_sendApiSync must call sendChatMessage (sync POST endpoint)."""
-        content = self._load_chat_view()
-        # Find the second occurrence of _sendApiSync (the function definition)
-        idx = content.find("async function _sendApiSync")
-        assert idx >= 0, "_sendApiSync function not found"
-        fn_body = content[idx:idx + 3000]
-        assert "sendChatMessage(" in fn_body or "await sendChatMessage" in fn_body, (
-            "_sendApiSync must call sendChatMessage (sync POST)"
-        )
+    def test_chat_page_has_no_implicit_demo(self):
+        content = self._load_frontend("views/ChatCopilotView.vue")
+        assert "getMockResponse" not in content
+        assert "_sendMock" not in content
 
-    def test_stream_tries_stream_first(self):
-        """_sendApi must try _sendApiStream before _sendApiSync."""
-        content = self._load_chat_view()
-        fn_start = content.find("async function _sendApi")
-        fn_end   = content.find("async function _sendApiStream", fn_start)
-        fn_body  = content[fn_start:fn_end]
-        assert "_sendApiStream" in fn_body
-        # Fallback catch block should reference _sendApiSync
-        assert "_sendApiSync" in fn_body
-
-    def test_fallback_does_not_say_demo_mode(self):
-        """Fallback message must not say 'demo mode' or '演示模式'."""
-        path = os.path.join(
-            os.path.dirname(__file__),
-            "../../frontend/src/locales/zh-CN.js"
-        )
-        with open(os.path.abspath(path)) as f:
-            content = f.read()
-        match = re.search(r"chat_stream_fallback:\s*['\"](.+?)['\"]", content)
-        assert match, "chat_stream_fallback key must exist in zh-CN.js"
-        value = match.group(1)
-        assert "演示模式" not in value, f"Fallback must not say demo mode: {value!r}"
-        assert "demo" not in value.lower(), f"Fallback must not say demo: {value!r}"
-
-    def test_chat_stream_fallback_key_in_all_locales(self):
-        """chat_stream_fallback must exist in all 6 locale files."""
-        locales = ["zh-CN", "en-US", "zh-TW", "ja-JP", "ko-KR", "es-ES"]
-        for locale in locales:
-            path = os.path.join(
-                os.path.dirname(__file__),
-                f"../../frontend/src/locales/{locale}.js"
-            )
-            with open(os.path.abspath(path)) as f:
-                content = f.read()
-            assert "chat_stream_fallback" in content, (
-                f"chat_stream_fallback missing from {locale}.js"
-            )
+    @pytest.mark.parametrize("locale", ["zh-CN", "en-US"])
+    def test_stream_interruption_key(self, locale):
+        assert "chat_stream_interrupted" in self._load_frontend(f"locales/{locale}.js")
 
 
 # ── 3. Stop / abort contract ──────────────────────────────────────────────────
@@ -199,16 +152,15 @@ class TestStopAbortContract:
     def test_abort_signal_passed_to_stream(self):
         """AbortController.signal must be passed to sendChatMessageStream."""
         content = self._load_chat_view()
-        # The _sendApiStream call should pass _abortController.signal
-        assert "_abortController" in content
-        assert "signal" in content
+        assert "request.controller.signal" in content
 
     def test_on_stop_aborts_controller(self):
-        """onStop() must call _abortController.abort()."""
+        """Stopping uses the same request abort path as other interruptions."""
         content = self._load_chat_view()
         on_stop_start = content.find("function onStop")
         fn_body = content[on_stop_start:on_stop_start + 300]
-        assert ".abort()" in fn_body, "onStop must call abort()"
+        assert "interruptStream(request" in fn_body
+        assert "request.controller.abort()" in content
 
 
 # ── 4. SSE wire format contract ───────────────────────────────────────────────

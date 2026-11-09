@@ -1,4 +1,5 @@
 import { baseFetch } from './http.js'
+import { getLocale } from '../utils/i18n.js'
 
 /**
  * 获取股票最新行情快照（价格、涨跌幅）。
@@ -24,6 +25,7 @@ export function getStockQuote(market, symbol) {
 export function getStockNews(market, symbol, options = {}) {
   const { hours_back = 72, limit = 20 } = options
   const params = new URLSearchParams({ hours_back: String(hours_back), limit: String(limit) })
+  if (getLocale() === 'en-US') params.set('language', 'en-US')
   return baseFetch(`/stocks/${market}/${symbol.trim()}/news?${params}`)
 }
 

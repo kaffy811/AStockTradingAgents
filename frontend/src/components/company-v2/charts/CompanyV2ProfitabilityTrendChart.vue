@@ -6,6 +6,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../../utils/englishPresentation.js'
+
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { sortedRows, extractXLabels, classifyRowsPeriod } from '../../../utils/companyV2PeriodClassifier.js'
 
@@ -34,7 +36,7 @@ function render() {
     { key: 'gross_margin', label: '毛利率', color: '#10b981' },
     { key: 'net_margin', label: '净利率', color: '#f59e0b' },
   ]
-  ec.setOption({
+  setLocalizedChartOption(ec, {
     tooltip: { trigger: 'axis', valueFormatter: v => v != null ? v.toFixed(2) + '%' : '—' },
     legend: { data: metrics.map(m => m.label), top: 0, textStyle: { fontSize: 11 } },
     grid: { left: 50, right: 20, top: 35, bottom: 50 },

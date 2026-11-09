@@ -16,6 +16,7 @@ Rules:
 from __future__ import annotations
 
 import json
+import hashlib
 import logging
 import time
 from typing import Any
@@ -28,8 +29,9 @@ _KEY_PREFIX = "cm"  # chat-memory
 
 def _mem_key(session_id: str, ts_code: str) -> str:
     """Deterministic Redis key for this session+stock pair."""
-    # Normalise ts_code to uppercase
-    return f"{_KEY_PREFIX}:{session_id[:64]}:{ts_code.upper()}"
+    # Hash the full server-scoped identifier; never truncate an opaque ID.
+    digest = hashlib.sha256(session_id.encode("utf-8")).hexdigest()
+    return f"{_KEY_PREFIX}:v2:{digest}:{ts_code.upper()}"
 
 
 async def _get_redis() -> Any | None:

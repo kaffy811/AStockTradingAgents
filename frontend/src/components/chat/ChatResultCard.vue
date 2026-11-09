@@ -9,12 +9,16 @@
           {{ card.data.name }}
           <span class="rc-symbol">{{ card.data.symbol }}</span>
         </div>
-        <div class="rc-price" :class="priceClass(card.data.changeDir)">
-          {{ card.data.price }}
+        <div v-if="quoteHasTime && quoteHasValues" class="rc-price" :class="priceClass(card.data.changeDir)">
+          <span v-if="quoteHasPrice">{{ card.data.price }} {{ card.data.currency }}</span>
           <span class="rc-change">{{ card.data.changePct }}</span>
         </div>
       </div>
-      <p class="rc-summary">{{ card.data.summary }}</p>
+      <p v-if="quoteHasTime && quoteHasValues" class="rc-summary">
+        {{ quoteLabel }} · 观察时间 {{ card.data.asOf }}
+      </p>
+      <p v-else-if="quoteHasValues" class="rc-summary">报价观察时间未提供</p>
+      <p v-else-if="card.data.summary" class="rc-summary">{{ card.data.summary }}</p>
       <div class="rc-actions">
         <template v-for="link in card.data.links" :key="link.label">
           <RouterLink v-if="link.path" :to="link.path" class="rc-btn rc-btn--secondary">
@@ -194,6 +198,7 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 const props = defineProps({
@@ -201,6 +206,17 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['action'])
+
+const quoteData = computed(() => props.card?.data ?? {})
+const quoteHasTime = computed(() => typeof quoteData.value.asOf === 'string' && Number.isFinite(Date.parse(quoteData.value.asOf)))
+const hasValue = value => ![undefined, null, '', '—', 'N/A'].includes(value)
+const quoteHasPrice = computed(() => hasValue(quoteData.value.price) && ['CNY', 'HKD', 'USD'].includes(quoteData.value.currency))
+const quoteHasValues = computed(() => hasValue(quoteData.value.price) || hasValue(quoteData.value.changePct))
+const quoteLabel = computed(() => ({
+  stale: '过期缓存报价',
+  cached: '缓存报价',
+  snapshot: '报价快照',
+})[quoteData.value.quoteStatus] ?? '报价快照')
 
 function priceClass(dir) {
   if (dir === 'up')   return 'is-up'

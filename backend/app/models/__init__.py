@@ -4,6 +4,7 @@ from app.models.industry import IndustryMaster, StockIndustryMap  # noqa: F401
 from app.models.industry_hot_stock import IndustryHotStockSnapshot  # noqa: F401
 from app.models.watchlist_item import WatchlistItem                  # noqa: F401
 from app.models.stock_master import StockMaster                      # noqa: F401
+from app.models.english_translation import EnglishTranslation        # noqa: F401
 from app.models.data_coverage import (                               # noqa: F401
     DataCoverageSnapshot, ProviderErrorLog, MissingFieldQueue,
 )

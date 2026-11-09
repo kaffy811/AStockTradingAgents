@@ -605,6 +605,8 @@ def _row_to_result(
             "page_start":      merged_meta.get("page_start"),
             "page_end":        merged_meta.get("page_end"),
             "doc_id":          str(row.doc_id),
+            "available_at":    doc_meta.get("available_at"),
+            "revision_available_at": doc_meta.get("revision_available_at"),
             "source_level":    source_level,
             "authority_score": _AUTHORITY_SCORES.get(source_level, 0.3),
             "verified":        source_level in ("official_exchange", "official_company"),

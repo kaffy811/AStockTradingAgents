@@ -60,11 +60,13 @@ def beginner_messages(sections: dict[str, str], identity: str, language: str) ->
             usable[key] = cleaned[:2400]
     if not usable:
         return []
+    from app.agents.language_utils import build_output_language_instruction
     label = OUTPUT_LANGUAGE_LABELS.get(language, '简体中文')
     evidence = '\n\n'.join(f'【{key}】\n{value}' for key, value in usable.items())
     return [
-        {'role': 'system', 'content': BEGINNER_SYSTEM},
-        {'role': 'user', 'content': f'股票：{identity}\n使用{label}，标题也使用该语言。\n只讲以下已有事实；未列项目完全跳过：\n{evidence}'},
+        {'role': 'system', 'content': BEGINNER_SYSTEM + build_output_language_instruction(language)},
+        {'role': 'user', 'content': f'股票：{identity}\n使用{label}，标题也使用该语言。\n只讲以下已有事实；未列项目完全跳过：\n{evidence}'
+         + (build_output_language_instruction(language) if language == 'en-US' else '')},
     ]
 
 

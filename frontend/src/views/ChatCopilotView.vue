@@ -24,17 +24,18 @@
             <span class="chat-topbar-title">{{ t('chat_title') }}</span>
             <span
               class="chat-api-dot"
-              :class="fallbackMode ? 'dot-warn' : 'dot-ok'"
-              :title="fallbackMode ? t('chat_demo_badge') : t('chat_api_mode')"
+              :class="sessionError ? 'dot-warn' : 'dot-ok'"
+              :title="t('chat_api_mode')"
             ></span>
           </div>
 
           <!-- Status notices (compact) -->
-          <div v-if="sessionError" class="chat-session-error">
+          <div v-if="sessionError" class="chat-session-error" role="status">
             {{ t('chat_session_error') }}
+            <button class="btn-stop" :disabled="isBusy" @click="initializeSession">{{ t('chat_session_retry') }}</button>
           </div>
-          <div v-if="softTimeout && isSending" class="chat-soft-timeout">
-            {{ t('chat_timeout_soft') }}
+          <div v-if="activeStream" class="chat-soft-timeout">
+            <span v-if="softTimeout">{{ t('chat_timeout_soft') }}</span>
             <button class="btn-stop" @click="onStop">{{ t('chat_stop') }}</button>
           </div>
 
@@ -59,13 +60,17 @@
             <ChatMessageList
               ref="chatListRef"
               :messages="messages"
-              :isSending="isSending"
+              :isSending="isBusy"
+              :allowTurnResend="allowTurnResend"
               :highlightedId="markersRef?.highlightedId ?? null"
               @confirm="onConfirm"
               @cancel="onCancel"
+              @refresh-confirmation="refreshConfirmation"
               @action="onCardAction"
               @edit-user="onEditUser"
               @retry-ai="onRetryAi"
+              @resend-turn="onResendTurn"
+              @regenerate-ai="onRegenerateAi"
               @select-candidate="onSelectCandidate"
             />
             <!-- C32.3: Conversation marker rail (right side of message area) -->
@@ -83,7 +88,7 @@
               <ChatInputBox
                 ref="inputBoxRef"
                 v-model="inputText"
-                :isSending="isSending || sessionLoading"
+                :isSending="isBusy"
                 @send="onSend"
               />
             </div>
@@ -96,7 +101,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, shallowRef, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import AppHeader             from '../components/AppHeader.vue'
 import ChatMessageList        from '../components/chat/ChatMessageList.vue'
@@ -106,21 +111,17 @@ import ChatInputBox           from '../components/chat/ChatInputBox.vue'
 import ChatSessionSidebar     from '../components/chat/ChatSessionSidebar.vue'
 import ConversationMarkers    from '../components/chat/ConversationMarkers.vue'
 import { useI18n }        from '../utils/i18n.js'
+import { getSettings } from '../utils/settings.js'
 import { useAuthStore }   from '../stores/auth.js'
 import { normalizeChatEvent } from '../utils/chatEventNormalizer.js'
 import { applyChatUiEvent }   from '../utils/chatReducer.js'
 import { normalizeResearchMetadata } from '../utils/researchFulfillment.js'
 import {
-  getMockResponse,
-  streamToolTrace,
-  newMsgId,
-} from '../mocks/chatMock.js'
-import {
   createChatSession,
   listChatSessions,
   getChatSession,
+  getChatTurn,
   deleteChatSession,
-  sendChatMessage,
   sendChatMessageStream,
   confirmChatAction,
   searchChatSessions,
@@ -141,7 +142,6 @@ const inputText      = ref('')
 const isSending      = ref(false)
 const sessionLoading = ref(false)
 const sessionError   = ref(false)
-const fallbackMode   = ref(false)  // true = no backend session available
 const sessionId      = ref(null)   // current backend session UUID
 const messages       = ref([])
 const inputBoxRef    = ref(null)
@@ -151,10 +151,13 @@ const sidebarRef     = ref(null)   // C32.5: ref to ChatSessionSidebar
 const sessions       = ref([])      // sidebar session list
 const softTimeout    = ref(false)   // "thinking" notice shown after 15s
 
-// AbortController for hard timeout — replaced per request
-let _abortController = null
-let _softTimerId = null
-let _hardTimerId = null
+const activeStream = shallowRef(null)
+const confirmationSubmitting = ref(false)
+const turnProtocol = ref(false)
+const allowTurnResend = computed(() => (
+  turnProtocol.value && import.meta.env.VITE_CHAT_TURN_RESEND === 'true'
+))
+let disposed = false
 
 // C29.1.5: analysis run polling intervals (msgId → intervalId)
 const _runPolls = new Map()
@@ -188,17 +191,14 @@ function _sortSessions(arr, accessMap) {
 const isCreatingChat   = ref(false)
 // Problem 2 fix: separate loading flag for session switch (vs initial mount)
 const isLoadingSession = ref(false)
+const isBusy = computed(() => (
+  isSending.value || sessionLoading.value || isLoadingSession.value ||
+  isCreatingChat.value || confirmationSubmitting.value
+))
 
-// ── Optimistic placeholder steps shown immediately after send ─────────────────
-
-function _makePlaceholderSteps() {
-  return [
-    { name: t('chat_step_analyze'),  status: 'running', detail: '' },
-    { name: t('chat_step_rag'),      status: 'pending', detail: '' },
-    { name: t('chat_step_review'),   status: 'pending', detail: '' },
-    { name: t('chat_step_tool'),     status: 'pending', detail: '' },
-    { name: t('chat_step_conclude'), status: 'pending', detail: '' },
-  ]
+let localMessageSequence = 0
+function newMsgId() {
+  return `local-chat-${++localMessageSequence}`
 }
 
 // ── Reactivity helpers ────────────────────────────────────────────────────────
@@ -257,11 +257,12 @@ function getLiveAssistantMsg(msgId) {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function pushUserMsg(content, id = null) {
+function pushUserMsg(content, id = null, clientTurnId = null) {
   messages.value.push({
     id:   id ?? newMsgId(),
     role: 'user',
     content,
+    clientTurnId,
   })
 }
 
@@ -307,48 +308,56 @@ function _researchFields(metadata) {
   return research ? { research } : {}
 }
 
-// Build an assistant message object from an API response
-function _apiRespToAssistantMsg(resp, assistantMsgId) {
-  return {
-    id:           assistantMsgId ?? String(resp.assistant_message_id),
-    role:         'assistant',
-    content:      resp.answer ?? '',
-    toolTrace:    resp.tool_events ?? [],
-    resultCard:   (resp.cards ?? [])[0] ?? null,
-    confirmation: null,  // set below if needed
-    isStreaming:  false,
-    ..._researchFields(resp.metadata),
+function answerStatus(status) {
+  if (status === 'failed' || status === 'error') return 'error'
+  if (status === 'cancelled' || status === 'interrupted') return status
+  return 'done'
+}
+
+function pendingTurns(session) {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(`ta_pending_turns_${session}`) || '{}')
+    return value && typeof value === 'object' ? value : {}
+  } catch {
+    return {}
   }
 }
 
-// Attach onConfirm callback to a confirmation object from the API
-function _wrapConfirmation(conf) {
-  if (!conf) return null
-  return {
-    ...conf,
-    onConfirm: async () => {
-      const result = await confirmChatAction(sessionId.value, conf.id, true)
-      return {
-        toolTrace:  result.tool_events ?? [],
-        content:    result.answer ?? '',
-        resultCard: (result.cards ?? [])[0] ?? null,
-      }
-    },
-  }
+function savePendingTurn(session, clientTurnId, draft = null) {
+  const pending = pendingTurns(session)
+  if (draft) pending[clientTurnId] = draft
+  else delete pending[clientTurnId]
+  try {
+    if (Object.keys(pending).length) {
+      sessionStorage.setItem(`ta_pending_turns_${session}`, JSON.stringify(Object.fromEntries(Object.entries(pending).slice(-8))))
+    } else {
+      sessionStorage.removeItem(`ta_pending_turns_${session}`)
+    }
+  } catch { /* Recovery can still use the committed user message. */ }
 }
 
 // Restore messages array from session detail (on page load)
 function _restoreMessages(sessionDetail) {
+  turnProtocol.value = sessionDetail.turn_protocol === 1
   const restored = []
+  const session = sessionId.value
+  const pending = pendingTurns(session)
+  const completed = new Set()
   for (const m of sessionDetail.messages) {
+    const clientTurnId = m.metadata?.client_turn_id
     if (m.role === 'user') {
       restored.push({
         id:      String(m.message_id),
         role:    'user',
         content: m.content,
+        clientTurnId,
       })
+      if (clientTurnId) pending[clientTurnId] = {
+        text: m.content, outputLanguage: m.metadata?.output_language || 'zh-CN',
+      }
     } else {
-      const conf = m.confirmation ? { ...m.confirmation, resolved: true } : null
+      const conf = m.confirmation ?? null
+      if (clientTurnId) completed.add(clientTurnId)
       restored.push({
         id:              String(m.message_id),
         role:            'assistant',
@@ -359,7 +368,9 @@ function _restoreMessages(sessionDetail) {
         clarification:   clarificationFromMetadata(m.metadata),
         ..._researchFields(m.metadata),
         isStreaming:     false,
-        status:          'done',
+        status:          answerStatus(m.metadata?.status),
+        clientTurnId,
+        turnState:       clientTurnId ? 'completed' : null,
         thinkingItems:   [],
         thinkingEvents:  [],
         thinkingContent: '',
@@ -369,6 +380,21 @@ function _restoreMessages(sessionDetail) {
     }
   }
   messages.value = restored
+  for (const clientTurnId of completed) {
+    delete pending[clientTurnId]
+    savePendingTurn(session, clientTurnId)
+  }
+  for (const [clientTurnId, draft] of Object.entries(pending).slice(-8)) {
+    if (!/^[0-9a-f-]{36}$/i.test(clientTurnId) || typeof draft?.text !== 'string') continue
+    if (!messages.value.some(m => m.role === 'user' && m.clientTurnId === clientTurnId)) {
+      pushUserMsg(draft.text, null, clientTurnId)
+    }
+    const message = pushAssistantMsg({
+      ...draft, clientTurnId, _query: draft.text, isStreaming: false,
+      status: 'interrupted', content: t('chat_stream_interrupted'),
+    })
+    nextTick(() => recoverTurn(message.id))
+  }
 
   // C29.2.5: resume / refresh polling for analysis run cards
   for (const m of restored) {
@@ -393,58 +419,36 @@ function _updateSessionTitle(text) {
 
 // ── Timeout helpers ────────────────────────────────────────────────────────────
 
-function _startTimeouts(assistantMsg) {
-  _clearTimeouts()
-  _softTimerId = setTimeout(() => {
-    softTimeout.value = true
-  }, _SOFT_TIMEOUT_MS)
-
-  _hardTimerId = setTimeout(() => {
-    _clearTimeouts()
-    if (_abortController) _abortController.abort()
-    if (isSending.value) {
-      // Show error card — do NOT auto-switch to demo/fallback mode
-      Object.assign(assistantMsg, {
-        content:     t('chat_timeout_hard'),
-        toolTrace:   [],  // clear placeholder steps
-        isStreaming: false,
-        resultCard:  { type: 'error', title: t('chat_timeout_hard'), action: 'retry' },
-        ..._researchFields({ fulfillment: 'failed', reason_code: 'PROVIDER_NETWORK_TIMEOUT' }),
-      })
-      isSending.value = false
-    }
-  }, _HARD_TIMEOUT_MS)
+function finishStream(request) {
+  if (activeStream.value !== request) return
+  clearTimeout(request.softTimer)
+  clearTimeout(request.hardTimer)
+  activeStream.value = null
+  softTimeout.value = false
+  isSending.value = false
+  nextTick(() => inputBoxRef.value?.focus())
 }
 
-function _clearTimeouts() {
-  clearTimeout(_softTimerId)
-  clearTimeout(_hardTimerId)
-  softTimeout.value = false
+function interruptStream(request, status, message) {
+  if (activeStream.value !== request) return
+  const live = getLiveAssistantMsg(request.messageId)
+  if (live?.isStreaming) {
+    // The current server sends confirmation_required only after committing it.
+    // Partial answer text and cards still need an answer terminal.
+    Object.assign(live, {
+      content: message, answerContent: '', finalAnswer: null, resultCard: null,
+    })
+    applyChatUiEvent(live, { type: 'ui_error', message })
+    live.status = status
+    commitAssistantMessage(live)
+  }
+  request.controller.abort()
+  finishStream(request)
 }
 
 function onStop() {
-  if (_abortController) _abortController.abort()
-  _clearTimeouts()
-  isSending.value = false
-  const last = messages.value.at(-1)
-  if (last && last.isStreaming) {
-    // Finalize reasoningSteps
-    ;(last.reasoningSteps ?? []).forEach(s => {
-      if (s.status === 'running') s.status = 'stopped'
-    })
-    // Finalize toolTrace
-    ;(last.toolTrace ?? []).forEach(step => {
-      if (step.status === 'running') step.status = 'stopped'
-      else if (step.status === 'pending') step.status = 'skipped'
-    })
-    // Finalize agentTrace
-    ;(last.agentTrace ?? []).forEach(a => {
-      if (a.status === 'running') a.status = 'stopped'
-    })
-    last.isStreaming = false
-    last.status      = 'done'
-    if (!last.content) last.content = t('chat_stopped')
-  }
+  const request = activeStream.value
+  if (request) interruptStream(request, 'cancelled', t('chat_stream_stopped'))
 }
 
 // ── Session list helpers ───────────────────────────────────────────────────────
@@ -469,35 +473,29 @@ async function _loadSessions() {
 
 async function onNewSession() {
   // Problem 3 fix: creation lock prevents duplicate sessions on rapid clicks
-  if (isCreatingChat.value) return
+  if (isBusy.value) return
   isCreatingChat.value = true
   try {
     const created = await createChatSession(null)
+    if (!created?.session_id) throw new Error('session id unavailable')
     const newId = String(created.session_id)
-    // Guard: skip if session was already added (e.g. by concurrent call)
-    if (sessions.value.some(s => s.id === newId)) {
-      sessionId.value = newId
-      localStorage.setItem(_SESSION_KEY, newId)
-      messages.value = []
-      return
-    }
+    turnProtocol.value = created.turn_protocol === 1
+    sessionError.value = false
     sessionId.value = newId
     localStorage.setItem(_SESSION_KEY, newId)
     messages.value = []
     _touchAccess(newId)   // C29.2.7: new session → top of list
     await _loadSessions()
   } catch {
-    messages.value = []
+    sessionError.value = true
   } finally {
     isCreatingChat.value = false
   }
 }
 
 async function onSelectSession(id) {
-  // Problem 2 fix: show loading state to prevent welcome-page flash during switch
-  if (isSending.value) return   // don't switch while a stream is in-flight
+  if (isBusy.value) return
   isLoadingSession.value = true
-  messages.value = []           // clear early while loading flag suppresses welcome
 
   // C29.2.7: record access time + re-sort (stable optimistic move-to-top)
   const accessMap = _touchAccess(id)
@@ -505,23 +503,26 @@ async function onSelectSession(id) {
 
   try {
     const detail = await getChatSession(id)
-    // Guard: if user clicked another session while this was loading, bail out
-    if (isLoadingSession.value === false) return
+    sessionError.value = false
     sessionId.value = id
     localStorage.setItem(_SESSION_KEY, id)
     _restoreMessages(detail)
   } catch {
-    // session gone — welcome screen will show (messages empty, loading done)
+    sessionError.value = true
   } finally {
     isLoadingSession.value = false
   }
 }
 
 async function onDeleteSession(id) {
+  if (isBusy.value) return
   try {
     await deleteChatSession(id)
     sessions.value = sessions.value.filter(s => s.id !== id)
     if (sessionId.value === id) {
+      sessionId.value = null
+      localStorage.removeItem(_SESSION_KEY)
+      messages.value = []
       await onNewSession()
     }
   } catch {
@@ -560,52 +561,42 @@ async function onSidebarSearch(params) {
 
 // ── Session init ──────────────────────────────────────────────────────────────
 
-onMounted(async () => {
-  if (!authStore.token) return
-
+async function initializeSession() {
+  if (!authStore.token || isBusy.value) return
   sessionLoading.value = true
-  sessionError.value   = false
-
+  sessionError.value = false
   try {
-    const savedId = localStorage.getItem(_SESSION_KEY)
-    if (savedId) {
-      try {
-        const detail = await getChatSession(savedId)
-        sessionId.value = savedId
-        _restoreMessages(detail)
-        sessionLoading.value = false
-        _loadSessions()
-        return
-      } catch {
-        localStorage.removeItem(_SESSION_KEY)
-      }
-    }
-
-    // Create fresh session
-    const created = await createChatSession(null)
-    sessionId.value = String(created.session_id)
-    localStorage.setItem(_SESSION_KEY, sessionId.value)
+    if (sessionId.value) _restoreMessages(await getChatSession(sessionId.value))
+    else await ensureSession()
+    _loadSessions()
   } catch {
-    // Backend unreachable — show empty state without demo mode banner
-    fallbackMode.value = true
+    sessionError.value = true
   } finally {
     sessionLoading.value = false
   }
+}
+onMounted(initializeSession)
 
-  // Load session list for sidebar (non-blocking)
-  _loadSessions()
-})
-
-// ── Session ensure (Problem A fix) ────────────────────────────────────────────
-// Creates a session if none exists yet, synchronises sessionId + sidebar list.
-// Returns the session id string; throws on backend failure.
 async function ensureSession() {
   if (sessionId.value) return sessionId.value
+  const savedId = localStorage.getItem(_SESSION_KEY)
+  if (savedId) {
+    try {
+      const detail = await getChatSession(savedId)
+      sessionId.value = savedId
+      _restoreMessages(detail)
+      return savedId
+    } catch (err) {
+      if (err?.status !== 404) throw err
+      localStorage.removeItem(_SESSION_KEY)
+    }
+  }
   const created = await createChatSession(null)
-  const newId   = String(created.session_id)
+  if (!created?.session_id) throw new Error('session id unavailable')
+  const newId = String(created.session_id)
+  turnProtocol.value = created.turn_protocol === 1
   sessionId.value = newId
   localStorage.setItem(_SESSION_KEY, newId)
-  // Prepend to sidebar list if not already present
   if (!sessions.value.some(s => s.id === newId)) {
     sessions.value = [{ id: newId, preview: '', created_at: new Date().toISOString() }, ...sessions.value]
   }
@@ -623,98 +614,78 @@ function onSelectCandidate(_msgId, cand) {
 }
 
 async function onSend(text) {
-  if (!text.trim() || isSending.value) return
-
+  if (!text.trim() || isBusy.value) return
   isSending.value = true
+  sessionError.value = false
 
-  if (fallbackMode.value) {
-    await _sendMock(text)
-    return
-  }
-
-  // Problem A fix: if no active session (e.g. creation failed at mount),
-  // create one now before entering the stream.
-  if (!sessionId.value) {
-    try {
-      await ensureSession()
-    } catch {
-      sessionError.value = true
-      isSending.value    = false
-      return
-    }
-  }
-
-  // Final guard — abort rather than letting the stream use a null session id.
-  if (!sessionId.value) {
-    console.error('[chat] missing active session before send — aborting')
+  try {
+    await ensureSession()
+  } catch {
     sessionError.value = true
-    isSending.value    = false
+    inputText.value = text
+    isSending.value = false
+    nextTick(() => inputBoxRef.value?.focus())
     return
   }
 
-  await _sendApi(text)
+  if (!disposed) await _sendApi(text)
 }
 
-// ── API send path (C13-a: SSE-first with sync fallback) ──────────────────────
-
-async function _sendApi(text) {
-  // 1. User message
-  pushUserMsg(text)
-
-  // 2. Assistant message — toolTrace starts empty; real events populate it
-  const assistantMsg = pushAssistantMsg({
-    isStreaming: true,
-    toolTrace:   [],
-    agentTrace:  [],   // populated by orchestrator events (Phase 2E-2)
-  })
-  assistantMsg._query = text   // C29.2.6: passed to MiniPanel for intent detection
-
-  // Update session title on first message
+async function _sendApi(text, existing = null) {
+  const clientTurnId = existing?.clientTurnId ?? crypto.randomUUID()
+  const outputLanguage = existing?.outputLanguage ?? (getSettings().report_language || 'zh-CN')
+  if (!existing) pushUserMsg(text, null, clientTurnId)
+  const assistantMsg = existing ?? pushAssistantMsg({ _query: text, clientTurnId, outputLanguage })
+  Object.assign(assistantMsg, { status: 'connecting', turnState: null, isStreaming: true, content: '', error: null })
+  commitAssistantMessage(assistantMsg)
   if (messages.value.filter(m => m.role === 'user').length === 1) {
     _updateSessionTitle(text)
   }
+  _touchAccess(sessionId.value)
 
-  // C29.2.7: touch access so this session stays at top
-  if (sessionId.value) _touchAccess(sessionId.value)
+  const request = {
+    messageId: assistantMsg.id,
+    sessionId: sessionId.value,
+    controller: new AbortController(),
+    clientTurnId,
+    outputLanguage,
+  }
+  savePendingTurn(request.sessionId, clientTurnId, { text, outputLanguage })
+  activeStream.value = request
+  request.softTimer = setTimeout(() => { softTimeout.value = true }, _SOFT_TIMEOUT_MS)
+  request.hardTimer = setTimeout(() => {
+    interruptStream(request, 'interrupted', t('chat_stream_timeout'))
+    void recoverTurn(request.messageId)
+  }, _HARD_TIMEOUT_MS)
 
-  // 3. Start timeout guards
-  _abortController = new AbortController()
-  _startTimeouts(assistantMsg)
-
-  // 4. Try SSE stream first; fallback to sync POST on failure
   try {
-    await _sendApiStream(text, assistantMsg)
-  } catch (streamErr) {
-    // Stream endpoint not available or failed at connection — fallback to sync
-    if (streamErr?.name === 'AbortError') return  // user stopped / hard timeout
-    if (isSending.value) {
-      // Brief fallback notice then try sync
-      Object.assign(assistantMsg, {
-        content:     t('chat_stream_fallback'),
-        toolTrace:   [],
-        isStreaming: true,
-      })
-      await _sendApiSync(text, assistantMsg)
+    await _sendApiStream(text, request)
+    const live = getLiveAssistantMsg(request.messageId)
+    if (live?.isStreaming) {
+      interruptStream(request, 'interrupted', t('chat_stream_interrupted'))
+      await recoverTurn(request.messageId)
+    } else if (turnProtocol.value && live?.turnState === 'completed' && !live.persistedMessageId) {
+      finishStream(request)
+      await recoverTurn(request.messageId)
+    }
+  } catch (err) {
+    const httpError = err?.status >= 400
+    const message = httpError ? `HTTP ${err.status} · ${err.message}` : t('chat_stream_interrupted')
+    if (activeStream.value === request) {
+      interruptStream(request, httpError ? 'error' : 'interrupted', message)
+      if (!httpError || err.status >= 500) await recoverTurn(request.messageId)
+      else savePendingTurn(request.sessionId, clientTurnId)
     }
   } finally {
-    isSending.value = false
-    nextTick(() => inputBoxRef.value?.focus())
+    finishStream(request)
   }
 }
 
-// ── SSE streaming send (C13-a + Phase 2E-3 normalizer/reducer) ──────────────
-
-async function _sendApiStream(text, assistantMsg) {
-  // Problem A assertion: session must be set before any streaming starts.
-  if (!sessionId.value) {
-    console.error('[chat stream] missing active session before stream — aborting')
-    throw new Error('missing_active_session')
-  }
-
-  const outputLanguage = authStore.currentUser?.output_language ?? 'zh-CN'
-  let streamStarted    = false  // set on agent_started (legacy compat)
-  let anyEventReceived = false  // set on ANY event — used for fallback decision
-  const streamSessionId    = sessionId.value  // session isolation guard
+async function _sendApiStream(text, request) {
+  const assistantMsg = getLiveAssistantMsg(request.messageId)
+  if (!assistantMsg) return
+  const outputLanguage = request.outputLanguage
+  const streamSessionId = request.sessionId
   const requestStartedAt   = Date.now()
 
   // Problem A fix: stamp currentSessionId immediately (not just on first event)
@@ -747,6 +718,7 @@ async function _sendApiStream(text, assistantMsg) {
    * This guarantees re-renders regardless of the Debug panel tick state.
    */
   const _handleEvent = (eventType, payload) => {
+    if (activeStream.value !== request) return
     // ── 1. Get the live reactive item from the array ──────────────────────────
     const liveMsg = getLiveAssistantMsg(assistantMsg.id)
     if (!liveMsg) {
@@ -785,7 +757,6 @@ async function _sendApiStream(text, assistantMsg) {
     }
 
     // ── 3. Mark stream as live ────────────────────────────────────────────────
-    anyEventReceived = true
     if (liveMsg.status === 'connecting') {
       liveMsg.status = 'streaming'
     }
@@ -800,6 +771,14 @@ async function _sendApiStream(text, assistantMsg) {
 
     // ── 5. Event-type dispatch ────────────────────────────────────────────────
     switch (eventType) {
+      case 'turn_state':
+        if (payload.client_turn_id === request.clientTurnId) {
+          turnProtocol.value = true
+          liveMsg.turnState = payload.status
+        }
+        commitAssistantMessage(liveMsg)
+        return
+
       case 'session_title_updated': {
         // Updates sessions sidebar only — no assistantMsg commit needed
         const s = sessions.value.find(s => s.id === sessionId.value)
@@ -810,14 +789,15 @@ async function _sendApiStream(text, assistantMsg) {
       }
 
       case 'agent_started':
-        streamStarted      = true
         liveMsg.status     = 'streaming'
         liveMsg.toolTrace  = []   // clear stale placeholders
         // fall through to normalizer → ui_step_start
         break
 
       case 'confirmation_required':
-        liveMsg.confirmation = _wrapConfirmation(payload.confirmation)
+        if (payload.confirmation?.id) {
+          liveMsg.confirmation = payload.confirmation
+        }
         commitAssistantMessage(liveMsg)
         return
 
@@ -826,22 +806,30 @@ async function _sendApiStream(text, assistantMsg) {
         commitAssistantMessage(liveMsg)
         return
 
-      case 'agent_completed':
-        _clearTimeouts()
-        // P1.6.8: structured clarification rides the terminal event
-        if (payload.clarification?.candidates?.length) {
-          liveMsg.clarification = payload.clarification
+      case 'agent_completed': {
+        const terminal = normalizeChatEvent(eventType, payload)
+        const failed = ['failed', 'error', 'cancelled', 'interrupted'].includes(terminal.status)
+        const completeBody = terminal.answerLength > 0 &&
+          Array.from(liveMsg.answerContent || liveMsg.content || '').length === terminal.answerLength
+        if (failed || liveMsg.answerStatus || completeBody || (terminal.hasConfirmation && liveMsg.confirmation)) {
+          if (payload.clarification?.candidates?.length) liveMsg.clarification = payload.clarification
+          Object.assign(liveMsg, _researchFields(payload.metadata ?? payload))
+          applyChatUiEvent(liveMsg, terminal)
+          liveMsg.status = answerStatus(terminal.status)
+          if (terminal.messageId) liveMsg.persistedMessageId = terminal.messageId
+          if (liveMsg.turnState === 'completed' || !turnProtocol.value) {
+            liveMsg.turnState = 'completed'
+            savePendingTurn(request.sessionId, request.clientTurnId)
+          }
         }
-        Object.assign(liveMsg, _researchFields(payload.metadata ?? payload))
-        applyChatUiEvent(liveMsg, { type: 'ui_done' })
         commitAssistantMessage(liveMsg)
         return
+      }
 
       case 'agent_error':
-        _clearTimeouts()
         Object.assign(liveMsg, _researchFields({
           fulfillment: 'failed',
-          reason_code: payload.reason_code ?? 'DATA_NOT_AVAILABLE',
+          reason_code: payload.error_code ?? payload.reason_code ?? 'DATA_NOT_AVAILABLE',
         }))
         applyChatUiEvent(liveMsg, {
           type:    'ui_error',
@@ -854,7 +842,22 @@ async function _sendApiStream(text, assistantMsg) {
     // ── 6. Visual events → normalizer → reducer → commit ─────────────────────
     const uiEvent = normalizeChatEvent(eventType, payload)
     if (uiEvent) {
-      applyChatUiEvent(liveMsg, uiEvent)
+      // Only the canonical terminal events can settle the transport.
+      if (uiEvent.type === 'ui_answer_completed') {
+        const hasFullAnswer = typeof uiEvent.answer === 'string' && uiEvent.answer.trim() &&
+          (uiEvent.answerLength === null || Array.from(uiEvent.answer).length === uiEvent.answerLength)
+        const terminalFailure = ['failed', 'error', 'cancelled'].includes(uiEvent.status)
+        if (hasFullAnswer || terminalFailure) {
+          applyChatUiEvent(liveMsg, uiEvent)
+          applyChatUiEvent(liveMsg, { type: 'ui_done', status: uiEvent.status, answerLength: uiEvent.answerLength })
+          if (liveMsg.turnState === 'completed' || (hasFullAnswer && !terminalFailure && !turnProtocol.value)) {
+            liveMsg.turnState = 'completed'
+            savePendingTurn(request.sessionId, request.clientTurnId)
+          }
+        }
+      } else if (uiEvent.type !== 'ui_done') {
+        applyChatUiEvent(liveMsg, uiEvent)
+      }
       if (import.meta.env.DEV) {
         console.debug('[chat stream] message after apply', {
           eventType,
@@ -880,129 +883,7 @@ async function _sendApiStream(text, assistantMsg) {
     onEvent: (eventType, payload) => _handleEvent(eventType, payload),
   }
 
-  try {
-    await sendChatMessageStream(
-      sessionId.value,
-      text,
-      outputLanguage,
-      _handlers,
-      _abortController?.signal,
-    )
-  } finally {
-    // Get the final live reference — may differ from assistantMsg after commits
-    const finalMsg = getLiveAssistantMsg(assistantMsg.id)
-
-    if (import.meta.env.DEV) {
-      console.debug('[chat stream] finally', {
-        anyEventReceived,
-        eventsReceived:  finalMsg?.streamDebug?.eventsReceived ?? 0,
-        status:          finalMsg?.status,
-        isStreaming:     finalMsg?.isStreaming,
-        contentLength:   finalMsg?.content?.length ?? 0,
-        hasFinalAnswer:  !!finalMsg?.finalAnswer,
-        elapsedMs:       Date.now() - requestStartedAt,
-      })
-    }
-
-    // Finalize: if stream ended but status is still pending, force ui_done + commit
-    if (finalMsg && finalMsg.isStreaming &&
-        (finalMsg.status === 'connecting' || finalMsg.status === 'streaming')) {
-      applyChatUiEvent(finalMsg, { type: 'ui_done' })
-      commitAssistantMessage(finalMsg)
-    }
-  }
-
-  // Only trigger sync fallback if the stream returned with ZERO events —
-  // meaning the SSE endpoint itself failed to connect (not just missing agent_started)
-  if (!anyEventReceived) {
-    throw new Error('stream_not_started')
-  }
-}
-
-// ── Sync fallback send (existing behavior) ────────────────────────────────────
-
-async function _sendApiSync(text, assistantMsg) {
-  const outputLanguage = authStore.currentUser?.output_language ?? 'zh-CN'
-  try {
-    const resp = await sendChatMessage(sessionId.value, text, outputLanguage)
-
-    _clearTimeouts()
-
-    // Animate tool events
-    assistantMsg.toolTrace = []
-    if (resp.tool_events?.length) {
-      await streamToolTrace(resp.tool_events, (item) => {
-        const last = assistantMsg.toolTrace.at(-1)
-        if (last && last.name === item.name && last.status === 'running') {
-          Object.assign(last, item)
-        } else {
-          assistantMsg.toolTrace.push({ ...item })
-        }
-      })
-    }
-
-    Object.assign(assistantMsg, {
-      content:      resp.answer ?? '',
-      resultCard:   (resp.cards ?? [])[0] ?? null,
-      confirmation: _wrapConfirmation(resp.confirmation),
-      isStreaming:  false,
-      ..._researchFields(resp.metadata),
-    })
-  } catch (err) {
-    _clearTimeouts()
-    if (err?.name === 'AbortError') return
-    Object.assign(assistantMsg, {
-      content:     t('chat_error'),
-      toolTrace:   [],
-      isStreaming: false,
-      ..._researchFields({
-        fulfillment: 'failed',
-        reason_code: err?.response?.data?.reason_code ?? 'DATA_NOT_AVAILABLE',
-      }),
-    })
-  }
-}
-
-// ── Mock send path (when backend session unavailable) ─────────────────────────
-
-async function _sendMock(text) {
-  pushUserMsg(text)
-  const assistantMsg = pushAssistantMsg({
-    isStreaming: true,
-    toolTrace:   _makePlaceholderSteps(),
-  })
-
-  try {
-    const response = await getMockResponse(text)
-
-    assistantMsg.toolTrace = []
-    if (response.toolTrace?.length) {
-      await streamToolTrace(response.toolTrace, (item) => {
-        const last = assistantMsg.toolTrace.at(-1)
-        if (last && last.name === item.name && last.status === 'running') {
-          Object.assign(last, item)
-        } else {
-          assistantMsg.toolTrace.push({ ...item })
-        }
-      })
-    }
-
-    Object.assign(assistantMsg, {
-      content:      response.content ?? '',
-      resultCard:   response.resultCard ?? null,
-      confirmation: response.confirmation ?? null,
-      isStreaming:  false,
-    })
-  } catch {
-    Object.assign(assistantMsg, {
-      toolTrace:   [],
-      content:     t('chat_error'),
-      isStreaming: false,
-    })
-  } finally {
-    isSending.value = false
-    nextTick(() => inputBoxRef.value?.focus())
-  }
+  await sendChatMessageStream(request.sessionId, text, outputLanguage, _handlers, request.controller.signal, request.clientTurnId)
 }
 
 // ── Quick prompt: fill input only (do NOT auto-send) ─────────────────────────
@@ -1014,118 +895,127 @@ function onQuickFill(prompt) {
 
 // ── Confirmation handling ─────────────────────────────────────────────────────
 
-async function onConfirm(msgId, confirmation) {
-  const origMsg = messages.value.find(m => m.id === msgId)
-  if (!origMsg || !confirmation.onConfirm) return
+const CONFIRMATION_TERMINAL = {
+  confirmed: 'executed',
+  failed: 'failed',
+  expired: 'expired',
+  cancelled: 'cancelled',
+}
 
-  if (origMsg.confirmation) {
-    origMsg.confirmation = { ...origMsg.confirmation, status: 'executing' }
+function showConfirmationResult(result) {
+  if (result.status !== 'confirmed') {
+    if (result.answer) pushAssistantMsg({ content: result.answer, status: 'error', isStreaming: false })
+    return
   }
+  let card = (result.cards ?? [])[0] ?? null
+  // C32.1.4: for compare_link cards — inject session_id into compare URL
+  // so the compare page can show a "Return to chat" button for this session
+  if (card?.type === 'compare_link' && card.data?.links) {
+    const sid = sessionId.value ? `&session_id=${sessionId.value}` : ''
+    card = {
+      ...card,
+      data: {
+        ...card.data,
+        links: card.data.links.map(link => ({
+          ...link,
+          path: link.path + (link.path.includes('?') ? sid : (sid ? '?' + sid.slice(1) : '')),
+        })),
+      },
+    }
+  }
+  // C29.3.2: for analysis_run cards — sanitize initial state
+  if (card?.type === 'analysis_run' && card.data) {
+    // Initial status must be queued/running/submitted (never optimistic completed)
+    const VALID_INITIAL = new Set(['queued', 'running', 'submitted', 'pending'])
+    if (!VALID_INITIAL.has(card.data.status)) {
+      card = { ...card, data: { ...card.data, status: 'queued', links: [] } }
+    }
+    // Never show fabricated progress — only use backend value
+    card = { ...card, data: { ...card.data, progress: card.data.progress ?? null } }
+  }
+  // C29.2.3: override content with clean user message (remove run_id/technical text)
+  const content = card?.type === 'analysis_run'
+    ? '正在为您创建分析报告，请稍候…'
+    : (result.answer ?? '')
 
-  isSending.value = true
   const followUp = pushAssistantMsg({
-    isStreaming: true,
-    toolTrace:   _makePlaceholderSteps(),
+    content,
+    toolTrace: result.tool_events ?? [],
+    resultCard: card,
+    status: 'done',
+    isStreaming: false,
   })
-
-  try {
-    const result = await confirmation.onConfirm()
-
-    if (origMsg.confirmation) {
-      origMsg.confirmation = { ...origMsg.confirmation, status: 'executed' }
-    }
-
-    followUp.toolTrace = []
-    if (result.toolTrace?.length) {
-      await streamToolTrace(result.toolTrace, (item) => {
-        const last = followUp.toolTrace.at(-1)
-        if (last && last.name === item.name && last.status === 'running') {
-          Object.assign(last, item)
-        } else {
-          followUp.toolTrace.push({ ...item })
-        }
-      })
-    }
-
-    let card = result.resultCard
-    // C32.1.4: for compare_link cards — inject session_id into compare URL
-    // so the compare page can show a "Return to chat" button for this session
-    if (card?.type === 'compare_link' && card.data?.links) {
-      const sid = sessionId.value ? `&session_id=${sessionId.value}` : ''
-      card = {
-        ...card,
-        data: {
-          ...card.data,
-          links: card.data.links.map(link => ({
-            ...link,
-            path: link.path + (link.path.includes('?') ? sid : (sid ? '?' + sid.slice(1) : '')),
-          })),
-        },
-      }
-    }
-    // C32.1.4: clear any residual error on compare success
-    if (card?.type === 'compare_link') {
-      followUp.error = null
-    }
-    // C29.3.2: for analysis_run cards — sanitize initial state
-    if (card?.type === 'analysis_run' && card.data) {
-      // Initial status must be queued/running/submitted (never optimistic completed)
-      const VALID_INITIAL = new Set(['queued', 'running', 'submitted', 'pending'])
-      if (!VALID_INITIAL.has(card.data.status)) {
-        card = { ...card, data: { ...card.data, status: 'queued', links: [] } }
-      }
-      // Never show fabricated progress — only use backend value
-      card = { ...card, data: { ...card.data, progress: card.data.progress ?? null } }
-    }
-    // C29.2.3: override content with clean user message (remove run_id/technical text)
-    const content = card?.type === 'analysis_run'
-      ? '正在为您创建分析报告，请稍候…'
-      : (result.content ?? '')
-
-    Object.assign(followUp, {
-      content,
-      resultCard:  card ?? null,
-      isStreaming: false,
-    })
-
-    // Commit to Vue's reactive system (Object.assign bypasses Proxy)
-    commitAssistantMessage(getLiveAssistantMsg(followUp.id) ?? followUp)
-
-    // Start polling if an analysis run was created
-    if (card?.type === 'analysis_run' && card.data?.run_id) {
-      _startRunPolling(followUp.id, card.data.run_id)
-    }
-  } catch {
-    if (origMsg.confirmation) {
-      origMsg.confirmation = { ...origMsg.confirmation, status: 'failed' }
-    }
-    Object.assign(followUp, {
-      toolTrace:   [],
-      content:     t('chat_error'),
-      isStreaming: false,
-    })
-    // Commit error state
-    commitAssistantMessage(getLiveAssistantMsg(followUp.id) ?? followUp)
-  } finally {
-    isSending.value = false
+  if (card?.type === 'analysis_run' && card.data?.run_id) {
+    _startRunPolling(followUp.id, card.data.run_id)
   }
 }
 
-function onCancel(msgId, _confirmation) {
-  const origMsg = messages.value.find(m => m.id === msgId)
-  if (origMsg?.confirmation) {
-    origMsg.confirmation = { ...origMsg.confirmation, status: 'cancelled' }
+async function readConfirmationStatus(session, messageId, confirmationId) {
+  try {
+    const detail = await getChatSession(session)
+    const stored = detail.messages.find(m => m.confirmation?.id === confirmationId)?.confirmation
+    if (!stored?.status) throw new Error('confirmation status unavailable')
+    if (sessionId.value === session) _restoreMessages(detail)
+    return stored.status
+  } catch {
+    const live = getLiveAssistantMsg(messageId)
+    if (sessionId.value === session && live?.confirmation?.id === confirmationId) {
+      live.confirmationUncertain = true
+      commitAssistantMessage(live)
+    }
+    return null
   }
+}
 
-  messages.value.push({
-    id:           newMsgId(),
-    role:         'assistant',
-    content:      t('chat_cancelled_msg'),
-    toolTrace:    [],
-    resultCard:   null,
-    confirmation: null,
-    isStreaming:  false,
-  })
+async function resolveConfirmation(messageId, confirmed) {
+  if (isBusy.value || !sessionId.value) return null
+  const message = getLiveAssistantMsg(messageId)
+  const confirmationId = message?.confirmation?.id
+  if (!confirmationId || (confirmed !== null &&
+      (message.confirmationUncertain || message.confirmation.status !== 'pending'))) return null
+
+  const session = sessionId.value
+  confirmationSubmitting.value = true
+  message.confirmationPending = true
+  commitAssistantMessage(message)
+  try {
+    if (confirmed === null) return await readConfirmationStatus(session, messageId, confirmationId)
+
+    const result = await confirmChatAction(session, confirmationId, confirmed)
+    const status = Object.hasOwn(CONFIRMATION_TERMINAL, result?.status)
+      ? CONFIRMATION_TERMINAL[result.status]
+      : null
+    if (!status) return await readConfirmationStatus(session, messageId, confirmationId)
+
+    const live = getLiveAssistantMsg(messageId)
+    if (sessionId.value === session && live?.confirmation?.id === confirmationId) {
+      live.confirmation = { ...live.confirmation, status }
+      commitAssistantMessage(live)
+      showConfirmationResult(result)
+    }
+    return status
+  } catch {
+    return await readConfirmationStatus(session, messageId, confirmationId)
+  } finally {
+    const live = getLiveAssistantMsg(messageId)
+    if (live?.confirmation?.id === confirmationId) {
+      live.confirmationPending = false
+      commitAssistantMessage(live)
+    }
+    confirmationSubmitting.value = false
+  }
+}
+
+function onConfirm(messageId) {
+  return resolveConfirmation(messageId, true)
+}
+
+function onCancel(messageId) {
+  return resolveConfirmation(messageId, false)
+}
+
+function refreshConfirmation(messageId) {
+  return resolveConfirmation(messageId, null)
 }
 
 // ── Card action handling ──────────────────────────────────────────────────────
@@ -1229,65 +1119,126 @@ function _startRunPolling(msgId, runId) {
 
 // Clean up polling intervals on unmount
 onBeforeUnmount(() => {
+  disposed = true
+  if (activeStream.value) {
+    const request = activeStream.value
+    request.controller.abort()
+    finishStream(request)
+  }
   _runPolls.forEach(iid => clearInterval(iid))
   _runPolls.clear()
 })
 
 // C29.3.4: edit latest user message — aborts any active stream, fills input
-function onEditUser(msgId, content) {
-  // 1. Cancel any pending confirmation on the last assistant message
-  const lastAssistant = [...messages.value].reverse().find(m => m.role === 'assistant')
-  if (lastAssistant?.confirmation &&
-      !['executed', 'cancelled'].includes(lastAssistant.confirmation.status)) {
-    const liveMsg = getLiveAssistantMsg(lastAssistant.id)
-    if (liveMsg) {
-      liveMsg.confirmation = { ...liveMsg.confirmation, status: 'cancelled' }
-      commitAssistantMessage(liveMsg)
-    }
+async function onEditUser(msgId, content) {
+  if (activeStream.value) onStop()
+  if (isBusy.value) return
+
+  const originalIdx = messages.value.findIndex(m => m.id === msgId)
+  if (originalIdx < 0) return
+  const reply = messages.value[originalIdx + 1]
+  if (reply?.confirmation?.status === 'pending') {
+    const status = await onCancel(reply.id)
+    if (status !== 'cancelled' && status !== 'expired') return
   }
 
-  // 2. Abort stream + finalise the streaming assistant message
-  if (isSending.value) {
-    if (_abortController) _abortController.abort()
-    _clearTimeouts()
-
-    // Mark streaming assistant message as stopped (not error)
-    const streamingMsg = messages.value.find(m => m.role === 'assistant' && m.isStreaming)
-    if (streamingMsg) {
-      const liveMsg = getLiveAssistantMsg(streamingMsg.id)
-      if (liveMsg) {
-        liveMsg.isStreaming = false
-        liveMsg.status      = 'done'
-        if (!liveMsg.content) liveMsg.content = t('chat_stopped')
-        commitAssistantMessage(liveMsg)
-      }
-    }
-    isSending.value = false
-  }
-
-  // C30.5.5: remove the edited user message and all subsequent messages so that
-  // re-sending produces a clean conversation without stale assistant output.
   const editIdx = messages.value.findIndex(m => m.id === msgId)
   if (editIdx >= 0) {
     messages.value = messages.value.slice(0, editIdx)
   }
-
-  // 3. Refill input and focus
   inputText.value = content
   nextTick(() => inputBoxRef.value?.focus())
 }
 
-// C29.5: retry — find the user message before this AI message and resend
+function showRecoveredTurn(message, view, session) {
+  const result = view.result
+  message.turnState = view.status
+  message.isStreaming = false
+  if (!result) {
+    message.status = view.status === 'running' ? 'interrupted' : answerStatus(view.status)
+    message.content = t(view.status === 'running' ? 'chat_turn_running' : 'chat_turn_failed')
+    if (view.status !== 'running') savePendingTurn(session, message.clientTurnId)
+    commitAssistantMessage(message)
+    return
+  }
+
+  Object.assign(message, {
+    content: result.answer, answerContent: result.answer, error: null, finalAnswer: null,
+    status: answerStatus(result.status), persistedMessageId: String(result.assistant_message_id),
+    toolTrace: result.tool_events ?? [], resultCard: (result.cards ?? [])[0] ?? null,
+    confirmation: result.confirmation ?? null, clarification: clarificationFromMetadata(result.metadata),
+    research: null, ..._researchFields(result.metadata),
+  })
+  const user = messages.value.find(m => m.role === 'user' && m.clientTurnId === message.clientTurnId)
+  if (user) user.id = String(result.message_id)
+  commitAssistantMessage(message)
+  savePendingTurn(session, message.clientTurnId)
+  const card = message.resultCard
+  if (card?.type === 'analysis_run' && card.data?.run_id) _startRunPolling(message.id, card.data.run_id)
+}
+
+async function recoverTurn(messageId) {
+  const message = getLiveAssistantMsg(messageId)
+  const session = sessionId.value
+  const key = message?.clientTurnId
+  if (!session || !key || message.recovering || disposed) return
+  message.recovering = true
+  const current = () => !disposed && sessionId.value === session ? getLiveAssistantMsg(messageId) : null
+  try {
+    for (const delay of [0, 250, 500]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay))
+      if (!current()) return
+      const view = await getChatTurn(session, key, AbortSignal.timeout(5000))
+      const live = current()
+      if (!live || view?.client_turn_id !== key) return
+      turnProtocol.value = true
+      showRecoveredTurn(live, view, session)
+      if (view.status !== 'running') return
+    }
+  } catch (err) {
+    const live = current()
+    if (live && err?.status === 404 && err.message === 'CHAT_TURN_NOT_FOUND') {
+      live.turnState = 'not_registered'
+      if (allowTurnResend.value) live.content = t('chat_turn_not_registered')
+    }
+  } finally {
+    const live = current()
+    if (live) {
+      live.recovering = false
+      commitAssistantMessage(live)
+    }
+  }
+}
+
 function onRetryAi(msgId) {
-  if (isSending.value) return
-  const idx = messages.value.findIndex(m => m.id === msgId)
-  if (idx <= 0) return
-  // Walk backwards to find the preceding user message
-  const userMsg = messages.value.slice(0, idx).reverse().find(m => m.role === 'user')
-  if (!userMsg) return
-  // Remove messages from the user message onward and resend
-  messages.value = messages.value.slice(0, messages.value.indexOf(userMsg))
-  onSend(userMsg.content)
+  if (!isBusy.value) return recoverTurn(msgId)
+}
+
+function turnUser(message) {
+  if (message.clientTurnId) {
+    return messages.value.find(m => m.role === 'user' && m.clientTurnId === message.clientTurnId)
+  }
+  const index = messages.value.indexOf(message)
+  return messages.value.slice(0, index).reverse().find(m => m.role === 'user')
+}
+
+function onRegenerateAi(msgId) {
+  if (isBusy.value) return
+  const message = getLiveAssistantMsg(msgId)
+  if (!message || message.recovering || message.turnState === 'running') return
+  const user = turnUser(message)
+  if (user) return onSend(user.content)
+}
+
+function onResendTurn(msgId) {
+  if (isBusy.value || !allowTurnResend.value) return
+  const message = getLiveAssistantMsg(msgId)
+  if (message?.turnState !== 'not_registered' || message.recovering) return
+  const draft = pendingTurns(sessionId.value)[message.clientTurnId]
+  if (typeof draft?.text !== 'string' || !draft.outputLanguage) return
+  isSending.value = true
+  message.outputLanguage = draft.outputLanguage
+  return _sendApi(draft.text, message)
 }
 </script>
 

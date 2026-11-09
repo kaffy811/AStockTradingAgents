@@ -62,6 +62,10 @@ export function getLocale() {
 export function setLocale(locale) {
   if (MESSAGES[locale]) {
     _locale.value = locale
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale
+      document.title = locale === 'en-US' ? 'TradingAgents — Stock Research' : 'TradingAgents — 股票研究'
+    }
   }
 }
 
@@ -79,7 +83,7 @@ export function t(key, params = {}) {
   let str = msgs[key]
   if (str === undefined) {
     // Fallback: zh-CN
-    str = MESSAGES['zh-CN'][key]
+    str = (_locale.value === 'en-US' ? MESSAGES['en-US'] : MESSAGES['zh-CN'])[key]
   }
   if (str === undefined) {
     // Last resort: return key itself

@@ -49,56 +49,17 @@ Supabase PostgreSQL
 
 ---
 
-## 推荐生产启动顺序
+## 生产发布与恢复
 
-> **为什么分步？** `migrate` 是一次性 Alembic 容器，必须在 `backend` 启动前完成 schema 迁移，否则 FastAPI 启动时可能因表不存在而报错。
-
-### 首次部署（全新服务器）
+生产版本、镜像及配置变更统一通过 [私有候选发布门禁](#d2-f-私有候选发布门禁)。使用固定镜像和经核准的清单，保留已验证旧版本接流，完成迁移、严格就绪和认证后才切流。
 
 ```bash
-# 1. 克隆项目、准备环境变量
-git clone <repo>
-cd TradingAgents
-cp .env.example .env
-# 编辑 .env，填入 DATABASE_URL、SECRET_KEY、DEEPSEEK_API_KEY
-
-# 2. 构建所有镜像
-docker compose build
-
-# 3. 启动 Redis（migrate 依赖它做健康检查）
-docker compose up -d redis
-
-# 4. 运行 Alembic 迁移（成功后容器自动退出）
-docker compose run --rm migrate
-
-# 5. 启动应用服务
-docker compose up -d backend frontend
+bash scripts/deploy_smoke_check.sh /absolute/path/release-manifest.json
 ```
 
-迁移输出示例（成功）：
+空库初始化和首个兼容基线需要单独批准及隔离验证。下文直接 Compose 命令面向隔离开发项目。
 
-```
-INFO  [alembic.runtime.migration] Running upgrade  -> 4b49004d01a6, baseline: existing schema
-```
-
-### 后续部署（代码更新 + 可能含 schema 变更）
-
-```bash
-git pull
-docker compose build          # 重新构建有变化的镜像
-docker compose run --rm migrate   # 应用新迁移（幂等，无新迁移时无操作）
-docker compose up -d          # 滚动更新所有服务
-```
-
-### 日常重启（无代码变更）
-
-```bash
-docker compose up -d
-```
-
----
-
-## 首次部署步骤（开发环境 / 快速验证）
+## 隔离开发项目初始化
 
 ### 1. 克隆项目并准备环境变量
 
@@ -131,7 +92,7 @@ DEEPSEEK_API_KEY=sk-your-key
 ### 3. 构建并启动（含迁移）
 
 ```bash
-# 生产推荐：分步执行迁移（见上方"推荐生产启动顺序"）
+# 使用隔离项目与测试数据库
 docker compose build
 docker compose up -d redis
 docker compose run --rm migrate
@@ -178,7 +139,7 @@ docker compose exec redis redis-cli ping
 
 ---
 
-## 日常运维
+## 隔离开发项目运维
 
 ```bash
 # 停止（保留数据卷）
@@ -218,12 +179,14 @@ docker compose exec frontend grep -r "api/v1" /usr/share/nginx/html/assets/*.js 
 # 应看到 "/api/v1"，而不是 "http://localhost:8000/api/v1"
 ```
 
-**修复：**
+**隔离开发修复：**
 
 ```bash
 docker compose build --no-cache frontend
 docker compose up -d frontend
 ```
+
+生产修复使用新镜像和发布清单。
 
 ---
 
@@ -310,60 +273,27 @@ CORS_ORIGINS=http://localhost,https://yourdomain.com
 
 Alembic 已接入（baseline revision `4b49004d01a6`）。生产部署应使用 Alembic 而非 `create_all`。
 
-#### 6.1 首次部署（全新空数据库）
+#### 6.1 迁移开发与隔离验证
+
+在本地生成迁移，检查 SQL 后用隔离数据库验证。已有数据库的初始化或接管由单独的恢复计划核对实际结构和迁移起点。
 
 ```bash
-# 数据库为空，运行所有迁移
-docker compose exec backend uv run alembic upgrade head
-```
-
-#### 6.2 已有数据库迁移到 Alembic 管理（一次性操作）
-
-```bash
-# 数据库已由 create_all 建立，stamp 告诉 Alembic 当前状态已是最新版本
-docker compose exec backend uv run alembic stamp head
-```
-
-#### 6.3 后续表结构变更标准流程
-
-```bash
-# 1. 在本地修改 ORM model 后，生成 migration
 cd backend
 uv run alembic revision --autogenerate -m "add foo column to bar table"
-
-# 2. 检查生成文件（backend/alembic/versions/）
-#    确保没有误生成 drop_table / drop_column
-#    如有误生成，立即停止，不要 upgrade
-
-# 3. 应用到生产 DB
-docker compose exec backend uv run alembic upgrade head
-
-# 4. 验证
-docker compose exec backend uv run alembic current
+uv run alembic current
+uv run alembic history --verbose
 ```
 
-#### 6.4 运维命令速查
+#### 6.2 生产应用与回滚
 
-```bash
-# 查看当前版本
-docker compose exec backend uv run alembic current
-
-# 查看迁移历史
-docker compose exec backend uv run alembic history --verbose
-
-# 回滚一步
-docker compose exec backend uv run alembic downgrade -1
-
-# 离线生成 SQL（不连接 DB）
-uv run alembic upgrade head --sql
-```
+生产迁移由清单控制器运行。数据库版本异常时按发布检查点恢复。业务回滚走代理回切并保留迁移后的数据。
 
 #### 6.5 create_all 与 Alembic 的边界
 
 | 场景 | 推荐方式 |
 |------|---------|
 | 本地开发（`ENABLE_CREATE_ALL=true`，默认） | `create_all` 自动创建新表，快速开发 |
-| 生产部署（`ENABLE_CREATE_ALL=false`） | `alembic upgrade head` 精确控制每次变更 |
+| 生产部署（`ENABLE_CREATE_ALL=false`） | 发布控制器核对版本后运行 Alembic |
 | 表结构变更（新增列/重命名/删列） | 必须用 Alembic；`create_all` 不处理已有表结构 |
 | 全新 schema 初始化 | `alembic upgrade head`（包含 baseline revision） |
 
@@ -391,87 +321,43 @@ uv run alembic upgrade head --sql
 
 ---
 
-## D2-f 一键验证脚本
+## D2-f 私有候选发布门禁
 
-`scripts/deploy_smoke_check.sh` 是配套 Docker 环境的完整验证脚本，在 Docker Engine 安装就绪后直接运行。
-
-### 运行方式
+`scripts/deploy_smoke_check.sh` 接收由发布方核准的 JSON 清单。请先在目标隔离环境演练真实 Google 登录、代理切换和回切。当前候选的动态英文仅支持 `off`。
 
 ```bash
-# 从仓库根目录运行
-cd /path/to/TradingAgents
-chmod +x scripts/deploy_smoke_check.sh
-./scripts/deploy_smoke_check.sh
+./scripts/deploy_smoke_check.sh /absolute/path/release-manifest.json
 ```
 
-### 脚本执行逻辑（9 个步骤）
+清单需要以下字段。各环境保管自己的清单、运行配置和可执行钩子。
 
-| 步骤 | 内容 | 失败处理 |
-|------|------|---------|
-| 1 | 检查 docker、docker compose v2、curl 是否存在 | docker/compose 缺失则立即 abort |
-| 2 | 检查 `.env` 存在，检测 DATABASE_URL / SECRET_KEY / DEEPSEEK_API_KEY 是否仍为 placeholder | 检测到 placeholder 则 abort（不会打印真实值） |
-| 3 | `docker compose config` 验证 YAML 语法和环境变量插值 | 失败则 abort |
-| 4 | `docker compose build` 构建所有镜像 | 失败则 abort |
-| 5 | `up -d redis` → `run --rm migrate` → `up -d backend frontend` | migrate 失败记录但不 abort（继续检查 Nginx） |
-| 6 | `docker compose ps` 打印容器状态 | 仅展示 |
-| 7 | `curl localhost/`、`curl localhost/api/v1/health`、`redis-cli ping` | 失败记录到 FAIL 列表 |
-| 8 | 扫描 frontend JS bundle 是否含 `localhost:8000` | 发现则 FAIL |
-| 9 | 输出 PASS / FAIL 汇总 + 失败项列表 | — |
+| 字段 | 要求 |
+| --- | --- |
+| `app_env`, `release_id`, `previous_id`, `project`, `previous_project` | 环境为 `staging` 或 `production`。候选与旧服务使用不同项目和实例标识。 |
+| `commit`, `previous_commit`, `backend_image`, `frontend_image`, `previous_backend_image`, `previous_frontend_image` | 提交为完整 SHA。镜像使用 `name@sha256:…`。从干净检出构建并传入 `--build-arg DEPLOYMENT_SHA=<commit>`，写入 OCI revision 标签。 |
+| `expected_head`, `previous_head` | 候选镜像 Alembic head 与当前数据库版本。首次建库走单独的初始化流程。 |
+| `config_file`, `dependency_network`, `private_port` | 运行配置使用绝对路径，写入实际数据库和 Redis 地址。后端连接已有的依赖网络。候选前端只绑定本机端口。 |
+| `candidate_url`, `previous_url`, `public_url` | 三个独立 HTTPS origin。先配置私有入口指向候选和旧服务，外部流量仍使用旧服务。私有候选入口转发到对应的本机端口。 |
+| `preflight_hook` | 收到清单路径。核对备份和恢复点、旧镜像对扩展后结构的兼容性、干净构建来源、数据网络和代理配置。失败退出非零。 |
+| `credential_hook`, `smoke_user_id` | 读取 `SMOKE_ORIGIN`、`SMOKE_GOOGLE_NONCE`、`SMOKE_GOOGLE_CLIENT_ID`。使用批准的独立非管理员账号取得绑定 nonce 的 Google ID token，仅通过 stdout 交给控制器。控制器持候选代理发出的 cookie 完成真实登录。 |
+| `proxy_hook` | 参数依次为 `switch` 或 `rollback`、清单绝对路径。实现代理上游的原子切换。`rollback` 可重复执行。失败退出非零。 |
+| `report_fixture` | 启用财报 RAG 时提供 `symbol`、`report_id`、`question`，使用已登记且可定位证据的正式财报。 |
 
-### 预期输出（全通过）
+可选字段为 `previous_backend_service`（默认 `candidate-api`，也支持 `backend`）、`migration_timeout`（默认 120 秒）、`observe_seconds`（默认 15 秒）。发布执行用户需拥有 `/var/lock/tradingagents-release.lock` 与权限为 `0700` 的持久目录 `/var/lib/tradingagents-release`。使用同一发布控制机和状态目录续跑。多个控制机共用目标时，发布系统需提供共同互斥和同一持久状态。
 
-```
-TradingAgents — Docker Deploy Smoke Check
-Working directory: /path/to/TradingAgents
-Started: 2026-06-01 10:00:00
+门禁按顺序验证旧镜像仍接流及动态英文关闭、核对候选镜像和数据库当前版本、运行一次迁移、核对迁移后的版本和关键结构、启动私有候选、检查严格就绪并通过真实认证及业务冒烟。切流前用旧镜像回读候选刚提交的轮次和证据。切流后复核公共入口，异常时通过代理回切并验证同一轮次和快照。迁移后的数据保留在原库。
 
-Step 1 — Pre-flight: toolchain
-  ✓  docker found (server version: 27.x.x)
-  ✓  docker compose v2 found (2.x.x)
-  ✓  curl found
+旧镜像也必须提供可核对的 release ID 和原文模式，且能回读当前轮次与证据。缺少这些能力的运行版本无法作为本门禁的回滚目标。常规探活 `/api/v1/health` 用于诊断，候选门禁使用 `/api/v1/health/ready` 的严格状态。
 
-Step 2 — Pre-flight: .env file
-  ✓  .env file exists
-  ✓  DATABASE_URL is set (value hidden)
-  ✓  SECRET_KEY is set (value hidden)
-  ✓  DEEPSEEK_API_KEY is set (value hidden)
-  ✓  ENABLE_CREATE_ALL=false (production mode)
-  ✓  CORS_ORIGINS appears to be JSON array format
+### 迁移后续跑和流量核对
 
-Step 3 — Validate docker compose config
-  ✓  docker compose config OK — YAML is valid, all env vars interpolated
-
-Step 4 — Build images
-  ✓  docker compose build completed successfully
-
-Step 5 — Start stack (redis → migrate → backend + frontend)
-  ✓  redis is healthy
-  ✓  migrate completed successfully (exit 0)
-  ✓  backend is reachable via Nginx proxy
-
-Step 7 — Health checks
-  ✓  Frontend: HTTP 200
-  ✓  Backend health: HTTP 200 — {"status":"ok"}
-  ✓  Redis: PONG
-
-Step 8 — Frontend bundle check (no hardcoded localhost:8000)
-  ✓  Bundle clean — no 'localhost:8000' found in JS assets
-  ✓  Bundle contains '/api/v1' — VITE_API_BASE correctly injected
-
-Step 9 — Summary
-✓ PASS — All checks passed. Stack is healthy.
+```bash
+bash scripts/deploy_smoke_check.sh --resume /absolute/path/release-manifest.json
 ```
 
-### 常见失败原因
+保留原清单和运行配置，先排查候选启动、依赖或认证故障。控制器核对记录的清单、Compose 服务和解析后的运行环境指纹，并复验旧版本公共入口、固定镜像和数据库实际结构。已经提交到预期 head 时只核验结构。只有迁移尚未确认、原 head 与候选不同且原 head 已核对、旧迁移容器已退出时，才可重试迁移。续跑只复用镜像与配置已验证的私有容器，并重新执行就绪、认证和证据回读。该入口使用本控制器写入的检查点。
 
-| 失败信息 | 原因 | 修复 |
-|---------|------|------|
-| `DATABASE_URL still contains a placeholder` | .env 未填写真实 Supabase URL | 编辑 .env，填入 Transaction Pooler URL（端口 6543） |
-| `migrate failed (exit 1)` | DB 连接失败 / 密码错误 | `docker compose logs migrate`，检查 DATABASE_URL |
-| `Frontend: HTTP 502` | backend 还在启动 | 等待 10s 后重试；`docker compose logs backend` |
-| `bundle contains localhost:8000` | VITE_API_BASE 未注入 | `docker compose build --no-cache frontend` 后重试 |
-| `bundle missing /api/v1` | 同上 | 同上 |
-| `Redis: FAILED` | redis 容器未就绪 | `docker compose logs redis`；`docker compose exec redis redis-cli ping` |
+失败结果会记录 `original`、`hook`、`public` 和 `evidence`。回切钩子返回后，控制器从公共地址进行三次独立的无 Cookie 探测。只有观察一致的旧版本并通过旧版本证据回读，才记录已回切。候选仍接流、混合流量、公共探针失败或旧版本无法回读时，检查点保留为待核对，后续发布会阻断。经授权处理代理后，用原清单显式续跑，先核对旧版本确实接流，再重新走门禁。
 
 ### 查看各服务日志
 

@@ -94,12 +94,10 @@ class RiskFirstSkill(BaseSkill):
                 market=stock["market"], symbol=stock["symbol"],
             )
             events.append(self._result_event(kline))
-            if kline.ok and kline.data:
-                chg = kline.data.get("period_change_pct", 0)
-                sign = "+" if chg >= 0 else ""
+            change = kline.data.get("period_change_pct") if kline.ok and kline.data else None
+            if isinstance(change, (int, float)):
                 kline_risk_lines.append(
-                    f"- 近20日涨跌幅 **{sign}{chg:.2f}%**，"
-                    + ("短期涨幅显著，注意高位回调风险" if chg > 30 else "波动处于正常范围")
+                    f"- 区间涨跌幅 **{change:+.2f}%**；单一收益率无法判断波动或回调风险。"
                 )
             else:
                 kline_risk_lines.append("- K线数据不可用（数据风险：无法评估技术面趋势）")

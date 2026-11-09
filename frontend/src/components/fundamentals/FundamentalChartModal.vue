@@ -15,6 +15,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../utils/englishPresentation.js'
+
 import { ref, watch, nextTick, onUnmounted } from 'vue'
 
 const props = defineProps({
@@ -89,7 +91,7 @@ async function initChart() {
   const ec = await import('echarts')
   if (chartInstance) { chartInstance.dispose(); chartInstance = null }
   chartInstance = ec.init(chartEl.value, null, { renderer: 'canvas' })
-  chartInstance.setOption(buildOption(), true)
+  setLocalizedChartOption(chartInstance, buildOption(), true)
 }
 
 watch(() => props.visible, async (val) => {

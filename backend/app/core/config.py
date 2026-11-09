@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
 
@@ -16,6 +18,8 @@ class Settings(BaseSettings):
     app_title: str = "TradingAgents API"
     app_version: str = "1.1.0-free-rc1"
     debug: bool = False
+    dynamic_english_mode: Literal["off"] = "off"
+    deployment_release_id: str = Field(default="", max_length=80, pattern=r"^[a-zA-Z0-9._-]*$")
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://localhost:3001",
@@ -299,6 +303,9 @@ class Settings(BaseSettings):
     report_chat_rate_limit_per_minute: int = 10
     report_chat_rate_limit_per_hour: int = 100
     enable_report_chat_rate_limit: bool = True
+    report_chat_global_concurrency: int = 12
+    report_chat_user_concurrency: int = 2
+    report_chat_global_per_hour: int = 400
 
     # Phase 6K: Report Chat Session Memory
     report_chat_memory_ttl_seconds: int = 3600       # 1 hour

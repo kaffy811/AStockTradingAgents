@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from typing import Any
 
 from app.services.cache_service import cache_service
@@ -93,7 +94,9 @@ def _get_stale(key: str) -> tuple[Any, bool]:
 
 # ── Quote 缓存 ────────────────────────────────────────────────────────────────
 
-def get_quote_cache(market: str, symbol: str) -> tuple[Any, bool]:
+def get_quote_cache(
+    market: str, symbol: str, *, accept: Callable[[Any], bool] | None = None,
+) -> tuple[Any, bool]:
     """
     读取有效 quote 缓存（TTL 内）。
     优先级：Redis L1 → 内存 L2。
@@ -105,14 +108,14 @@ def get_quote_cache(market: str, symbol: str) -> tuple[Any, bool]:
 
     # L1: Redis
     redis_val = cache_service.sync_get_json(key)
-    if redis_val is not None:
+    if redis_val is not None and (accept is None or accept(redis_val)):
         log.info("quote Redis HIT [%s/%s]", m, symbol)
         _stale_store[key] = redis_val  # keep shared-cache hits for outage fallback
         return redis_val, True
 
     # L2: 内存
     mem_val, hit = _get(key)
-    if hit:
+    if hit and (accept is None or accept(mem_val)):
         # 回写 Redis（跨进程共享）
         cache_service.sync_set_json(key, mem_val, max(1, int(_store[key][1] - time.monotonic())))
         return mem_val, True

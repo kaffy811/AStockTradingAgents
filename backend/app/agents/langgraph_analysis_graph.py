@@ -255,6 +255,9 @@ async def _synthesis_node(state: AnalysisState, config: RunnableConfig) -> dict:
         f"\n【输出语言】请使用 {lang_label} 撰写报告，"
         "除股票名称、代码、专有名词、财务字段名称可保留原文外，其余均应使用该语言。\n"
     ) if output_language != "zh-CN" else ""
+    if output_language == "en-US":
+        from app.agents.language_utils import build_output_language_instruction
+        lang_instruction = build_output_language_instruction(output_language)
 
     # ── technical_fundamental ──────────────────────────────────────────────────
     if scope == "technical_fundamental":

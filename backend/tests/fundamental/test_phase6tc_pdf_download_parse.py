@@ -3,9 +3,11 @@ Phase 6T-C: CNINFO PDF download and text parsing safety tests.
 """
 from __future__ import annotations
 
+from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
+from pypdf import PdfWriter
 
 
 def test_whitelist_cninfo_pdf_url_accepted():
@@ -85,7 +87,11 @@ async def test_pdf_download_stores_hash_and_hides_local_path(monkeypatch, tmp_pa
     from app.models.report_document import ReportDocument
     from app.services.company_v2_report_pdf_service import CompanyV2ReportPdfService
 
-    pdf_content = b"%PDF-1.4\n% phase6tc fixture\n%%EOF"
+    writer = PdfWriter()
+    writer.add_blank_page(width=100, height=100)
+    buffer = BytesIO()
+    writer.write(buffer)
+    pdf_content = buffer.getvalue()
 
     class _FakeResponse:
         content = pdf_content

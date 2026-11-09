@@ -1,6 +1,7 @@
 """Small deterministic entity hints for official-report acceptance paths."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 
@@ -32,19 +33,23 @@ _AMBIGUOUS_KEYWORD_LONGER_NAMES: dict[str, tuple[str, ...]] = {
 
 def unambiguous_official_report_entity_hint(message: str, *, include_query: bool = False) -> dict[str, Any]:
     text = message or ""
-    for name, hint in _OFFICIAL_REPORT_ENTITY_HINTS.items():
-        if name in text:
-            result: dict[str, Any] = {**hint, "source": "unambiguous_name_hint"}
-            if include_query:
-                result["query"] = name
-            return result
-    for symbol, hint in _OFFICIAL_REPORT_SYMBOL_HINTS.items():
-        if symbol in text:
-            result = {**hint, "source": "unambiguous_symbol_hint"}
-            if include_query:
-                result["query"] = symbol
-            return result
-    return {}
+    names = [(name, hint) for name, hint in _OFFICIAL_REPORT_ENTITY_HINTS.items() if name in text]
+    codes = set(re.findall(r"(?<!\d)[0-9]{6}(?!\d)", text))
+    if len({hint["symbol"] for _, hint in names} | codes) != 1:
+        return {}
+    if names:
+        query, hint = names[0]
+        source = "unambiguous_name_hint"
+    else:
+        query = next(iter(codes))
+        hint = _OFFICIAL_REPORT_SYMBOL_HINTS.get(query)
+        if hint is None:
+            return {}
+        source = "unambiguous_symbol_hint"
+    result: dict[str, Any] = {**hint, "source": source}
+    if include_query:
+        result["query"] = query
+    return result
 
 
 def ambiguous_official_report_entity_hint(message: str) -> dict[str, Any]:

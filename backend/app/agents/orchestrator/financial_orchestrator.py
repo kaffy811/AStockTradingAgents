@@ -245,12 +245,12 @@ class FinancialOrchestrator:
                 self._risk_review.run(evidence_pack, ""),
                 timeout=_TIMEOUT_RISK_REVIEW,
             )
-        except asyncio.TimeoutError:
-            log.warning("Orchestrator: risk_review timed out — using permissive default")
+        except Exception as exc:
+            log.warning("orchestrator_risk_review_unavailable error_class=%s", type(exc).__name__)
             from app.agents.orchestrator.schemas import make_risk_review_result  # noqa: PLC0415
             risk_review = make_risk_review_result(
-                passed=True, blocked=False,
-                compliance_notes=["风险审核超时，已应用默认合规规则。"],
+                passed=False, blocked=True,
+                issues=["风险审核未完成，本次不发布研究结论。"],
             )
 
         await _emit(ETYPE_RISK_REVIEW_RESULT, {
@@ -381,8 +381,19 @@ async def _post_synthesis_review(
             timeout=5.0,   # lighter budget for post-pass
         )
     except Exception as exc:
-        log.warning("Orchestrator: post_synthesis risk_review failed (%s) — skipping", exc)
-        post_review = make_risk_review_result(passed=True, blocked=False)
+        log.warning("orchestrator_post_review_unavailable error_class=%s", type(exc).__name__)
+        await _emit(ETYPE_RISK_REVIEW_RESULT, {
+            "stage": "post_synthesis", "passed": False, "blocked": True,
+            "issues": ["风险审核未完成，本次不发布研究结论。"],
+        })
+        from app.agents.orchestrator.schemas import make_orchestrator_response
+
+        return make_orchestrator_response(
+            summary="风险审核暂不可用，本次未发布研究结论。",
+            risk_points=["请稍后重试；审核故障不代表研究结果已通过。"],
+            data_quality=evidence_pack.get("data_quality", {}),
+            disclaimer=_DISCLAIMER,
+        )
 
     await _emit(ETYPE_RISK_REVIEW_RESULT, {
         "stage":          "post_synthesis",

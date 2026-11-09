@@ -22,6 +22,8 @@ def _make_context():
     ctx.output_language = "zh-CN"
     ctx.db = AsyncMock()
     ctx.tool_registry = MagicMock()
+    ctx.metadata = {}
+    ctx.memory_context = None
     return ctx
 
 

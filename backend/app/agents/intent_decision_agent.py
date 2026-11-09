@@ -25,6 +25,7 @@ Key design:
 from __future__ import annotations
 
 import re
+from app.agents.bilingual_query import routing_query
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
@@ -126,6 +127,7 @@ def classify_intent(
     else:
         q = query.strip()
 
+    q = routing_query(q)
     # ── Safety / trading block ────────────────────────────────────────────────
     if _RE_TRADING.search(q):
         return IntentDecision(

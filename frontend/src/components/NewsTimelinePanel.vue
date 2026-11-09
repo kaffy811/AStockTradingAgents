@@ -90,11 +90,11 @@
               <span :class="['type-badge', `badge--${item._cls.type}`]">
                 {{ item._cls.label }}
               </span>
-              <span class="news-source">{{ item.source || '来源未知' }}</span>
+              <LocalizedText class="news-source" :text="item.source || '来源未知'" />
               <span class="news-time">{{ formatNewsTime(item.publish_time) }}</span>
             </div>
-            <p class="news-title">{{ item.title }}</p>
-            <p v-if="item.summary" class="news-snippet">{{ item.summary }}</p>
+            <LocalizedText tag="p" class="news-title" :text="item.title" />
+            <LocalizedText v-if="item.summary" tag="p" class="news-snippet" :text="item.summary" />
             <div v-if="item.url" class="news-link-row">
               <a
                 :href="item.url"
@@ -114,6 +114,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import EmptyState from './EmptyState.vue'
+import LocalizedText from './LocalizedText.vue'
 import { classifyNewsItem, buildNewsImpactSummary, formatNewsTime } from '../utils/newsInsights.js'
 
 // ── Props / emits ─────────────────────────────────────────────────────────────

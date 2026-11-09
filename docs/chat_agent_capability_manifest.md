@@ -1,5 +1,7 @@
 # Chat Agent Capability Manifest
 
+> 历史阶段文档（C10，2026-06）。其中“No LLM synthesis”“No streaming”和工具数量不代表当前工作区。当前安全修复行为及尚未完成事项见 [2026-11-06 修复说明](chat_hardening_2026-11-06.md)。
+
 **Version:** c10_v1  
 **Date:** 2026-06-18  
 **Phase:** C10 — Agent Evaluation + Capability Manifest  

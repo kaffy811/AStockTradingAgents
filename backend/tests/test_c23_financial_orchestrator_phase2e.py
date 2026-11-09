@@ -302,7 +302,9 @@ class TestNewsAgentSkipped:
 class TestAgentTimeoutNoCrash:
 
     @pytest.mark.asyncio
-    async def test_fundamental_timeout_still_returns_final_answer(self):
+    async def test_fundamental_timeout_still_returns_final_answer(self, monkeypatch):
+        # Exercise the same timeout path without waiting the production 45s.
+        monkeypatch.setattr("app.agents.orchestrator.financial_orchestrator._TIMEOUT_FUNDAMENTAL", 0.01)
         from app.agents.orchestrator.financial_orchestrator import FinancialOrchestrator
         from app.agents.orchestrator.risk_review_agent import RiskReviewAgent
         from app.agents.orchestrator.synthesis_agent import SynthesisAgent
@@ -608,6 +610,7 @@ class TestOrchestratorFallback:
 
                         @dataclass
                         class _FakeSkillResult:
+                            ok = True
                             answer: str = "Fallback answer."
                             tool_events: list = None
                             cards: list = None

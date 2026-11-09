@@ -70,7 +70,7 @@ export function searchChatSessions(q = null, opts = {}) {
  * @returns {Promise<{session_id, title, status, messages}>}
  */
 export function getChatSession(sessionId) {
-  return baseFetch(`/chat/sessions/${sessionId}`)
+  return baseFetch(`/chat/sessions/${sessionId}`, { cache: 'no-store' })
 }
 
 // ── Messages ───────────────────────────────────────────────────────────────────
@@ -82,11 +82,15 @@ export function getChatSession(sessionId) {
  * @param {string} outputLanguage  e.g. "zh-CN"
  * @returns {Promise<{message_id, assistant_message_id, status, answer, tool_events, cards, confirmation}>}
  */
-export function sendChatMessage(sessionId, content, outputLanguage = 'zh-CN') {
+export function sendChatMessage(sessionId, content, outputLanguage = 'zh-CN', clientTurnId = null) {
   return baseFetch(`/chat/sessions/${sessionId}/messages`, {
     method: 'POST',
-    body: JSON.stringify({ content, output_language: outputLanguage }),
+    body: JSON.stringify({ content, output_language: outputLanguage, ...(clientTurnId && { client_turn_id: clientTurnId }) }),
   })
+}
+
+export function getChatTurn(sessionId, clientTurnId, signal) {
+  return baseFetch(`/chat/sessions/${sessionId}/turns/${clientTurnId}`, { cache: 'no-store', signal })
 }
 
 // ── Confirm ────────────────────────────────────────────────────────────────────
@@ -189,6 +193,7 @@ export async function sendChatMessageStream(
   outputLanguage = 'zh-CN',
   handlers = {},
   signal = null,
+  clientTurnId = null,
 ) {
   const authStore = useAuthStore()
 
@@ -199,7 +204,7 @@ export async function sendChatMessageStream(
       'Content-Type':  'application/json',
       'Authorization': authStore.token ? `Bearer ${authStore.token}` : '',
     },
-    body: JSON.stringify({ content, output_language: outputLanguage }),
+    body: JSON.stringify({ content, output_language: outputLanguage, ...(clientTurnId && { client_turn_id: clientTurnId }) }),
   }
   if (signal) fetchOpts.signal = signal
 
@@ -219,25 +224,21 @@ export async function sendChatMessageStream(
   }
 
   if (res.status === 401) {
-    authStore.logout()
-    throw Object.assign(new Error('登录已过期，请重新登录'), { status: 401 })
-  }
-  if (res.status === 503) {
-    const text = await res.text().catch(() => '')
-    let payload = {}
-    try { payload = text ? JSON.parse(text) : {} } catch { payload = {} }
-    throw Object.assign(
-      new Error(payload?.detail?.message || payload?.message || '连接暂时不稳定，请重试'),
-      {
-        status: 503,
-        errorCode: payload?.detail?.error_code || payload?.error_code || 'SERVICE_UNAVAILABLE',
-        retryAfter: res.headers.get('Retry-After'),
-      },
-    )
+    authStore.logout({ expired: true })
+    throw Object.assign(new Error('登录已过期，请重新登录'), { status: 401, errorCode: 'AUTH_REQUIRED' })
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '')
-    throw Object.assign(new Error(text || `HTTP ${res.status}`), { status: res.status })
+    let payload = null
+    try { payload = JSON.parse(text) } catch { /* Non-JSON gateway response. */ }
+    const detail = payload?.detail
+    const plainText = res.headers.get('Content-Type')?.startsWith('text/plain') ? text.slice(0, 240) : ''
+    const message = detail?.message ?? (typeof detail === 'string' ? detail : payload?.message) ?? plainText
+    throw Object.assign(new Error(typeof message === 'string' && message ? message : `HTTP ${res.status}`), {
+      status: res.status,
+      errorCode: detail?.error_code ?? payload?.error_code ?? (res.status === 503 ? 'SERVICE_UNAVAILABLE' : null),
+      retryAfter: res.headers.get('Retry-After'),
+    })
   }
 
   // Section VI: body must exist — null body means SSE can't stream

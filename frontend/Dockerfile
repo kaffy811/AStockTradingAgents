@@ -32,6 +32,9 @@ RUN npm run build
 # ── Stage 2: Runtime (Nginx) ──────────────────────────────────────────────────
 FROM nginx:alpine AS runtime
 
+ARG DEPLOYMENT_SHA=unknown
+LABEL org.opencontainers.image.revision=$DEPLOYMENT_SHA
+
 # Remove the default nginx config
 RUN rm /etc/nginx/conf.d/default.conf
 

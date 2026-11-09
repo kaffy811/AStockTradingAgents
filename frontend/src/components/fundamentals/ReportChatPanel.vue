@@ -213,8 +213,10 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useI18n } from '../../utils/i18n.js'
+import { useAuthStore } from '../../stores/auth.js'
 
 const { t } = useI18n()
+const authStore = useAuthStore()
 
 const props = defineProps({
   market:         { type: String, required: true },
@@ -317,7 +319,10 @@ async function submit() {
     const url = `/api/v1/stock/${encodeURIComponent(code)}/report-chat`
     const resp = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {}),
+      },
       body: JSON.stringify({
         question:      q,
         top_k:         6,

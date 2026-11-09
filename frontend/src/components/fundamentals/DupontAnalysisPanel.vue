@@ -45,6 +45,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../utils/englishPresentation.js'
+
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import FundamentalMetricTabs from './FundamentalMetricTabs.vue'
 
@@ -161,7 +163,7 @@ function renderChart() {
     yAxis = [{ type: 'value', scale: true, axisLabel: { fontSize: 11 } }]
   }
 
-  chartInstance.setOption({
+  setLocalizedChartOption(chartInstance, {
     tooltip: { trigger: 'axis' },
     legend: series.length > 1 ? { data: series.map(s => s.name), top: 0, right: 10, textStyle: { fontSize: 11 } } : undefined,
     grid: { left: 60, right: yAxis.length > 1 ? 55 : 20, top: series.length > 1 ? 30 : 16, bottom: 45 },

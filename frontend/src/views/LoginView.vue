@@ -1,6 +1,13 @@
 <template>
   <div class="auth-page" :class="{ 'auth-page--embedded': embedded }">
     <section class="auth-card card" aria-label="账户登录">
+      <label class="auth-language">
+        <span>{{ t('login_language') }}</span>
+        <select aria-label="Language" :value="language" :disabled="state === 'submitting'" @change="changeLanguage($event.target.value)">
+          <option value="zh-CN">{{ language === 'en-US' ? 'Chinese' : '中文' }}</option>
+          <option value="en-US">English</option>
+        </select>
+      </label>
       <h1 class="card-title">TradingAgents</h1>
       <p class="auth-subtitle">使用 Google 账户进入 AI 股票研究工作台</p>
       <p v-if="authStore.sessionExpired" class="auth-alert" role="status">登录已过期，请重新登录后查看行情、新闻和财报数据。</p>
@@ -25,10 +32,18 @@ import { useRouter } from 'vue-router'
 import { googleConfigApi } from '../api/auth.js'
 import { loadGoogleIdentity } from '../utils/googleIdentity.js'
 import { useAuthStore } from '../stores/auth.js'
+import { useI18n } from '../utils/i18n.js'
+import { saveSettings } from '../utils/settings.js'
 
 defineProps({ embedded: { type: Boolean, default: false } })
 const authStore = useAuthStore()
 const router = useRouter()
+const { t, locale: language, setLocale } = useI18n()
+function changeLanguage(value) {
+  saveSettings({ language: value, report_language: value })
+  setLocale(value)
+  prepare()
+}
 const state = ref('loading')
 const errorMessage = ref('')
 const googleButton = ref(null)
@@ -84,7 +99,7 @@ async function prepare() {
     })
     googleButton.value.replaceChildren()
     window.google.accounts.id.renderButton(googleButton.value, {
-      theme: 'outline', size: 'large', locale: 'zh_CN',
+      theme: 'outline', size: 'large', locale: language.value === 'en-US' ? 'en' : 'zh_CN',
       click_listener: () => { if (generation === current) state.value = 'choosing' },
     })
   } catch (err) {
@@ -108,6 +123,8 @@ onBeforeUnmount(() => {
 .auth-page { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: var(--bg-primary); }
 .auth-page--embedded { min-height: auto; }
 .auth-card { width: 100%; max-width: 400px; padding: 2rem; }
+.auth-language { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-bottom: 1.5rem; color: var(--text-secondary); font-size: 0.8rem; }
+.auth-language select { font: inherit; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.65rem; }
 .card-title { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 700; }
 .auth-subtitle, .auth-note { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.7; }
 .google-button { margin: 1.5rem 0; min-height: 44px; }

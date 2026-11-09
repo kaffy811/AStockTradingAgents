@@ -170,6 +170,9 @@ class EastmoneyDirectProvider(BaseStockDataProvider):
                 f"EastmoneyDirect quote 返回异常 [{symbol}]: rc={rc}, data={data}"
             )
 
+        if str(data.get("f57") or "") != symbol:
+            raise ValueError("Eastmoney quote response identifier mismatch")
+
         price      = _div100(data.get("f43"))
         prev_close = _div100(data.get("f60"))
 
@@ -183,7 +186,7 @@ class EastmoneyDirectProvider(BaseStockDataProvider):
             change = round(price - prev_close, 3)
 
         return {
-            "symbol":     str(data.get("f57", symbol)),
+            "symbol":     str(data["f57"]),
             "name":       data.get("f58"),
             "price":      price,
             "high":       _div100(data.get("f44")),

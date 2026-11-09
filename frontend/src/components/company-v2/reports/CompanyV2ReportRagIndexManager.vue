@@ -26,6 +26,7 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
+import { getLocale } from '../../../utils/i18n.js'
 import {
   deleteCompanyV2ReportRagIndex,
   listCompanyV2ReportRagIndexes,
@@ -63,7 +64,7 @@ async function refreshIndex(row) {
 }
 
 async function deleteIndex(row) {
-  if (!window.confirm('删除该报告问答索引？原 PDF 和解析文本不会删除。')) return
+  if (!window.confirm(getLocale() === 'en-US' ? 'Delete this report Q&A index? The original PDF and extracted text will be kept.' : '删除该报告问答索引？原 PDF 和解析文本不会删除。')) return
   const result = await deleteCompanyV2ReportRagIndex(props.market, props.symbol, row.report_id)
   message.value = result.ok ? '索引已删除。' : (result.message || '删除失败。')
   await loadIndexes()

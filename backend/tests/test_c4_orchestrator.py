@@ -162,7 +162,7 @@ async def test_watchlist_already_in():
 
 
 @pytest.mark.asyncio
-async def test_industry_intent():
+async def test_unapproved_industry_intent_fails_closed():
     db = AsyncMock()
     uid = uuid.uuid4()
     with patch("app.agents.chat_orchestrator._registry.call",
@@ -170,8 +170,9 @@ async def test_industry_intent():
         result = await process_message("今天哪些行业值得关注", db, uid)
 
     assert _DISCLAIMER in result.answer
-    assert result.tool_events
-    assert result.cards
+    assert result.metadata["reason_code"] == "NO_APPROVED_INDUSTRY_NEWS_SOURCE"
+    assert not result.tool_events
+    assert not result.cards
 
 
 @pytest.mark.asyncio
@@ -276,4 +277,5 @@ async def test_confirm_unknown():
     db = AsyncMock()
     uid = uuid.uuid4()
     result = await process_confirm("unknown_type", {}, db=db, user_id=uid)
-    assert "已完成" in result.answer
+    assert result.ok is False
+    assert result.error == "UNKNOWN_ACTION"

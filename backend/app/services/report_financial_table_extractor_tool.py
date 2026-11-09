@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 
-_FIELD_LABELS: dict[str, tuple[str, ...]] = {
+REPORT_FIELD_LABELS: dict[str, tuple[str, ...]] = {
     "revenue": ("营业收入", "营业总收入"),
     "operating_profit": ("营业利润",),
     "total_profit": ("利润总额",),
@@ -156,7 +156,7 @@ class ReportFinancialTableExtractorTool:
         period_end = _period_from_text(text, report_year)
         table = table_name or self._table_name("", text)
         results: list[ExtractedFinancialField] = []
-        for field, labels in _FIELD_LABELS.items():
+        for field, labels in REPORT_FIELD_LABELS.items():
             for label in labels:
                 pattern = re.compile(
                     rf"{re.escape(label)}[^\n\r\d-]{{0,30}}{_NUMBER_RE}\s*{_UNIT_RE}"

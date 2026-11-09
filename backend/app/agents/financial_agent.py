@@ -25,10 +25,19 @@ import logging
 import re
 import time
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agents.chat_skills.security_context import ResearchSecurity
+from app.agents.tool_progress import public_tool_progress
+from app.services.kline_interval import make_close_interval
+from app.services.research_availability import (
+    HISTORICAL_UNAVAILABLE_TEXT, availability_timestamp, requests_historical_decision,
+)
+from app.services.market_data_provenance import MarketDataProvenanceError, validate_market_data
+from app.services.security_entity_resolver import qualified_cn_codes
 from app.agents.schemas import (
     AgentResponse,
     DataPoint,
@@ -175,6 +184,8 @@ def _detect_realtime_mode(query: str) -> str:
     For no-symbol realtime queries, choose the best UniversalMarketSearchTool mode.
     Returns one of: 'fund_flow', 'hot_stocks', 'concept', 'industry_rank', 'news'.
     """
+    from app.agents.bilingual_query import routing_query
+    query = routing_query(query)
     if _FUND_FLOW_PATTERN.search(query):
         return "fund_flow"
     if _HOT_STOCK_PATTERN.search(query):
@@ -198,6 +209,8 @@ def _detect_intent(query: str) -> dict:
         need_realtime: bool,   # C25: no-symbol realtime market query
     }
     """
+    from app.agents.bilingual_query import routing_query
+    query = routing_query(query)
     need_quote    = bool(_QUOTE_PATTERN.search(query))
     need_kline    = bool(_KLINE_PATTERN.search(query))
     need_news     = bool(_NEWS_PATTERN.search(query))
@@ -280,6 +293,9 @@ def _strip_model_preamble(text: str) -> str:
     E.g. "我们分析用户问题：茅台... 根据工具数据……\n\n### 研究摘要\n..."
     becomes "### 研究摘要\n..."
     """
+    if re.match(r"^\s*#{2,3}\s", text):
+        # Already structured. The preamble regex must not eat the first section.
+        return text.lstrip()
     if "###" not in text:
         # No section headers — try stripping explicit self-reference openers
         cleaned = _SELFREF_PREAMBLE.sub("", text, count=1)
@@ -334,7 +350,6 @@ def _fmt_unix_ts(ts: Any) -> tuple[str, Any]:
     """
     if isinstance(ts, (int, float)):
         try:
-            from datetime import datetime, timezone
             dt = datetime.fromtimestamp(ts, tz=timezone.utc)
             return dt.strftime("%Y-%m-%d %H:%M"), ts
         except Exception:
@@ -380,27 +395,45 @@ async def _run_tool_with_timeout(
         return {"ok": False, "error": _public_error_message(exc)}
 
 
+def _check_market_tool_result(
+    raw: dict, *, market: str, symbol: str, ts_code: str | None, cutoff: datetime, series: bool = False,
+) -> dict:
+    if not raw.get("ok"):
+        return raw
+    data = raw.get("data") if isinstance(raw.get("data"), dict) else raw
+    try:
+        validate_market_data(
+            market, symbol, data, ts_code=ts_code, cutoff=cutoff, series=series, require_observed=not series,
+        )
+    except MarketDataProvenanceError as exc:
+        return {"ok": False, "error": str(exc)}
+    return raw
+
+
 async def _fetch_us_quote(symbol: str) -> dict:
     """Fetch US stock quote via yfinance (no DB dependency)."""
     try:
         import yfinance as yf
         ticker = yf.Ticker(symbol)
-        info = await asyncio.to_thread(lambda: ticker.fast_info)
-        price = getattr(info, "last_price", None)
-        prev  = getattr(info, "previous_close", None)
+        def read_quote() -> tuple[object, object, object]:
+            info = ticker.fast_info
+            return info.last_price, info.previous_close, info.currency
+
+        price, prev, currency = await asyncio.to_thread(read_quote)
         if price and prev and prev != 0:
             change = price - prev
             change_pct = change / prev * 100
         else:
-            change, change_pct = 0.0, 0.0
+            change, change_pct = None, None
         return {
             "ok": price is not None,
-            "symbol": symbol,
+            "symbol": ticker.ticker,
             "market": "US",
+            "provider": "yfinance",
             "price": round(price, 2) if price else None,
-            "change": round(change, 2),
-            "change_pct": f"{change_pct:+.2f}%",
-            "currency": "USD",
+            "change": round(change, 2) if change is not None else None,
+            "change_pct": f"{change_pct:+.2f}%" if change_pct is not None else None,
+            "currency": currency,
         }
     except Exception as exc:
         log.warning("_fetch_us_quote %s failed: %s", symbol, exc)
@@ -425,16 +458,20 @@ async def _fetch_us_kline(symbol: str, period: str = "3mo") -> dict:
                 "close":  round(float(row["Close"]), 2),
                 "volume": int(row["Volume"]),
             })
-        close_prices = hist["Close"].values
-        if len(close_prices) >= 2:
-            change_pct = (close_prices[-1] - close_prices[0]) / close_prices[0] * 100
-        else:
-            change_pct = 0.0
+        interval = make_close_interval(
+            availability_timestamp(hist.index[0].date(), "US"), hist["Close"].iloc[0],
+            availability_timestamp(hist.index[-1].date(), "US"), hist["Close"].iloc[-1],
+        )
+        if interval is None:
+            return {"ok": False, "symbol": symbol, "error": "MARKET_DATA_ENDPOINT_UNAVAILABLE"}
         return {
             "ok": True,
-            "symbol": symbol,
+            "symbol": ticker.ticker,
             "market": "US",
-            "period_change_pct": round(change_pct, 2),
+            "provider": "yfinance",
+            "period_change_pct": float(interval.change_pct),
+            "close_interval": interval.metadata(),
+            "as_of": interval.end_at.isoformat(),
             "candles_count": len(candles),
             "candles_sample": candles[-5:],
         }
@@ -488,11 +525,37 @@ class FinancialAgent:
         event_callback: Callable | None = None,
         request_id: str | None = None,
         timeout_seconds: float = 45.0,
+        security: ResearchSecurity | None = None,
+    ) -> AgentResponse:
+        from app.core.request_deadline import request_deadline
+
+        async with request_deadline(timeout_seconds):
+            return await self._run(
+                query, db, tool_registry, output_language=output_language,
+                event_callback=event_callback, request_id=request_id, security=security,
+            )
+
+    async def _run(
+        self,
+        query: str,
+        db: AsyncSession,
+        tool_registry: Any,
+        *,
+        output_language: str = "zh-CN",
+        event_callback: Callable | None = None,
+        request_id: str | None = None,
+        security: ResearchSecurity | None = None,
     ) -> AgentResponse:
         """
         Execute intent detection → tool calls → streaming LLM → structured response.
         """
         request_id = request_id or str(uuid.uuid4())
+        if requests_historical_decision(query):
+            final = FinalAnswer(summary=HISTORICAL_UNAVAILABLE_TEXT)
+            return AgentResponse(
+                request_id=request_id, query=query, final_answer=final,
+                answer_text=_render_final_answer(final, query),
+            )
         # Phase 2B: use enhanced intent parser when report analysis is likely
         from app.agents.official_report_search import parse_financial_analysis_intent  # noqa: PLC0415
         intent = parse_financial_analysis_intent(query)
@@ -506,12 +569,23 @@ class FinancialAgent:
         async def _emit(event_type: str, payload: dict) -> None:
             if event_callback:
                 try:
-                    await event_callback(event_type, payload)
+                    await event_callback(event_type, public_tool_progress(event_type, payload))
                 except Exception:
                     pass
 
+        qualified_codes = qualified_cn_codes(query)
+        if qualified_codes and (security is None or qualified_codes != {security.ts_code}):
+            final = FinalAnswer(summary="无法唯一确认输入的证券及交易所，请核对完整证券代码。")
+            return AgentResponse(
+                request_id=request_id, query=query, final_answer=final,
+                answer_text=_render_final_answer(final, query),
+            )
+        if security is not None:
+            intent.update(symbol=security.symbol, market=security.market)
         symbol = intent["symbol"]
         market = intent["market"]
+        security_args = {"ts_code": security.ts_code} if security is not None else {}
+        market_cutoff = datetime.now(timezone.utc)
 
         # ── Tool phase ────────────────────────────────────────────────────────
 
@@ -528,17 +602,20 @@ class FinancialAgent:
                     _fetch_us_quote(symbol)
                     if market == "US"
                     else _call_tool(tool_registry, "get_quote_tool", db,
-                                    market=market, symbol=symbol, name=symbol)
+                                    market=market, symbol=symbol, name=symbol, **security_args)
                 )
                 raw = await _run_tool_with_timeout(
                     "stock_quote_tool", coro, _TOOL_TIMEOUTS["stock_quote"]
+                )
+                raw = _check_market_tool_result(
+                    raw, market=market, symbol=symbol, ts_code=security_args.get("ts_code"), cutoff=market_cutoff,
                 )
                 elapsed_ms = int((time.monotonic() - t0) * 1000)
 
                 record = ToolCallRecord(
                     tool_name="stock_quote_tool",
                     display_name=f"查询 {symbol} 实时行情",
-                    arguments={"symbol": symbol, "market": market},
+                    arguments={"symbol": symbol, "market": market, **security_args},
                     status="success" if raw.get("ok") else "failed",
                     result_summary=raw.get("summary") or (
                         f"{symbol} 价格: {raw.get('price')} 涨跌: {raw.get('change_pct')}"
@@ -576,10 +653,14 @@ class FinancialAgent:
                     _fetch_us_kline(symbol)
                     if market == "US"
                     else _call_tool(tool_registry, "get_kline_summary_tool", db,
-                                    market=market, symbol=symbol)
+                                    market=market, symbol=symbol, **security_args)
                 )
                 raw = await _run_tool_with_timeout(
                     "stock_kline_tool", coro, _TOOL_TIMEOUTS["stock_kline"]
+                )
+                raw = _check_market_tool_result(
+                    raw, market=market, symbol=symbol, ts_code=security_args.get("ts_code"),
+                    cutoff=market_cutoff, series=True,
                 )
                 elapsed_ms = int((time.monotonic() - t0) * 1000)
                 ok = raw.get("ok", False)
@@ -591,7 +672,7 @@ class FinancialAgent:
                 record = ToolCallRecord(
                     tool_name="stock_kline_tool",
                     display_name=f"获取 {symbol} K线数据",
-                    arguments={"symbol": symbol, "market": market},
+                    arguments={"symbol": symbol, "market": market, **security_args},
                     status="success" if ok else "failed",
                     result_summary=summary,
                     raw_result=raw,
@@ -619,7 +700,7 @@ class FinancialAgent:
                     _fetch_us_news(symbol)
                     if market == "US"
                     else _call_tool(tool_registry, "get_latest_news_tool", db,
-                                    market=market, symbol=symbol, hours_back=72, limit=5)
+                                    market=market, symbol=symbol, hours_back=72, limit=5, **security_args)
                 )
                 raw = await _run_tool_with_timeout(
                     "financial_news_tool", coro, _TOOL_TIMEOUTS["financial_news"]
@@ -1053,6 +1134,9 @@ class FinancialAgent:
 
             rag_ok      = raw_rag.get("ok", False)
             rag_items   = raw_rag.get("results", []) if rag_ok else []
+            from app.services.research_availability import available_research_chunks
+
+            rag_items = available_research_chunks(rag_items, datetime.now(timezone.utc), market=market)
             rag_results = rag_items   # saved for final_answer.sources
 
             if rag_ok and rag_items:
@@ -1118,6 +1202,9 @@ class FinancialAgent:
             "zh-TW": "請用繁體中文回答。",
             "en-US": "Please answer in English.",
         }.get(output_language, "请用简体中文回答。")
+        if output_language == "en-US":
+            from app.agents.language_utils import build_output_language_instruction
+            lang_hint = build_output_language_instruction(output_language)
 
         user_prompt = (
             f"用户问题：{query}\n\n"
@@ -1130,84 +1217,82 @@ class FinancialAgent:
             {"role": "system", "content": _FINANCIAL_SYSTEM_PROMPT},
             {"role": "user",   "content": user_prompt},
         ]
+        from app.agents.grounded_financial_answer import collect_financial_facts, draft_contract, fact_catalog_json
+        fact_catalog = collect_financial_facts(tool_calls, cutoff=market_cutoff)
+        messages[0]["content"] += "\n" + draft_contract()
+        messages[-1]["content"] += "\nfact_catalog=" + fact_catalog_json(fact_catalog)
 
-        answer_chunks: list[str] = []
-        try:
-            from app.llm.factory import get_llm_client
-            from app.core.config import settings as _cfg
-            llm = get_llm_client()
-            # C32: use deepseek-reasoner when enabled (produces reasoning_content 思维链)
-            if _cfg.enable_deepseek_reasoner and hasattr(llm, "async_stream_reasoner"):
-                gen = await llm.async_stream_reasoner(messages)
-            else:
-                gen = await llm.async_stream_chat(messages, temperature=0.4)
-
-            async def _consume_stream() -> None:
-                async for chunk in gen:
-                    ctype   = chunk.get("type")
-                    content = chunk.get("content", "")
-                    if ctype == "thinking" and content:
-                        thinking_steps.append(ThinkingStep(content=content))
-                        # C28.2: sanitize before emitting; add source for structured display
-                        from app.agents.thinking_sanitizer import sanitize_thinking_content  # noqa: PLC0415
-                        sanitized = sanitize_thinking_content(content, source="deepseek_reasoning")
-                        if sanitized:
-                            await _emit("thinking", {
-                                "content": sanitized,
-                                "source":  "deepseek_reasoning",
-                            })
-                    elif ctype == "answer" and content:
-                        answer_chunks.append(content)
-                        await _emit("answer_delta", {"delta": content})
-                    elif ctype == "error":
-                        log.warning("FinancialAgent LLM stream error: %s", content)
-
-            await asyncio.wait_for(_consume_stream(), timeout=_LLM_TIMEOUT)
-
-        except asyncio.TimeoutError:
-            log.warning("FinancialAgent: LLM timed out after %.0fs", _LLM_TIMEOUT)
-            if not answer_chunks:
-                _tm = (
-                    "### 研究摘要\n\n当前 AI 响应超时，无法生成完整分析。\n\n"
-                    "### 风险提示\n\n- 实时数据分析暂不可用，请稍后重试\n\n"
-                    "_仅供研究参考，不构成投资建议。_"
-                )
-                answer_chunks.append(_tm)
-                await _emit("answer_delta", {"delta": _tm})
-
-        except Exception as exc:
-            log.warning("FinancialAgent: LLM streaming failed: %s", exc)
-            # Sync fallback
+        answer_chunks: list[str] = [] if fact_catalog else ['{"claims":[]}']
+        if fact_catalog:
             try:
                 from app.llm.factory import get_llm_client
-                llm2 = get_llm_client()
-                fallback_answer = await asyncio.to_thread(
-                    lambda: llm2.chat_flash(messages, temperature=0.4)
-                )
-                answer_chunks = [fallback_answer]
-                await _emit("answer_delta", {"delta": fallback_answer})
-            except Exception as exc2:
-                log.error("FinancialAgent: fallback also failed: %s", exc2)
-                _fb = (
-                    "### 研究摘要\n\n当前数据服务暂时不可用，请稍后重试。\n\n"
-                    "### 风险提示\n\n- 服务临时不可用，结论不可信赖\n\n"
-                    "_仅供研究参考，不构成投资建议。_"
-                )
-                answer_chunks = [_fb]
+                from app.core.config import settings as _cfg
+                llm = get_llm_client()
+                # C32: use deepseek-reasoner when enabled (produces reasoning_content 思维链)
+                if _cfg.enable_deepseek_reasoner and hasattr(llm, "async_stream_reasoner"):
+                    gen = await llm.async_stream_reasoner(messages)
+                else:
+                    gen = await llm.async_stream_chat(messages, temperature=0.4)
+
+                async def _consume_stream() -> None:
+                    async for chunk in gen:
+                        ctype   = chunk.get("type")
+                        content = chunk.get("content", "")
+                        if ctype == "thinking" and content:
+                            thinking_steps.append(ThinkingStep(content=content))
+                            # Model reasoning is an unreviewed private draft. Only
+                            # deterministic execution progress may leave this node.
+                        elif ctype == "answer" and content:
+                            answer_chunks.append(content)
+                        elif ctype == "error":
+                            raise RuntimeError("FINANCIAL_STREAM_FAILED")
+
+                from contextlib import aclosing
+                from app.core.request_deadline import remaining_seconds
+
+                async with aclosing(gen):
+                    await asyncio.wait_for(_consume_stream(), timeout=remaining_seconds(_LLM_TIMEOUT))
+
+            except asyncio.TimeoutError:
+                log.warning("FinancialAgent: LLM timed out after %.0fs", _LLM_TIMEOUT)
+                if not answer_chunks:
+                    _tm = (
+                        "### 研究摘要\n\n当前 AI 响应超时，无法生成完整分析。\n\n"
+                        "### 风险提示\n\n- 实时数据分析暂不可用，请稍后重试\n\n"
+                        "_仅供研究参考，不构成投资建议。_"
+                    )
+                    answer_chunks.append(_tm)
+
+            except Exception as exc:
+                log.warning("FinancialAgent: LLM streaming failed: %s", exc)
+                # Native async fallback
+                try:
+                    from app.llm.factory import get_llm_client
+                    llm2 = get_llm_client()
+                    # A sync fallback cannot be cancelled reliably. Providers without
+                    # a native async method safely degrade instead of starting a thread.
+                    if not callable(getattr(llm2, "achat_flash", None)):
+                        raise RuntimeError("ASYNC_FALLBACK_UNAVAILABLE")
+                    from app.core.request_deadline import remaining_seconds
+                    fallback_answer = await asyncio.wait_for(
+                        llm2.achat_flash(messages, temperature=0.4),
+                        timeout=remaining_seconds(_LLM_TIMEOUT),
+                    )
+                    answer_chunks = [fallback_answer]
+                except Exception as exc2:
+                    log.error("FinancialAgent: fallback also failed: %s", exc2)
+                    _fb = (
+                        "### 研究摘要\n\n当前数据服务暂时不可用，请稍后重试。\n\n"
+                        "### 风险提示\n\n- 服务临时不可用，结论不可信赖\n\n"
+                        "_仅供研究参考，不构成投资建议。_"
+                    )
+                    answer_chunks = [_fb]
 
         # ── Assemble final answer ─────────────────────────────────────────────
 
         raw_answer = "".join(answer_chunks)
-        # C28.1: strip model self-talk preamble before the first section header
-        raw_answer = _strip_model_preamble(raw_answer)
-        answer_text = _filter_banned(raw_answer)
-        # C26: unified safety post-processing
-        answer_text = sanitize_financial_answer(answer_text)
-        if "仅供研究参考" not in answer_text:
-            answer_text += f"\n\n_{_DISCLAIMER}_"
+        from app.agents.answer_metadata import compute_data_quality as _compute_dq
 
-        # C28.1: compute proper C27-style DataQuality level from tool_calls
-        from app.agents.answer_metadata import compute_data_quality as _compute_dq  # noqa: PLC0415
         _tool_events_for_dq = [
             {"name": tc.tool_name, "status": tc.status, "detail": tc.result_summary or ""}
             for tc in tool_calls
@@ -1222,13 +1307,16 @@ class FinancialAgent:
         data_quality.source_count  = _computed_dq.source_count
         data_quality.tool_count    = _computed_dq.tool_count
 
-        # Parse structured sections from markdown answer. From this point on,
-        # FinalAnswer is the single structured fact source; answer_text is only
-        # its markdown view.
-        final_answer = _parse_final_answer(answer_text, tool_calls, rag_results, data_quality)
-        final_answer = _harden_final_answer(final_answer, tool_calls, rag_results, data_quality)
+        # Drafts are parsed only as claims. Sources and quality come from the
+        # tool/RAG records, and all public financial prose is code-rendered.
+        final_answer = _parse_final_answer("", [], rag_results, data_quality)
+        from app.agents.grounded_financial_answer import apply_grounded_draft
+        final_answer = apply_grounded_draft(final_answer, raw_answer, fact_catalog)
         answer_text = _render_final_answer(final_answer, query)
         answer_text = sanitize_financial_answer(_filter_banned(answer_text))
+
+        # Publish exactly the checked canonical view, never provider tokens.
+        await _emit("answer_delta", {"delta": answer_text})
 
         response = AgentResponse(
             request_id=request_id,
@@ -1237,6 +1325,7 @@ class FinancialAgent:
             tool_calls=tool_calls,
             final_answer=final_answer,
             answer_text=answer_text,
+            verified_facts=[fact.model_dump(mode="json") for fact in fact_catalog],
         )
 
         # Emit structured final_answer event with flat payload for frontend compatibility
@@ -1410,51 +1499,24 @@ def _dedupe_sources(sources: list[SourceRef]) -> list[SourceRef]:
     return out
 
 
-def _numeric_tokens(text: str) -> list[str]:
-    return re.findall(r"(?<![A-Za-z])\d+(?:\.\d+)?%?", text or "")
-
-
-def _evidence_blob(final_answer: FinalAnswer) -> str:
-    parts: list[str] = []
-    for dp in final_answer.data_points or []:
-        parts.extend([dp.label, dp.value])
-    for src in final_answer.sources or []:
-        parts.extend([src.title, src.snippet or "", " ".join(src.supports or [])])
-    return "\n".join(parts)
-
-
-def _token_in_evidence(token: str, evidence: str) -> bool:
-    if token in evidence:
-        return True
-    try:
-        value = float(token.rstrip("%"))
-    except ValueError:
-        return False
-    for candidate in _numeric_tokens(evidence):
-        try:
-            if abs(float(candidate.rstrip("%")) - value) < 0.0001:
-                return True
-        except ValueError:
-            continue
-    return False
-
-
 def _remove_unsupported_numbers(final_answer: FinalAnswer) -> FinalAnswer:
-    evidence = _evidence_blob(final_answer)
-    unsupported: set[str] = set()
+    from app.agents.numeric_narrative_guard import guard_numeric_narrative
+
+    rejected = False
     for attr in ("summary", "analysis", "business_analysis", "market_analysis", "linkage_analysis"):
-        text = getattr(final_answer, attr, "") or ""
-        for token in _numeric_tokens(text):
-            if token and not _token_in_evidence(token, evidence):
-                unsupported.add(token)
-    if not unsupported:
+        clean, changed = guard_numeric_narrative(getattr(final_answer, attr, "") or "")
+        setattr(final_answer, attr, clean)
+        rejected |= changed
+    risks = []
+    for risk in final_answer.risk_points:
+        clean, changed = guard_numeric_narrative(risk)
+        risks.append(clean)
+        rejected |= changed
+    final_answer.risk_points = _dedupe_text_items(risks)
+    if not rejected:
         return final_answer
-    for attr in ("summary", "analysis", "business_analysis", "market_analysis", "linkage_analysis"):
-        text = getattr(final_answer, attr, "") or ""
-        for token in unsupported:
-            text = text.replace(token, "未提供数字")
-        setattr(final_answer, attr, text)
-    limitation = "部分数字未能追溯到 data_points 或 sources，已降级处理。"
+    log.info("financial_answer_numeric_narrative_rejected")
+    limitation = "模型正文中的数值未绑定结构化证据，已省略；工具数据保留在关键数据中。"
     if limitation not in final_answer.risk_points:
         final_answer.risk_points.insert(0, limitation)
     if final_answer.data_quality:

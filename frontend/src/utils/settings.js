@@ -40,7 +40,9 @@ export function getSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const stored = raw ? JSON.parse(raw) : {}
-    return { ...DEFAULTS, ...stored }
+    const settings = { ...DEFAULTS, ...stored }
+    if (settings.language === 'en-US') settings.report_language = 'en-US'
+    return settings
   } catch {
     return { ...DEFAULTS }
   }
@@ -53,6 +55,7 @@ export function getSettings() {
 export function saveSettings(patch) {
   const current = getSettings()
   const updated = { ...current, ...patch }
+  if (updated.language === 'en-US') updated.report_language = 'en-US'
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
     // Keep M4-b.6 dev_mode key in sync

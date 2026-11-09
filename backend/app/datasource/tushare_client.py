@@ -104,6 +104,8 @@ def _to_ts_code(market: str, symbol: str) -> str:
     s = symbol.strip()
 
     if m == "CN":
+        if s.startswith("920"):
+            return f"{s}.BJ"
         # 按首位数字判断交易所
         if s.startswith(("6", "9")):
             return f"{s}.SH"

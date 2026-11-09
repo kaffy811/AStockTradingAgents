@@ -62,6 +62,8 @@ services:
   migrate:
     networks:
       - staging-internal
+    env_file: !override
+      - .env.staging.local
     environment:
       - APP_ENV=staging
       - ENABLE_CREATE_ALL=false
@@ -85,7 +87,7 @@ services:
     ports:
       # Expose on loopback only — runtime probe uses curl/python from host
       - "127.0.0.1:18000:8000"
-    env_file:
+    env_file: !override
       - .env.staging.local
     environment:
       - APP_ENV=staging
@@ -93,8 +95,8 @@ services:
       - REDIS_URL=redis://redis:6379
       # Local staging postgres — overrides any cloud DATABASE_URL from .env.staging.local
       - DATABASE_URL=postgresql+asyncpg://${STAGING_POSTGRES_USER:-staging_user}:${STAGING_POSTGRES_PASSWORD:-staging_changeme}@postgres:5432/${STAGING_POSTGRES_DB:-tradingagents_staging}
-      # Allow ORM create-all on first start (staging DB is fresh)
-      - ENABLE_CREATE_ALL=true
+      - ENABLE_CREATE_ALL=false
+      - DYNAMIC_ENGLISH_MODE=off
       # Phase 6V-P1.24+: snapshot written here; probed via docker exec or HTTP
       - PI_CANARY_SNAPSHOT_PATH=/tmp/tradingagents-runtime/pi_canary_snapshot.json
       # Activates containerized_deployed_staging_runtime evidence mode in snapshot v2
@@ -107,14 +109,9 @@ services:
       args:
         - DEPLOYMENT_SHA=${DEPLOYMENT_SHA:-unknown}
         - DEPLOYMENT_MODE=containerized_staging
-    # Use python3 (already in image) — avoids adding curl to Dockerfile
-    healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 10s
-      timeout: 8s
-      retries: 10
-      start_period: 60s
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -124,7 +121,7 @@ services:
   frontend:
     networks:
       - staging-internal
-    ports:
+    ports: !override
       - "127.0.0.1:18080:80"
     build:
       args:

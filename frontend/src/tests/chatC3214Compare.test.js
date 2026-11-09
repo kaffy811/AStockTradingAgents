@@ -108,14 +108,14 @@ describe('C32.1.4 — api/chat.js confirmChatAction', () => {
 
 describe('C32.1.4 — chat_streaming confirmation-only guard', () => {
 
-  it('T9: _has_confirmation_only guard exists in chat_streaming.py', () => {
+  it('T9: a committed confirmation-only turn does not emit an empty answer', () => {
     // Read backend file from frontend test using relative path
     const backendSrc = readFileSync(
       path.resolve(__dirname, '../../../backend/app/agents/chat_streaming.py'),
       'utf-8'
     )
-    expect(backendSrc).toContain('_has_confirmation_only')
-    expect(backendSrc).toContain('not _has_confirmation_only')
+    expect(backendSrc).toContain('yield event(ETYPE_CONFIRM_REQUIRED, {"confirmation": result.confirmation})')
+    expect(backendSrc).toContain('if answer or not result.confirmation:')
   })
 
 })

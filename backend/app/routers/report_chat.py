@@ -23,7 +23,10 @@ Phase 6K additions:
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import re
+import hashlib
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
@@ -34,6 +37,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import uuid
 
 from app.core.database import get_db
+from app.core.runtime_reliability import AuthPrincipal
+from app.dependencies import get_current_user
 from app.core.error_codes import (
     REPORT_CHAT_RATE_LIMITED,
     REPORT_RAG_NOT_READY,
@@ -133,6 +138,22 @@ class ReportChatRequest(BaseModel):
         return v
 
 
+_BARE_CN_REFERENCE = re.compile(
+    r"(?<![a-z0-9_.])([0-9]{6})(?![a-z0-9_]|\.[0-9]|,[0-9]{3}(?![0-9])"
+    r"|\s*(?:[%％]|(?:万亿|万|亿)?(?:元|手|股(?!票|价|市|东|息|本|权))|[万亿](?![\u4e00-\u9fff])|CNY|USD|HKD))",
+    re.IGNORECASE,
+)
+
+
+def _question_cn_references(question: str) -> set[str]:
+    from unicodedata import normalize
+
+    from app.services.report_period import REPORT_ID_REFERENCE
+
+    text = REPORT_ID_REFERENCE.sub(" ", normalize("NFKC", question))
+    return set(_BARE_CN_REFERENCE.findall(text))
+
+
 # ── Code parsing ──────────────────────────────────────────────────────────────
 
 def _parse_code(code: str) -> tuple[str, str]:
@@ -148,7 +169,9 @@ def _parse_code(code: str) -> tuple[str, str]:
       "700.HK"      → ("HK", "00700")
       "AAPL"        → ("US", "AAPL")
     """
-    code = code.strip()
+    from unicodedata import normalize
+
+    code = normalize("NFKC", code).strip()
 
     if "." in code:
         parts = code.rsplit(".", 1)
@@ -156,6 +179,12 @@ def _parse_code(code: str) -> tuple[str, str]:
         suffix = parts[1].upper()
 
         if suffix in ("SH", "SZ", "BJ"):
+            from app.services.security_entity_resolver import ts_code_for
+
+            if not symbol_part.isascii() or not symbol_part.isdigit() or len(symbol_part) != 6:
+                raise ValueError("invalid CN security code")
+            if ts_code_for("CN", symbol_part) != f"{symbol_part}.{suffix}":
+                raise ValueError("security exchange suffix mismatch")
             return "CN", symbol_part
         elif suffix == "HK":
             # Ensure 5-digit zero-padded
@@ -173,17 +202,18 @@ def _parse_code(code: str) -> tuple[str, str]:
 
 
 def _get_client_ip(request: Request) -> str | None:
-    """Extract client IP from request headers or connection."""
-    # Check forwarded headers first (behind proxy/nginx)
-    forwarded_for = request.headers.get("x-forwarded-for")
-    if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
-    real_ip = request.headers.get("x-real-ip")
-    if real_ip:
-        return real_ip.strip()
+    """Use the ASGI peer; trusted proxy handling belongs to server config."""
     if request.client:
         return request.client.host
     return None
+
+
+def scoped_report_session(user_id: str, session_id: str | None) -> str | None:
+    """Bind opaque client sessions to the authenticated owner on the server."""
+    if not session_id:
+        return None
+    payload = f"report-chat-v2:{user_id}:{session_id}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
 
 
 def _disclaimer_response(
@@ -231,6 +261,7 @@ async def report_chat(
     body: ReportChatRequest,
     request: Request,
     db: AsyncSession = Depends(get_db),
+    user: AuthPrincipal = Depends(get_current_user),
 ) -> JSONResponse:
     """
     POST /api/v1/stock/{code}/report-chat
@@ -238,7 +269,10 @@ async def report_chat(
     Never returns HTTP 500 — all errors are surfaced as partial=True in the JSON body.
     HTTP 429 is returned only when rate limit is exceeded.
     """
-    from app.services.rate_limit_service import check_rate_limit, rate_limit_meta_dict
+    from app.services.rate_limit_service import rate_limit_meta_dict
+    from app.services.report_generation_budget import generate_report_answer
+
+    session_id = scoped_report_session(str(user.id), body.session_id)
 
     request_id = str(uuid.uuid4())[:8]
     from app.services.report_analysis_trace_service import (
@@ -247,7 +281,7 @@ async def report_chat(
     )
     trace = ReportAnalysisTraceRecorder(request_id=request_id)
     await trace.initialize(
-        question=body.question, session_id=body.session_id, market="UNPARSED", symbol=code,
+        question=body.question, session_id=session_id, market="UNPARSED", symbol=code,
         report_id=body.report_id, years=body.years,
     )
     await trace.start("S0", {
@@ -257,12 +291,38 @@ async def report_chat(
     await trace.finish("S0", payload={"request_accepted": True})
 
     # ── 1. Parse stock code ───────────────────────────────────────────────────
+    security_args: dict[str, str] = {}
+    security_conflict = False
     try:
         market, symbol = _parse_code(code)
+        if market == "CN":
+            from app.services.security_entity_resolver import qualified_cn_codes, security_entity_resolver
+
+            bare = _question_cn_references(body.question)
+            qualified = qualified_cn_codes(code) | qualified_cn_codes(body.question)
+            security_conflict = bool(bare - {symbol}) or any(
+                item.split(".", 1)[0] != symbol for item in qualified
+            )
+            if security_conflict:
+                raise ValueError("question and report security do not match")
+            if qualified:
+                if len(qualified) != 1 or not next(iter(qualified)).startswith(f"{symbol}."):
+                    raise ValueError("question and report security do not match")
+                entities = await asyncio.wait_for(
+                    security_entity_resolver.resolve(db, next(iter(qualified)), market_hint="CN"),
+                    timeout=6.0,
+                )
+                matches = entities.get("entities") or []
+                if entities.get("ambiguity") or len(matches) != 1 or {matches[0].ts_code} != qualified:
+                    raise ValueError("security exchange could not be verified")
+                security_args["ts_code"] = matches[0].ts_code
     except Exception as e:
         log.warning("report_chat parse_error request_id=%s code=%r: %s", request_id, code, e)
         result = {
-            "answer": f"无法解析股票代码 '{code}'，请使用标准格式（如 600519、600519.SH）。",
+            "answer": (
+                "问题里的证券代码与当前财报页面的证券不同，请切换到对应证券或修改问题。"
+                if security_conflict else f"无法解析股票代码 '{code}'，请使用标准格式（如 600519、600519.SH）。"
+            ),
             "source_chunks": [],
             "review_audit": {},
             "rag_status": "unavailable",
@@ -270,8 +330,8 @@ async def report_chat(
             "evidence_used": [],
             "data_limitations": [f"代码解析失败: {e}"],
             "disclaimer": _CANONICAL_DISCLAIMER,
-            "error_code": INTERNAL_ERROR,
-            "errors": [f"代码解析失败"],
+            "error_code": "REPORT_SECURITY_CONFLICT" if security_conflict else "SECURITY_CODE_UNCONFIRMED",
+            "errors": ["代码解析失败"],
             "partial": True,
             "request_id": request_id,
         }
@@ -279,43 +339,9 @@ async def report_chat(
         await trace.finish("S1", status="failed", error_code="CODE_PARSE_FAILED", payload={"error": type(e).__name__})
         await trace.start("S8", result)
         _audit_result = final_response_audit_payload(result)
-        await trace.finish("S8", status="rejected", error_code=INTERNAL_ERROR, output_data=_audit_result, payload={"final_status": "rejected", "final_response": _audit_result})
+        await trace.finish("S8", status="rejected", error_code=result["error_code"], output_data=_audit_result, payload={"final_status": "rejected", "final_response": _audit_result})
         await trace.finalize(result)
-        return _disclaimer_response(result)
-
-    # ── 2. Rate limiting ──────────────────────────────────────────────────────
-    client_ip = _get_client_ip(request)
-    rl_result = await check_rate_limit(
-        user_id=None,        # no auth in this router; extend when auth is wired
-        session_id=body.session_id,
-        ip=client_ip,
-    )
-    rl_headers = _rate_limit_headers(rl_result)
-
-    if not rl_result.allowed:
-        log.info("report_chat rate_limited request_id=%s code=%s ip=%s", request_id, code, client_ip)
-        rate_limit_body = {
-            "answer": "请求过于频繁，请稍后再试。",
-            "source_chunks": [],
-            "review_audit": {},
-            "rag_status": "unavailable",
-            "confidence": "high",
-            "evidence_used": [],
-            "data_limitations": ["速率限制：请求过于频繁"],
-            "disclaimer": _CANONICAL_DISCLAIMER,
-            "error_code": REPORT_CHAT_RATE_LIMITED,
-            "errors": ["rate_limit_exceeded"],
-            "partial": True,
-            "rate_limit_meta": rate_limit_meta_dict(rl_result),
-            "request_id": request_id,
-        }
-        extra = dict(rl_headers)
-        if rl_result.retry_after_seconds:
-            extra["Retry-After"] = str(rl_result.retry_after_seconds)
-        await trace.start("S8", rate_limit_body)
-        await trace.finish("S8", status="rejected", error_code=REPORT_CHAT_RATE_LIMITED, output_data=rate_limit_body)
-        await trace.finalize(rate_limit_body)
-        return _disclaimer_response(rate_limit_body, status_code=429, extra_headers=extra)
+        return _disclaimer_response(result, status_code=422)
 
     # ── 3. Market gate — only CN supported ───────────────────────────────────
     if market != "CN":
@@ -334,48 +360,63 @@ async def report_chat(
                 "disclaimer": _CANONICAL_DISCLAIMER,
                 "errors": [f"Unsupported market: {market}"],
                 "partial": True,
-                "rate_limit_meta": rate_limit_meta_dict(rl_result),
         }
         await trace.start("S8", result)
         _audit_result = final_response_audit_payload(result)
         await trace.finish("S8", status="rejected", error_code="UNSUPPORTED_MARKET", output_data=_audit_result, payload={"final_response": _audit_result})
         await trace.finalize(result)
-        return _disclaimer_response(result, extra_headers=rl_headers)
+        return _disclaimer_response(result)
 
-    # ── 4. Delegate to ReportChatCopilotAgent ─────────────────────────────────
-    try:
-        from app.agent.report_chat_copilot_agent import ReportChatCopilotAgent
-        result = await ReportChatCopilotAgent().chat(
-            market=market,
-            symbol=symbol,
-            question=body.question,
-            db=db,
-            report_types=body.report_types,
-            years=body.years,
-            report_id=body.report_id,
-            top_k=body.top_k,
-            force_refresh=body.force_refresh,
-            session_id=body.session_id,
-            use_memory=body.use_memory,
-            trace_recorder=trace,
-        )
-    except Exception as e:
-        log.error("report_chat unhandled_error request_id=%s code=%s: %s", request_id, code, type(e).__name__, exc_info=True)
-        result = {
-            "answer": "服务暂时不可用，请稍后重试。",
+    # Shared cost gate and report generation.
+    client_ip = _get_client_ip(request)
+    rl_result, result = await generate_report_answer(
+        str(user.id),
+        ip=client_ip,
+        market=market,
+        symbol=symbol,
+        question=body.question,
+        db=db,
+        report_types=body.report_types,
+        years=body.years,
+        report_id=body.report_id,
+        top_k=body.top_k,
+        force_refresh=body.force_refresh,
+        session_id=session_id,
+        use_memory=body.use_memory,
+        trace_recorder=trace,
+        **security_args,
+    )
+    rl_headers = _rate_limit_headers(rl_result)
+
+    if not rl_result.allowed:
+        limiter_unavailable = rl_result.service_unavailable
+        limit_error_code = "REPORT_CHAT_RATE_LIMITER_UNAVAILABLE" if limiter_unavailable else REPORT_CHAT_RATE_LIMITED
+        limit_message = "限流服务暂不可用，请稍后重试。" if limiter_unavailable else "请求过于频繁，请稍后再试。"
+        log.info("report_chat rate_limited request_id=%s code=%s ip=%s", request_id, code, client_ip)
+        rate_limit_body = {
+            "answer": limit_message,
             "source_chunks": [],
             "review_audit": {},
             "rag_status": "unavailable",
-            "confidence": "low",
+            "confidence": "high",
             "evidence_used": [],
-            "data_limitations": ["服务暂时不可用"],
+            "data_limitations": [limit_message],
             "disclaimer": _CANONICAL_DISCLAIMER,
-            "error_code": INTERNAL_ERROR,
-            "errors": ["service_unavailable"],
+            "error_code": limit_error_code,
+            "errors": [limit_error_code],
             "partial": True,
+            "rate_limit_meta": rate_limit_meta_dict(rl_result),
             "request_id": request_id,
         }
+        extra = dict(rl_headers)
+        if rl_result.retry_after_seconds:
+            extra["Retry-After"] = str(rl_result.retry_after_seconds)
+        await trace.start("S8", rate_limit_body)
+        await trace.finish("S8", status="rejected", error_code=limit_error_code, output_data=rate_limit_body)
+        await trace.finalize(rate_limit_body)
+        return _disclaimer_response(rate_limit_body, status_code=503 if rl_result.service_unavailable else 429, extra_headers=extra)
 
+    result = result or {}
     # ── 4a. Inject REPORT_RAG_NOT_READY error code when no index exists ──────
     rag_status = result.get("rag_status", "")
     source_chunks = result.get("source_chunks") or []

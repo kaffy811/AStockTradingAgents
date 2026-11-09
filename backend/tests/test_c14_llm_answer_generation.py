@@ -109,36 +109,34 @@ class TestGenerateAnswer:
             )
         assert "仅供研究参考" in result
 
+    @staticmethod
+    def _fact():
+        from app.agents.grounded_financial_answer import FinancialFact
+        return FinancialFact(
+            fact_id="a" * 64, entity="CN/600519", metric="price",
+            period="unspecified", unit="CNY", value="20", source="stock_quote_tool",
+        )
+
     @pytest.mark.asyncio
     async def test_raises_on_empty_llm_response(self):
-        """generate_answer raises RuntimeError when LLM returns empty string."""
         from app.agents.chat_llm_answerer import generate_answer
 
-        mock_llm = MagicMock()
-        mock_llm.chat_flash.return_value = ""
-
+        mock_llm = MagicMock(achat_flash=AsyncMock(return_value=""))
         with patch("app.llm.factory.get_llm_client", return_value=mock_llm):
             with pytest.raises(RuntimeError):
-                await generate_answer(
-                    user_message="test",
-                    tool_results=[],
-                    rag_documents=[],
-                )
+                await generate_answer("test", [], [], verified_facts=[self._fact()])
 
     @pytest.mark.asyncio
     async def test_timeout_raises(self):
-        """generate_answer raises asyncio.TimeoutError when LLM is too slow."""
         from app.agents.chat_llm_answerer import generate_answer
 
-        with patch("app.llm.factory.get_llm_client"):
-            with patch("asyncio.wait_for", side_effect=asyncio.TimeoutError):
-                with pytest.raises(asyncio.TimeoutError):
-                    await generate_answer(
-                        user_message="test",
-                        tool_results=[],
-                        rag_documents=[],
-                        timeout_seconds=0.001,
-                    )
+        async def slow_model(*args, **kwargs):
+            await asyncio.sleep(10)
+
+        mock_llm = MagicMock(achat_flash=slow_model)
+        with patch("app.llm.factory.get_llm_client", return_value=mock_llm):
+            with pytest.raises(TimeoutError):
+                await generate_answer("test", [], [], timeout_seconds=0.001, verified_facts=[self._fact()])
 
     @pytest.mark.asyncio
     async def test_filters_buy_in_llm_output(self):

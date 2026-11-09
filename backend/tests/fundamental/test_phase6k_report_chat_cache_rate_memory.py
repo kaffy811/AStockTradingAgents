@@ -275,7 +275,7 @@ def test_rate_limit_blocked_per_minute():
 # T10 — rate limit: fail-open when Redis unavailable
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_rate_limit_fail_open():
+def test_rate_limit_fails_closed_when_redis_unavailable():
     from app.services.rate_limit_service import check_rate_limit
 
     async def fake_get_redis():
@@ -284,7 +284,8 @@ def test_rate_limit_fail_open():
     with patch("app.services.rate_limit_service._get_redis", side_effect=fake_get_redis):
         result = run(check_rate_limit(session_id="abc"))
 
-    assert result.allowed is True
+    assert result.allowed is False
+    assert result.retry_after_seconds is not None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -553,13 +554,9 @@ def test_agent_timeout_returns_failed_non_empty_answer():
         await asyncio.sleep(0.05)
         return {"answer": ""}
 
-    async def raise_timeout(coro, timeout):
-        coro.close()
-        raise asyncio.TimeoutError()
-
     agent = ReportChatCopilotAgent()
     with patch.object(agent, "_do_chat", new=slow_do_chat), \
-        patch("app.agent.report_chat_copilot_agent.asyncio.wait_for", new=raise_timeout):
+        patch("app.agent.report_chat_copilot_agent._REPORT_CHAT_OVERALL_TIMEOUT_SECONDS", 0.001):
         result = run(agent.chat(
             market="CN",
             symbol="600519",

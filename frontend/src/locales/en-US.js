@@ -2,6 +2,7 @@
  * Locale: en-US  English (US)
  */
 export default {
+  login_language: 'Language',
   // ── AppHeader ──────────────────────────────────────────────────────────────
   nav_analysis:     'Research',
   nav_history:      'Reports',
@@ -474,6 +475,12 @@ export default {
   chat_copied:           'Copied',
   chat_edit:             'Edit',
   chat_retry:            'Retry',
+  chat_restore_turn:     'Recover original response',
+  chat_resend_turn:      'Send original turn',
+  chat_regenerate:       'Regenerate',
+  chat_turn_running:     'The original turn is still running. Check again shortly.',
+  chat_turn_failed:      'This turn did not finish. Check its status or regenerate.',
+  chat_turn_not_registered: 'The original turn has not been found.',
   chat_analyzing:        'Analyzing…',
   chat_analysis_done:    'Analysis complete',
   chat_error:            'Something went wrong. Please try again.',
@@ -489,7 +496,11 @@ export default {
   chat_api_mode:         'Backend API',
   chat_demo_badge:       'Demo Mode',
   chat_api_fallback:     'Backend Chat API unavailable — switched to frontend demo mode.',
-  chat_session_error:    'Unable to create session. Please refresh the page.',
+  chat_session_error:    'Unable to open the chat. Your draft is still available.',
+  chat_session_retry:    'Retry opening chat',
+  chat_confirmation_updating: 'Checking action status…',
+  chat_confirmation_unknown: 'The action status is unknown. Refresh it to check.',
+  chat_confirmation_refresh: 'Refresh status',
   chat_quick_actions:    'Quick Actions',
   chat_qa_anomaly:       'Stock Anomaly Analysis',
   chat_qa_report:        'Generate Research Report',
@@ -528,6 +539,10 @@ export default {
   chat_timeout_hard:      'Request timed out. Please try again.',
   chat_stop:              'Stop',
   chat_stopped:           'Stopped.',
+  chat_stream_stopped:    'Stopped receiving the response. Reopen the chat to see saved messages.',
+  chat_interrupted:       'Response incomplete',
+  chat_stream_interrupted: 'Connection interrupted before the full response arrived. Reopen the chat to see saved messages.',
+  chat_stream_timeout:    'Timed out before the full response arrived. Reopen the chat to see saved messages.',
   chat_stream_fallback:   'Streaming unavailable, switched to standard response mode.',
   chat_reasoning_steps:   'Reasoning Steps',
   chat_qa_group_stock:    'Stock Research',
@@ -582,13 +597,13 @@ export default {
 
   // ── M36 report output language ────────────────────────────────────────────
   settings_rpt_lang:      'Report Language',
-  settings_rpt_lang_hint: 'Language for AI-generated report body (independent of UI language)',
-  lang_zh_cn: '简体中文',
+  settings_rpt_lang_hint: 'English reports are used with the English interface. Other interfaces can choose a report language.',
+  lang_zh_cn: 'Chinese (Simplified)',
   lang_en_us: 'English (US)',
-  lang_zh_tw: '繁體中文',
-  lang_ja_jp: '日本語',
-  lang_ko_kr: '한국어',
-  lang_es_es: 'Español',
+  lang_zh_tw: 'Chinese (Traditional)',
+  lang_ja_jp: 'Japanese',
+  lang_ko_kr: 'Korean',
+  lang_es_es: 'Spanish',
 
   // ── Phase 6J ReportChatPanel ──────────────────────────────────────────────
   rcp_placeholder:     'Ask about business, cash flow, profitability, risks, dividends… (Enter to send)',

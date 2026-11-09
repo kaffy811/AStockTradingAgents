@@ -153,20 +153,40 @@
           :columns="['key', 'reason']"
         />
       </section>
-
-      <!-- 数据准确性提示 -->
-      <footer class="cv2-disclaimer">
-        数据来源：公开数据源聚合、CNINFO 公告文件及系统计算。行情可能存在延迟，财务数据最终以交易所及巨潮资讯披露文件为准。本页面不构成投资建议。
-      </footer>
-
-      <div data-testid="company-v2-bottom-sentinel" class="cv2-bottom-sentinel" />
     </template>
+
+    <CompanyV2Section
+      v-if="market && symbol && (reportDocuments || reportDocumentsRequested)"
+      id="company-v2-report-documents"
+      :title="titles.report_documents"
+      module-key="report_documents"
+      :envelope="reportDocuments?.envelope ?? {}"
+      :history-data="displayHistoryModules.report_documents"
+      :market="market"
+      :symbol="symbol"
+      :debug-mode="debugMode"
+    />
+
+    <section v-if="market && symbol" class="cv2-report-chat" aria-labelledby="company-v2-report-chat-title">
+      <h2 id="company-v2-report-chat-title">问财报</h2>
+      <ReportChatPanel
+        :key="`${market}:${symbol}`"
+        :market="market"
+        :stock-code="symbol"
+        @action="handleReportChatAction"
+      />
+    </section>
+
+    <footer class="cv2-disclaimer">
+      数据来源：公开数据源聚合、CNINFO 公告文件及系统计算。行情可能存在延迟，财务数据最终以交易所及巨潮资讯披露文件为准。本页面不构成投资建议。
+    </footer>
+    <div data-testid="company-v2-bottom-sentinel" class="cv2-bottom-sentinel" />
   </main>
 </template>
 
 <script setup>
 import { formatCompanyFact, historyEnvelope } from '../utils/companyPagePresentation.js'
-import { computed, onActivated, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCompanyV2Eod, getCompanyV2FullDebug, refreshCompanyV2Debug, getCompanyV2History, getCompanyV2Profile } from '../api/companyV2.js'
 import CompanyV2DebugPanel from '../components/company-v2/CompanyV2DebugPanel.vue'
@@ -174,6 +194,7 @@ import CompanyV2Section from '../components/company-v2/CompanyV2Section.vue'
 import CompanyV2FallbackTable from '../components/company-v2/CompanyV2FallbackTable.vue'
 import CompanyV2CompanyProfileCard from '../components/company-v2/CompanyV2CompanyProfileCard.vue'
 import CompanyV2StockBasicCard from '../components/company-v2/CompanyV2StockBasicCard.vue'
+import ReportChatPanel from '../components/fundamentals/ReportChatPanel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -192,6 +213,7 @@ const eodData = ref({})
 const historyError = ref('')
 const quoteError = ref('')
 const includeRaw = ref(false)
+const reportDocumentsRequested = ref(false)
 // Phase 6T-E1: 默认年度（上市以来）；季度数据懒加载（后端默认最近5年）
 const periodTab = ref('annual')
 const historyWindow = ref('recent')
@@ -278,6 +300,7 @@ function resetViewState({ keepCached = true } = {}) {
   refreshWarning.value = ''
   historyError.value = ''
   quoteError.value = ''
+  reportDocumentsRequested.value = false
   eodData.value = {}
   quarterlyHistoryData.value = null
   quarterlyLoading.value = false
@@ -351,9 +374,10 @@ const moduleEntries = computed(() => {
 })
 
 const statusPanelModules = new Set(['report_documents', 'ai_analysis_status'])
+const reportDocuments = computed(() => moduleEntries.value.find(item => item.key === 'report_documents'))
 const visibleModules = computed(() => moduleEntries.value.filter(item => (
-  item.key !== 'ai_analysis_status' && (
-    !debugMode.value || item.envelope?.render?.has_displayable_data || item.envelope?.ok || statusPanelModules.has(item.key)
+  !statusPanelModules.has(item.key) && (
+    !debugMode.value || item.envelope?.render?.has_displayable_data || item.envelope?.ok
   )
 )))
 const unavailableModules = computed(() => moduleEntries.value
@@ -512,6 +536,13 @@ async function refresh() {
   await load(true)
 }
 
+async function handleReportChatAction(action) {
+  if (action !== 'discover_reports' && action !== 'build_index') return
+  reportDocumentsRequested.value = true
+  await nextTick()
+  document.getElementById('company-v2-report-documents')?.scrollIntoView({ block: 'start' })
+}
+
 onMounted(() => load(false))
 onActivated(() => {
   if (!hasDisplayData.value) load(false)
@@ -631,6 +662,14 @@ onUnmounted(() => {
 .cv2-debug-summary::-webkit-details-marker { display: none; }
 .cv2-debug-summary::before { content: '▶ '; font-size: 10px; }
 .cv2-debug-details[open] .cv2-debug-summary::before { content: '▼ '; }
+.cv2-report-chat {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+}
+.cv2-report-chat h2 { margin: 0 0 12px; font-size: 18px; }
 .cv2-disclaimer {
   margin-top: 32px; padding: 12px 16px;
   font-size: 11px; color: #9ca3af;

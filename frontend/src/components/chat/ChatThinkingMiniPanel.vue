@@ -250,9 +250,16 @@ const isDone = computed(() =>
 )
 
 const fulfillmentView = computed(() => researchFulfillmentView(props.fulfillment))
-const isFulfilled = computed(() => !fulfillmentView.value || fulfillmentView.value.completed)
-const terminalTitle = computed(() => fulfillmentView.value?.title ?? t('chat_analysis_done'))
-const terminalTone = computed(() => fulfillmentView.value?.tone ?? 'success')
+const incompleteTitle = computed(() => ({
+  cancelled: 'chat_stopped',
+  interrupted: 'chat_interrupted',
+  error: 'chat_failed',
+})[props.status])
+const isFulfilled = computed(() => !incompleteTitle.value && (!fulfillmentView.value || fulfillmentView.value.completed))
+const terminalTitle = computed(() => incompleteTitle.value
+  ? t(incompleteTitle.value)
+  : (fulfillmentView.value?.title ?? t('chat_analysis_done')))
+const terminalTone = computed(() => fulfillmentView.value?.tone ?? (incompleteTitle.value ? 'warning' : 'success'))
 const terminalMark = computed(() => props.fulfillment === 'failed' ? '!' : '–')
 
 const shouldShow = computed(() => props.isStreaming || isDone.value)

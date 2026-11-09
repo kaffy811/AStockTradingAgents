@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import localizedTemplates from './plugins/localizedTemplates.js'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [localizedTemplates(), vue()],
   server: {
     port: 3000,
     proxy: {

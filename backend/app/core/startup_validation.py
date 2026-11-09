@@ -16,6 +16,8 @@ def validate_startup_config(settings) -> None:
     client = getattr(settings, 'google_client_id', '')
     if not client or not client.endswith('.apps.googleusercontent.com'):
         errors.append('GOOGLE_CLIENT_ID must be a configured Google Web application client ID.')
+    if getattr(settings, 'enable_create_all', False):
+        errors.append('ENABLE_CREATE_ALL must be false in staging and production.')
     if errors:
         # Only configuration names/rules, never supplied values.
         raise ValueError('[startup_validation] ' + ' '.join(errors))

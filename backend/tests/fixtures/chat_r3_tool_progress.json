@@ -1,0 +1,4 @@
+{
+  "event_type": "tool_call_result",
+  "payload": {"tool_name": "stock_quote_tool", "status": "failed"}
+}

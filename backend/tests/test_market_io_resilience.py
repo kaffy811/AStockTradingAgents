@@ -263,9 +263,9 @@ async def test_async_chat_tools_offload_sync_io(monkeypatch, kind):
     def fake(*args, **kwargs):
         assert threading.get_ident() != loop_thread
         if kind == 'quote':
-            return {'price': 10}
+            return {'symbol': '600519', 'currency': 'CNY', 'price': 10, 'as_of': '2024-07-01'}
         if kind == 'kline':
-            return [{'close': 10, 'high': 11, 'low': 9}]
+            return [{'provider': 'eastmoney_kline', 'date': '2024-06-30', 'close': 10, 'high': 11, 'low': 9}]
         return {'items': [], 'count': 0}
     svc = stock_tools.news_data_service if kind == 'news' else stock_tools.stock_data_service
     attr = {'quote': 'get_quote_optional', 'kline': 'get_kline_for_agent', 'news': 'get_stock_news'}[kind]

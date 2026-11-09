@@ -4,6 +4,34 @@
  * Uses SheetJS (xlsx) via dynamic import to avoid initial bundle bloat.
  */
 
+import { getLocale } from './i18n.js'
+import { englishStringsForExport, ORIGINAL_TEXT_LABEL } from './englishPresentation.js'
+
+async function writeLocalizedWorkbook(XLSX, workbook, filename) {
+  if (getLocale() === 'en-US') {
+    const cells = []
+    for (const sheet of Object.values(workbook.Sheets)) {
+      for (const [address, cell] of Object.entries(sheet)) {
+        if (!address.startsWith('!') && cell.t === 's' && typeof cell.v === 'string') cells.push(cell)
+      }
+    }
+    const presentation = await englishStringsForExport([...workbook.SheetNames, ...cells.map(cell => cell.v)])
+    const count = workbook.SheetNames.length
+    const sheets = Object.create(null)
+    const unique = makeSheetNameTracker()
+    const names = workbook.SheetNames.map((old, index) => {
+      const name = unique(presentation[index].text); sheets[name] = workbook.Sheets[old]; return name
+    })
+    cells.forEach((cell, index) => { cell.v = presentation[count + index].text; delete cell.w })
+    workbook.SheetNames = names; workbook.Sheets = sheets
+    if (presentation.some(item => item.original)) {
+      const note = XLSX.utils.aoa_to_sheet([[ORIGINAL_TEXT_LABEL, 'Source text is preserved where verified English is unavailable.']])
+      XLSX.utils.book_append_sheet(workbook, note, unique('Language note'))
+    }
+  }
+  XLSX.writeFile(workbook, filename)
+}
+
 // Dynamic import cache
 let _xlsxCache = null
 async function getXlsx() {
@@ -147,7 +175,7 @@ export async function exportModuleToXlsx({ code, moduleKey, moduleName, envelope
   XLSX.utils.book_append_sheet(wb, ws, sheetName)
 
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  XLSX.writeFile(wb, `${code}_${moduleKey}_${dateStr}.xlsx`)
+  await writeLocalizedWorkbook(XLSX, wb, `${code}_${moduleKey}_${dateStr}.xlsx`)
 }
 
 /**
@@ -183,7 +211,7 @@ export async function exportSectionToXlsx({ code, sectionKey, sectionName, modul
   })
 
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  XLSX.writeFile(wb, `${code}_${sectionKey}_${dateStr}.xlsx`)
+  await writeLocalizedWorkbook(XLSX, wb, `${code}_${sectionKey}_${dateStr}.xlsx`)
 }
 
 /**
@@ -221,5 +249,5 @@ export async function exportCompanyFundamentalsToXlsx({ code, overview, modules 
   })
 
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-  XLSX.writeFile(wb, `${code}_fundamentals_${dateStr}.xlsx`)
+  await writeLocalizedWorkbook(XLSX, wb, `${code}_fundamentals_${dateStr}.xlsx`)
 }

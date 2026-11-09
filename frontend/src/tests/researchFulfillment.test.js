@@ -110,7 +110,7 @@ describe('component wiring', () => {
     const source = read('../components/chat/ChatResearchStatusCard.vue')
     expect(source).toContain('v-if="research.sources.length"')
     expect(source).toContain('未获得可验证来源')
-    expect(source).toContain("v-if=\"research.retryable\"")
+    expect(source).toContain('v-if="showRetry && research.retryable"')
   })
 
   it('passes fulfillment to the thinking panel and gates the legacy retry action', () => {

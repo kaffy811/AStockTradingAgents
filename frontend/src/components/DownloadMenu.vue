@@ -1,6 +1,7 @@
 <template>
   <!-- @click.stop prevents document click listener from immediately closing the menu -->
   <div class="dl-menu" @click.stop>
+    <span v-if="downloadError" role="alert">{{ downloadError }}</span>
     <button
       class="btn btn-secondary btn-sm dl-toggle"
       @click="dlOpen = !dlOpen"
@@ -65,6 +66,7 @@ const props = defineProps({
 const router     = useRouter()
 const printStore = usePrintStore()
 const dlOpen     = ref(false)
+const downloadError = ref('')
 
 const hasReport = computed(() => !!(props.result?.report))
 
@@ -78,9 +80,14 @@ function resetAfter(stateRef) {
 }
 
 // ── File actions ──────────────────────────────────────────────────────────────
-function onMd() {
-  downloadMarkdown(props.result)
-  dlOpen.value = false
+async function onMd() {
+  downloadError.value = ''
+  try {
+    await downloadMarkdown(props.result)
+    dlOpen.value = false
+  } catch {
+    downloadError.value = 'English export is temporarily unavailable. Please retry.'
+  }
 }
 
 function onPdf() {

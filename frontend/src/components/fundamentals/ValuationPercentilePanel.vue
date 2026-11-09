@@ -34,6 +34,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../utils/englishPresentation.js'
+
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import FundamentalMetricTabs from './FundamentalMetricTabs.vue'
 
@@ -84,7 +86,7 @@ function renderChart() {
   const yData = sorted.map(r => r[metric] != null ? Number(r[metric]) : null)
 
   const tab = metricTabs.find(t => t.key === metric)
-  chartInstance.setOption({
+  setLocalizedChartOption(chartInstance, {
     tooltip: { trigger: 'axis' },
     grid: { left: 50, right: 20, top: 20, bottom: 40 },
     xAxis: { type: 'category', data: xData, axisLabel: { fontSize: 11, rotate: 30 } },

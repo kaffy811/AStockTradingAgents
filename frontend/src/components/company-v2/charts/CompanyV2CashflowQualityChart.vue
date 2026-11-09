@@ -7,6 +7,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../../utils/englishPresentation.js'
+
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { sortedRows, extractXLabels, classifyRowsPeriod } from '../../../utils/companyV2PeriodClassifier.js'
 import { computeSecondaryAxisSplit } from '../../../utils/companyV2ChartSelector.js'
@@ -82,7 +84,7 @@ function render() {
     : { ...yAxisBase, splitLine: { show: true, lineStyle: { color: '#e5e7eb', width: 1 } } }
   const npAxisIndex = split.needsSecondaryAxis && split.secondaryFields.includes('ocf_to_np') ? 1 : 0
   const revAxisIndex = split.needsSecondaryAxis && split.secondaryFields.includes('ocf_to_revenue_effective') ? 1 : 0
-  ec.setOption({
+  setLocalizedChartOption(ec, {
     tooltip: {
       trigger: 'axis',
       formatter(params) {
