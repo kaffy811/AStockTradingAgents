@@ -9,6 +9,7 @@
     uv run python scripts/refresh_industry_hot_stocks.py --market CN --dry-run
     uv run python scripts/refresh_industry_hot_stocks.py --market CN --top-n 5
     uv run python scripts/refresh_industry_hot_stocks.py --semiconductor-sina --top-n 10 --dry-run
+    uv run python scripts/refresh_industry_hot_stocks.py --semiconductor-close --top-n 10 --dry-run
 
 可重复运行（幂等）：同 market+industry_code+trade_date+score_version 先删再插。
 单个行业失败不影响其他行业。
@@ -29,7 +30,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import akshare as ak
-import httpx
 from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -37,12 +37,15 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 from app.core.database import Base
+from app.datasource.tushare_http import fetch_tushare_rows as _tushare_rows
 from app.data.providers.sina_provider import SinaQuoteProvider
 from app.models.industry import IndustryMaster, StockIndustryMap
 from app.models.industry_hot_stock import IndustryHotStockSnapshot  # noqa: F401
 from app.services.hot_score_calculator import DATA_SOURCE, SCORE_VERSION, SINA_BATCH_SOURCE, calculate_hot_scores
+from app.services.security_entity_resolver import ts_code_for
 from app.services.chat_industry_ranking import (
-    CLASSIFICATION_SOURCE, MARKET_ZONE, MAX_AGE_DAYS, SEMICONDUCTOR_CODE, SEMICONDUCTOR_NAME,
+    CLASSIFICATION_SOURCE, EOD_MIN_COVERAGE, EOD_READY_TIME, EOD_SCORE_VERSION, EOD_SOURCE,
+    MARKET_ZONE, MAX_AGE_DAYS, SEMICONDUCTOR_CODE, SEMICONDUCTOR_NAME,
     SINA_MAX_SPREAD, SINA_MIN_COVERAGE, constituent_version,
 )
 
@@ -188,6 +191,7 @@ async def _upsert_snapshots(
     trade_date: date,
     scored: list[dict],
     dry_run: bool,
+    *, score_version: str = SCORE_VERSION,
 ) -> int:
     """
     先删除同 (market, industry_code, trade_date, score_version) 的旧记录，
@@ -201,7 +205,7 @@ async def _upsert_snapshots(
         IndustryHotStockSnapshot.market        == market,
         IndustryHotStockSnapshot.industry_code == industry_code,
         IndustryHotStockSnapshot.trade_date    == trade_date,
-        IndustryHotStockSnapshot.score_version == SCORE_VERSION,
+        IndustryHotStockSnapshot.score_version == score_version,
     )
     await db.execute(del_stmt)
 
@@ -221,7 +225,7 @@ async def _upsert_snapshots(
             change_pct      = item.get("change_pct"),
             amount_norm     = item.get("amount_norm"),
             change_abs_norm = item.get("change_abs_norm"),
-            score_version   = SCORE_VERSION,
+            score_version   = score_version,
             data_source     = item.get("data_source", DATA_SOURCE),
             score_factors   = item.get("score_factors"),
         ))
@@ -229,32 +233,23 @@ async def _upsert_snapshots(
     return len(scored)
 
 
-def _semiconductor_members() -> dict[str, str]:
-    if not settings.tushare_token:
-        raise RuntimeError("Tushare 未配置，无法核对申万半导体成分")
+def _semiconductor_members(*, names: dict[str, str] | None = None) -> dict[str, str]:
     index_code = f"{SEMICONDUCTOR_CODE}.SI"
-    with httpx.Client(timeout=10, follow_redirects=False, trust_env=False) as client:
-        response = client.post("https://api.tushare.pro", json={
-            "api_name": "index_member_all", "token": settings.tushare_token,
-            "params": {"l2_code": index_code, "is_new": "Y"},
-            "fields": "l2_code,l2_name,ts_code,is_new",
-        })
-        response.raise_for_status()
-        payload = response.json()
-    if payload.get("code") != 0:
-        raise RuntimeError(f"Tushare 申万成分查询失败，错误码 {payload.get('code')}")
-    result = payload["data"]
-    rows = [dict(zip(result["fields"], item, strict=True)) for item in result["items"]]
+    rows = _tushare_rows("index_member_all", {"l2_code": index_code, "is_new": "Y"},
+                         "l2_code,l2_name,ts_code,is_new,name")
     members = {}
     for row in rows:
         code = row.get("ts_code")
         if (
             row.get("l2_code") != index_code or row.get("l2_name") != SEMICONDUCTOR_NAME
             or row.get("is_new") != "Y" or not isinstance(code, str)
-            or not re.fullmatch(r"[0-9]{6}\.(?:SH|SZ|BJ)", code) or code[:6] in members
+            or not re.fullmatch(r"[0-9]{6}\.(?:SH|SZ|BJ)", code) or ts_code_for("CN", code[:6]) != code
+            or code[:6] in members
         ):
             raise RuntimeError("Tushare 返回无法核对的申万半导体成分")
         members[code[:6]] = code
+        if names is not None and isinstance(row.get("name"), str) and row["name"].strip():
+            names[code] = row["name"].strip()[:128]
     if not 10 <= len(members) < 2000:
         raise RuntimeError("Tushare 成分列表为空、过少或达到单页上限")
     return members
@@ -300,9 +295,58 @@ def _semiconductor_scores(members: dict[str, str], top_n: int) -> tuple[date, li
     return trade_date, scored
 
 
-async def _refresh_semiconductor(top_n: int, dry_run: bool) -> None:
-    members = await asyncio.to_thread(_semiconductor_members)
-    trade_date, scored = await asyncio.to_thread(_semiconductor_scores, members, top_n)
+def _semiconductor_close_scores(
+    members: dict[str, str], names: dict[str, str], top_n: int, trade_date: date,
+) -> list[dict]:
+    date_key = trade_date.strftime("%Y%m%d")
+    rows = _tushare_rows("daily", {"trade_date": date_key}, "ts_code,trade_date,close,pre_close,pct_chg,amount")
+    fetched_at = datetime.now(timezone.utc)
+    if not rows or len(rows) >= 6000:
+        raise RuntimeError("Tushare 日线为空或达到接口单次上限")
+    candidates = []
+    seen = set()
+    for row in rows:
+        code = row.get("ts_code")
+        if not isinstance(code, str) or members.get(code[:6]) != code:
+            continue
+        if row.get("trade_date") != date_key or code in seen:
+            raise RuntimeError("Tushare 返回重复或跨交易日的成分行情")
+        seen.add(code)
+        close, previous, pct, amount = (row.get(field) for field in ("close", "pre_close", "pct_chg", "amount"))
+        if (code not in names or any(type(value) not in {int, float} or not math.isfinite(value)
+                                    for value in (close, previous, pct, amount))
+                or min(close, previous, amount) <= 0 or not math.isfinite(amount * 1000)):
+            continue
+        candidates.append({"symbol": code[:6], "stock_name": names[code], "amount": amount * 1000, "change_pct": pct})
+    eligible = calculate_hot_scores(sorted(candidates, key=lambda row: row["symbol"]), data_source=EOD_SOURCE)
+    if not eligible or len(eligible) < len(members) * EOD_MIN_COVERAGE:
+        raise RuntimeError(f"Tushare 同交易日日线计分覆盖不足（{len(eligible)}/{len(members)}）")
+    provenance = {
+        "ranking_kind": "close", "trade_date": trade_date.isoformat(), "observed_at": fetched_at.isoformat(),
+        "classification_source": CLASSIFICATION_SOURCE, "classification_level": 2,
+        "classification_feed": "tushare_index_member_all", "constituent_version": constituent_version(set(members.values())),
+        "constituent_count": len(members), "eligible_count": len(eligible),
+    }
+    for row in eligible[:top_n]:
+        row["score_factors"]["publication"] = provenance
+        row["score_factors"]["ts_code"] = members[row["symbol"]]
+    return eligible[:top_n]
+
+
+async def _refresh_semiconductor(top_n: int, dry_run: bool, *, close: bool = False, trade_date: date | None = None) -> None:
+    score_version, data_source = SCORE_VERSION, SINA_BATCH_SOURCE
+    if close:
+        market_now = datetime.now(MARKET_ZONE)
+        trade_date = trade_date or market_now.date()
+        if trade_date != market_now.date() or market_now.time() < EOD_READY_TIME:
+            raise RuntimeError("仅在北京时间 16:00 后使用当日成分和当日日线生成收盘榜")
+        names: dict[str, str] = {}
+        members = await asyncio.to_thread(_semiconductor_members, names=names)
+        scored = await asyncio.to_thread(_semiconductor_close_scores, members, names, top_n, trade_date)
+        score_version, data_source = EOD_SCORE_VERSION, EOD_SOURCE
+    else:
+        members = await asyncio.to_thread(_semiconductor_members)
+        trade_date, scored = await asyncio.to_thread(_semiconductor_scores, members, top_n)
     if not dry_run:
         async with SessionLocal.begin() as db:
             await db.execute(
@@ -312,7 +356,7 @@ async def _refresh_semiconductor(top_n: int, dry_run: bool) -> None:
             existing = await db.scalar(select(IndustryHotStockSnapshot).where(
                 IndustryHotStockSnapshot.market == "CN",
                 IndustryHotStockSnapshot.industry_code == SEMICONDUCTOR_CODE,
-                IndustryHotStockSnapshot.score_version == SCORE_VERSION,
+                IndustryHotStockSnapshot.score_version == score_version,
                 IndustryHotStockSnapshot.rank == 1,
             ).order_by(IndustryHotStockSnapshot.trade_date.desc()).limit(1))
             if existing is not None:
@@ -322,7 +366,7 @@ async def _refresh_semiconductor(top_n: int, dry_run: bool) -> None:
                 )
                 new_time = datetime.fromisoformat(scored[0]["score_factors"]["publication"]["observed_at"])
                 if existing.trade_date > trade_date or (
-                    existing.data_source == SINA_BATCH_SOURCE and existing_time and existing_time >= new_time
+                    existing.data_source == data_source and existing_time and existing_time >= new_time
                 ):
                     print("已存在同一时点或更新的半导体快照，跳过本次写入")
                     return
@@ -342,9 +386,11 @@ async def _refresh_semiconductor(top_n: int, dry_run: bool) -> None:
             await db.execute(insert(StockIndustryMap), [
                 {**common, "symbol": symbol, "is_primary": False} for symbol in members
             ])
-            await _upsert_snapshots(db, "CN", SEMICONDUCTOR_CODE, SEMICONDUCTOR_NAME, trade_date, scored, False)
+            await _upsert_snapshots(db, "CN", SEMICONDUCTOR_CODE, SEMICONDUCTOR_NAME, trade_date, scored, False,
+                                    score_version=score_version)
     coverage = scored[0]["score_factors"]["publication"]["eligible_count"]
-    print(f"{'预览' if dry_run else '已提交'} 申万半导体 {trade_date}，计分覆盖 {coverage}/{len(members)}，榜单 {len(scored)} 条")
+    print(f"{'预览' if dry_run else '已提交'} 申万半导体{'收盘榜' if close else '盘中榜'} {trade_date}，"
+          f"计分覆盖 {coverage}/{len(members)}，榜单 {len(scored)} 条")
 
 
 # ── 主逻辑 ────────────────────────────────────────────────────────────────────
@@ -481,13 +527,19 @@ def main() -> None:
     parser.add_argument("--industry-code", default=None,  help="只刷新指定行业，如 801120")
     parser.add_argument("--top-n",         type=int, default=5, help="Top N，默认 5")
     parser.add_argument("--dry-run",       action="store_true",  help="只打印结果，不写 DB")
-    parser.add_argument("--semiconductor-sina", action="store_true", help="用 Tushare 申万二级成分和新浪报价刷新半导体")
+    semiconductor = parser.add_mutually_exclusive_group()
+    semiconductor.add_argument("--semiconductor-sina", action="store_true", help="用新浪报价刷新半导体盘中榜")
+    semiconductor.add_argument("--semiconductor-close", action="store_true", help="用 Tushare 日线刷新半导体收盘榜")
+    parser.add_argument("--trade-date", type=date.fromisoformat, help="收盘榜交易日（北京时间当天）")
     args = parser.parse_args()
 
-    if args.semiconductor_sina:
+    if args.trade_date and not args.semiconductor_close:
+        parser.error("--trade-date 仅适用于 --semiconductor-close")
+    if args.semiconductor_sina or args.semiconductor_close:
         if args.market.upper() != "CN" or args.industry_code not in (None, SEMICONDUCTOR_CODE) or not 1 <= args.top_n <= 10:
-            parser.error("--semiconductor-sina 仅支持 CN/801081 和 1–10 条榜单")
-        asyncio.run(_refresh_semiconductor(args.top_n, args.dry_run))
+            parser.error("半导体榜单仅支持 CN/801081 和 1–10 条榜单")
+        asyncio.run(_refresh_semiconductor(args.top_n, args.dry_run, close=args.semiconductor_close,
+                                          trade_date=args.trade_date))
         return
     if args.market.upper() == "CN" and args.industry_code == SEMICONDUCTOR_CODE:
         parser.error("刷新 CN/801081 请指定 --semiconductor-sina")

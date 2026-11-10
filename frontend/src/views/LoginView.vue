@@ -8,11 +8,12 @@
           <option value="en-US">English</option>
         </select>
       </label>
-      <h1 class="card-title">TradingAgents</h1>
-      <p class="auth-subtitle">{{ t('email_auth_workspace') }}</p>
+      <BrandMark class="auth-brand-mark" />
+      <h1 class="card-title">{{ t('panxiao_brand') }}</h1>
+      <p class="auth-subtitle">{{ t('market_home_login') }}</p>
       <p v-if="authStore.sessionExpired" class="auth-alert" role="status">登录已过期，请重新登录后查看行情、新闻和财报数据。</p>
 
-      <EmailCodeForm :disabled="state === 'submitting'" @verifying="onEmailVerifying" @signed-in="router.replace('/')" />
+      <EmailCodeForm :disabled="state === 'submitting'" @verifying="onEmailVerifying" @signed-in="returnAfterLogin" />
 
       <h2 class="google-title">{{ t('email_auth_google_title') }}</h2>
       <p v-if="state === 'loading'" role="status">正在加载 Google 登录…</p>
@@ -37,12 +38,17 @@ import { loadGoogleIdentity } from '../utils/googleIdentity.js'
 import { useAuthStore } from '../stores/auth.js'
 import { useI18n } from '../utils/i18n.js'
 import { saveSettings } from '../utils/settings.js'
+import { safeReturnPath } from '../utils/navigation.js'
 import EmailCodeForm from '../components/EmailCodeForm.vue'
+import BrandMark from '../components/BrandMark.vue'
 
 defineProps({ embedded: { type: Boolean, default: false } })
 const authStore = useAuthStore()
 const router = useRouter()
 const { t, locale: language, setLocale } = useI18n()
+function returnAfterLogin() {
+  return router.replace(safeReturnPath(router, router.currentRoute?.value.query.returnTo))
+}
 function changeLanguage(value) {
   saveSettings({ language: value, report_language: value })
   setLocale(value)
@@ -97,7 +103,7 @@ async function prepare() {
         submitTimer = setTimeout(() => controller.abort(), 15000)
         try {
           await authStore.loginGoogle(credential, { signal: controller.signal })
-          if (!disposed && generation === current) await router.replace('/')
+          if (!disposed && generation === current) await returnAfterLogin()
         } catch (err) {
           if (!disposed && generation === current) {
             state.value = 'error'
@@ -130,12 +136,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.auth-page { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: var(--bg-primary); }
+.auth-page { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: radial-gradient(ellipse at 45% 18%, var(--status-info-bg), transparent 60%), var(--bg); }
 .auth-page--embedded { min-height: auto; }
-.auth-card { width: 100%; max-width: 400px; padding: 2rem; }
+.auth-card { width: 100%; max-width: 430px; margin: 0; padding: clamp(1.25rem, 4vw, 2rem); border-radius: 24px; box-shadow: var(--shadow-soft); }
 .auth-language { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-bottom: 1.5rem; color: var(--text-secondary); font-size: 0.8rem; }
 .auth-language select { font: inherit; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.65rem; }
-.card-title { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 700; }
+.auth-brand-mark { width: 44px; height: 44px; margin-bottom: 12px; }
+.card-title { margin: 0 0 0.25rem; font-size: 1.75rem; font-weight: 750; }
+.auth-subtitle { margin-bottom: 14px; }
 .auth-subtitle, .auth-note { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.7; }
 .google-title { margin: 1rem 0 0; font-size: 1rem; }
 .google-button { margin: 1.5rem 0; min-height: 44px; }

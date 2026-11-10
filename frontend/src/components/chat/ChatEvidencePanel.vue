@@ -17,6 +17,11 @@
       </template>
       <template v-else-if="state === 'ready' && publication">
         <p>{{ t(publication.kind === 'company_news' ? 'chat_evidence_disclosures' : 'chat_evidence_ranking') }} · {{ publication.records.length }}</p>
+        <div v-if="publication.kind === 'industry_hot_stocks' && publication.scope?.ranking_kind === 'close'">
+          <p>{{ t('chat_evidence_close_ranking') }} · {{ publication.scope.trade_date }} · {{ publication.scope.source }}</p>
+          <p>{{ t('chat_evidence_coverage') }} {{ publication.scope.eligible_count }}/{{ publication.scope.constituent_count }} ({{ publication.scope.coverage_pct }}%)</p>
+          <p>{{ t('chat_evidence_constituent_version') }} <code class="chat-evidence-version">{{ publication.scope.constituent_version }}</code></p>
+        </div>
         <table :aria-label="t('chat_evidence_show')">
           <thead>
             <tr v-if="publication.kind === 'company_news'">
@@ -193,6 +198,7 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 .chat-evidence-panel p { margin: 4px 0; color: var(--muted); }
+.chat-evidence-version { overflow-wrap: anywhere; }
 .chat-evidence-panel table { width: 100%; border-collapse: collapse; }
 .chat-evidence-panel th,
 .chat-evidence-panel td {

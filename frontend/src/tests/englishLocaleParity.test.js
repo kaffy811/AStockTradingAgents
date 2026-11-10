@@ -46,7 +46,7 @@ describe('English UI and request parity', () => {
     expect(getSettings()).toMatchObject({ language: 'en-US', report_language: 'en-US' })
     expect(document.documentElement.lang).toBe('en-US')
     select.value = 'zh-CN'; select.dispatchEvent(new Event('change', { bubbles: true })); await flush()
-    expect(element.textContent).toContain('登录 AI 股票研究工作台')
+    expect(element.textContent).toContain('登录后查看行情与自选')
     expect(getSettings().report_language).toBe('zh-CN')
   })
 

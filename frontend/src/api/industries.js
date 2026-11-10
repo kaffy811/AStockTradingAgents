@@ -38,7 +38,9 @@ export function getDynamicPeers(market, symbol, options = {}) {
  * List all SW level-1 industries for a market.
  * Returns list of { market, industry_code, industry_name, industry_level, source }
  */
-export async function listIndustries(market = 'CN') {
+export async function listIndustries(market = 'CN', { level, rankingKind } = {}) {
   const params = new URLSearchParams({ market })
+  if (level != null) params.set('level', String(level))
+  if (rankingKind) params.set('ranking_kind', rankingKind)
   return uniqueIndustries(await baseFetch(`/industries/?${params}`))
 }

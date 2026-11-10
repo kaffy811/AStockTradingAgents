@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
+from app.services.quote_presentation import QuotePresentation
 
 
 # ── ORM model ─────────────────────────────────────────────────────────────────
@@ -107,7 +108,7 @@ class WatchlistListResponse(BaseModel):
     items: list[WatchlistItemResponse]
 
 
-class WatchlistEnrichedItemResponse(BaseModel):
+class WatchlistEnrichedItemResponse(QuotePresentation):
     id:            uuid.UUID
     market:        str
     symbol:        str

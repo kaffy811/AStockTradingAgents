@@ -340,14 +340,31 @@ uv run alembic history --verbose
 | `candidate_url`, `previous_url`, `public_url` | 三个独立 HTTPS origin。先配置私有入口指向候选和旧服务，外部流量仍使用旧服务。私有候选入口转发到对应的本机端口。 |
 | `preflight_hook` | 收到清单路径。核对备份和恢复点、旧镜像对扩展后结构的兼容性、干净构建来源、数据网络和代理配置。失败退出非零。 |
 | `credential_hook`, `smoke_user_id` | 读取 `SMOKE_ORIGIN`、`SMOKE_GOOGLE_NONCE`、`SMOKE_GOOGLE_CLIENT_ID`。使用批准的独立非管理员账号取得绑定 nonce 的 Google ID token，仅通过 stdout 交给控制器。控制器持候选代理发出的 cookie 完成真实登录。 |
+| `smoke_watchlist_symbol` | 盘晓 `y3z4a5b6c7d8` 候选必须提供。填写验收账号前四只 A 股自选中的一个六位代码，例如 `000001`。该标的须返回正价格、已知报价来源以及可核验的报价和采集时点。 |
 | `proxy_hook` | 参数依次为 `switch` 或 `rollback`、清单绝对路径。实现代理上游的原子切换。`rollback` 可重复执行。失败退出非零。 |
 | `report_fixture` | 启用财报 RAG 时提供 `symbol`、`report_id`、`question`，使用已登记且可定位证据的正式财报。 |
+| `previous_assets`, `candidate_assets` | 盘晓 `y3z4a5b6c7d8` 候选必须提供。每组填写入口 JS、Chat 懒加载 JS 和至少一个 CSS 的 `/assets/文件名` 到 SHA-256 映射。摘要取自对应的固定前端镜像。 |
 
 可选字段为 `previous_backend_service`（默认 `candidate-api`，也支持 `backend`）、`migration_timeout`（默认 120 秒）、`observe_seconds`（默认 15 秒）。发布执行用户需拥有 `/var/lock/tradingagents-release.lock` 与权限为 `0700` 的持久目录 `/var/lib/tradingagents-release`。使用同一发布控制机和状态目录续跑。多个控制机共用目标时，发布系统需提供共同互斥和同一持久状态。
 
 门禁按顺序验证旧镜像仍接流及动态英文关闭、核对候选镜像和数据库当前版本、运行一次迁移、核对迁移后的版本和关键结构、启动私有候选、检查严格就绪并通过真实认证及业务冒烟。切流前用旧镜像回读候选刚提交的轮次和证据。切流后复核公共入口，异常时通过代理回切并验证同一轮次和快照。迁移后的数据保留在原库。
 
 旧镜像也必须提供可核对的 release ID 和原文模式，且能回读当前轮次与证据。缺少这些能力的运行版本无法作为本门禁的回滚目标。常规探活 `/api/v1/health` 用于诊断，候选门禁使用 `/api/v1/health/ready` 的严格状态。
+
+### 盘晓静态资源与数据任务
+
+切流前把两个固定前端镜像的完整 `/usr/share/nginx/html/assets/` 目录发布到同一只读资源目录。对同名资源比较摘要，摘要不同时阻断发布。私有候选、旧版和公共入口的代理都用该目录解析 `/assets/`，资源不存在时返回 404。HTML 仍由相应版本处理并设置 `Cache-Control: no-cache`。切流、回切和观察期都保留两套资源，门禁会核对清单内的探针摘要。浏览器验收需从切换前已经打开的自选页进入 AI 助理，同时测试新开的标签页。
+
+在隔离环境中为 Compose 提供与发布清单一致的 `RELEASE_*` 变量。以下命令使用同一固定后端镜像。`--status` 只读检查最近采集，`--dry-run` 校验巨潮数据并跳过入库。
+
+```bash
+docker compose -f docker-compose.release.yml --profile data-jobs run --rm --no-deps daily-sync --status 7
+docker compose -f docker-compose.release.yml --profile data-jobs run --rm --no-deps announcement-sync 688146.SH --dry-run
+```
+
+在隔离库完成运行权限、重复执行、失败恢复和告警验收后，登记北京时间收盘后任务并观察五个连续交易日。记录每批交易日、覆盖率、请求量和失败原因。真实认证冒烟账号需预先添加 `smoke_watchlist_symbol`，隔离库需要可回放的 `688146` 官方公告及通过覆盖门槛的近期半导体收盘榜。
+
+指数冒烟以候选读取的上海交易日历为准。只在当日收盘后且接口明确标记当日数据尚未发布时，接受上一交易日的收盘快照。日期超前、核验时间晚于探测时间、早于对应交易日收盘或交易日历无法核对时阻断。自选冒烟要求指定标的有新浪、腾讯或东方财富报价，时间精度达到时间戳，且能核对交易日和采集先后。其他自选允许明确标记的行情降级。
 
 ### 迁移后续跑和流量核对
 

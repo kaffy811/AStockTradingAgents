@@ -2,6 +2,7 @@
  * Locale: es-ES  Español
  */
 export default {
+  panxiao_brand: 'Panxiao',
   // ── AppHeader ──────────────────────────────────────────────────────────────
   nav_analysis:     'Análisis',
   nav_history:      'Historial',

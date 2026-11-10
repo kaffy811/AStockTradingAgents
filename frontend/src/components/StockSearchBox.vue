@@ -9,10 +9,15 @@
         :value="symbol"
         :disabled="disabled"
         :placeholder="effectivePlaceholder"
+        :aria-label="effectivePlaceholder"
+        :aria-expanded="dropdownOpen"
+        role="combobox"
+        aria-autocomplete="list"
         autocomplete="off"
         autocorrect="off"
         spellcheck="false"
         @input="onInput"
+        @compositionend="onInput"
         @keydown="onKeydown"
         @focus="onFocus"
       />
@@ -22,7 +27,9 @@
     <!-- Dropdown -->
     <div v-if="dropdownOpen" class="ssb-dropdown" role="listbox">
       <!-- Error state -->
-      <div v-if="errorMsg" class="ssb-error-row">{{ errorMsg }}</div>
+      <div v-if="errorMsg" class="ssb-error-row" role="alert">
+        {{ errorMsg }} <button v-if="navigation" type="button" @click="scheduleSearch(symbol)">{{ retryLabel }}</button>
+      </div>
 
       <!-- Results -->
       <template v-else-if="items.length">
@@ -32,18 +39,20 @@
           class="ssb-item"
           :class="{ 'ssb-item--active': idx === highlightIdx }"
           role="option"
+          :aria-selected="idx === highlightIdx"
           @mousedown.prevent="selectItem(item)"
+          @click="selectItem(item)"
           @mousemove="highlightIdx = idx"
         >
           <span class="ssb-item-symbol">{{ item.symbol }}</span>
           <span class="ssb-item-name">{{ item.name || '—' }}</span>
-          <span v-if="item.industry_name" class="ssb-item-industry">{{ item.industry_name }}</span>
+          <span v-if="item.exchange || item.industry_name" class="ssb-item-industry">{{ item.exchange || item.industry_name }}</span>
         </div>
       </template>
 
       <!-- No results -->
       <div v-else-if="searched && !loading" class="ssb-empty">
-        未找到 "{{ lastQuery }}"，可直接输入代码
+        {{ emptyLabel || `未找到 "${lastQuery}"，可直接输入代码` }}
       </div>
     </div>
   </div>
@@ -58,6 +67,10 @@ const props = defineProps({
   market:      { type: String,  default: 'CN' },
   disabled:    { type: Boolean, default: false },
   placeholder: { type: String,  default: undefined },
+  navigation:  { type: Boolean, default: false },
+  emptyLabel:  { type: String, default: '' },
+  failureLabel:{ type: String, default: '' },
+  retryLabel:  { type: String, default: '重试' },
 })
 
 const emit = defineEmits(['update:symbol', 'select'])
@@ -68,6 +81,7 @@ const symbol = defineModel('symbol', { type: String, default: '' })
 // ── Template refs ──────────────────────────────────────────────────────────────
 const wrapRef  = ref(null)
 const inputRef = ref(null)
+defineExpose({ focus: () => inputRef.value?.focus() })
 
 // ── State ──────────────────────────────────────────────────────────────────────
 const loading      = ref(false)
@@ -86,17 +100,23 @@ const effectivePlaceholder = computed(() => {
 
 // ── Debounce timer ─────────────────────────────────────────────────────────────
 let debounceTimer = null
+let requestVersion = 0
 
 function scheduleSearch(q) {
   clearTimeout(debounceTimer)
+  const version = ++requestVersion
+  loading.value = false
+  errorMsg.value = ''
+  items.value = []
+  dropdownOpen.value = false
   if (q.trim().length < 1) {
     closeDropdown()
     return
   }
-  debounceTimer = setTimeout(() => doSearch(q), 300)
+  debounceTimer = setTimeout(() => doSearch(q, version), 300)
 }
 
-async function doSearch(q) {
+async function doSearch(q, version) {
   loading.value  = true
   errorMsg.value = ''
   items.value    = []
@@ -104,20 +124,23 @@ async function doSearch(q) {
   lastQuery.value = q
   try {
     const data = await searchStocks(props.market, q)
+    if (version !== requestVersion) return
     items.value    = data.items || []
     searched.value = true
     dropdownOpen.value = true
     highlightIdx.value = -1
   } catch (e) {
-    errorMsg.value = e.message || '搜索失败'
+    if (version !== requestVersion) return
+    errorMsg.value = props.failureLabel || e.message || '搜索失败'
     dropdownOpen.value = true
   } finally {
-    loading.value = false
+    if (version === requestVersion) loading.value = false
   }
 }
 
 // ── Event handlers ─────────────────────────────────────────────────────────────
 function onInput(e) {
+  if (e.isComposing) return
   const val = e.target.value
   symbol.value = val
   scheduleSearch(val)
@@ -131,6 +154,7 @@ function onFocus() {
 }
 
 function onKeydown(e) {
+  if (e.isComposing) return
   if (!dropdownOpen.value) return
   if (e.key === 'ArrowDown') {
     e.preventDefault()
@@ -145,6 +169,8 @@ function onKeydown(e) {
     e.stopPropagation()
     if (highlightIdx.value >= 0 && items.value[highlightIdx.value]) {
       selectItem(items.value[highlightIdx.value])
+    } else if (props.navigation && items.value.length === 1) {
+      selectItem(items.value[0])
     }
     // If no item is highlighted, keep current typed value and let dropdown close
     // on next input event; do NOT submit — user may still be searching.
@@ -158,6 +184,7 @@ function onKeydown(e) {
 }
 
 function selectItem(item) {
+  if (!dropdownOpen.value) return
   symbol.value = item.symbol
   emit('select', item)
   closeDropdown()
@@ -180,12 +207,16 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  requestVersion++
   clearTimeout(debounceTimer)
   document.removeEventListener('click', onClickOutside)
 })
 
 // ── Watch market change — clear search results ─────────────────────────────────
 watch(() => props.market, () => {
+  requestVersion++
+  clearTimeout(debounceTimer)
+  loading.value = false
   items.value = []
   searched.value = false
   closeDropdown()

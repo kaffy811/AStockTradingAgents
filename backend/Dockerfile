@@ -47,6 +47,7 @@ RUN uv run python -c \
 
 # ── Application code ─────────────────────────────────────────────────────────
 COPY app/ ./app/
+COPY scripts/refresh_shared_daily.py scripts/refresh_industry_hot_stocks.py scripts/sync_cninfo_announcements.py ./scripts/
 
 # Alembic migration files — needed by the one-shot `migrate` service as well as
 # any manual `docker compose exec backend uv run alembic ...` commands.

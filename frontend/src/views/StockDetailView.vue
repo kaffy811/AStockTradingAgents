@@ -2,7 +2,7 @@
   <div class="app-shell">
     <AppHeader />
 
-    <CompanyV2View v-if="enableCompanyV2FullPage" />
+    <CompanyV2View v-if="enableCompanyV2FullPage" :market-quote="quotePresentation" />
 
     <div v-else class="stock-detail-page">
       <!-- Back button -->
@@ -18,9 +18,8 @@
         :quote-change-text="quoteChangeText"
         :quote-change-class="quoteChangeClass"
         :quote-error="quoteError"
-        :quote-stale="profile?.quote?.stale || quote?.stale || false"
+        :quote-timing="quotePresentation"
         :quote-provider="profile?.quote?.provider || quote?.provider || ''"
-        :quote-message="profile?.quote?.message || quote?.message || ''"
         :technical-insight="technicalInsight"
         :news-items="newsItems"
         :latest-report="latestReport"
@@ -230,6 +229,7 @@ import { listReports, getReport } from '../api/reports.js'
 import { listWatchlist, addWatchlist, deleteWatchlist } from '../api/watchlist.js'
 import { getStockIndustry, getIndustryHotStocks } from '../api/industries.js'
 import { addRecentSearch } from '../utils/recentSearches.js'
+import { useI18n, setPageTitle } from '../utils/i18n.js'
 import { useAuthStore } from '../stores/auth.js'
 import { isAuthError, AUTH_REQUIRED_MESSAGE } from '../utils/apiErrorClassifier.js'
 import {
@@ -393,16 +393,27 @@ const _quoteData = computed(() => {
   }
 })
 
+const quotePresentation = computed(() => {
+  if (profile.value?.quote?.status === 'success') return profile.value.quote
+  if (quote.value) return { ...quote.value, ..._quoteData.value }
+  return profile.value?.quote || null
+})
+
+watch(stockName, name => {
+  if (route.name === 'StockDetail') setPageTitle('market_home_page_title', [name, symbol.value].filter(Boolean).join(' '))
+})
+
 const quoteChangeClass = computed(() => {
   const pct = _quoteData.value?.change_pct
   if (pct == null) return ''
   return pct > 0 ? 'up' : pct < 0 ? 'dn' : ''
 })
 
+const { t } = useI18n()
 const quoteChangeText = computed(() => {
   const pct = _quoteData.value?.change_pct
   if (pct == null) return ''
-  return (pct > 0 ? '+' : '') + Number(pct).toFixed(2) + '%'
+  return pct === 0 ? t('market_home_flat') : (pct > 0 ? '+' : '') + Number(pct).toFixed(2) + '%'
 })
 
 // ── Watchlist computed helpers ────────────────────────────────────────────────
@@ -434,7 +445,9 @@ const reportExcerpt = computed(() => {
  * Populates: stockName, quote, industryCode, industryName, watchlistItemId
  * Falls back to _loadIdentityFallback + loadWatchlist on error.
  */
+let profileRequest = 0
 async function loadProfile() {
+  const request = ++profileRequest
   profileLoading.value = true
   profile.value        = null
   stockName.value      = ''
@@ -450,6 +463,7 @@ async function loadProfile() {
 
   try {
     const p = await getStockProfile(m, s)
+    if (request !== profileRequest) return
     profile.value = p
 
     stockName.value = p.stock_name || ''
@@ -475,16 +489,17 @@ async function loadProfile() {
 
     addRecentSearch({ market: m, symbol: s, stock_name: stockName.value })
   } catch (_) {
+    if (request !== profileRequest) return
     // Profile unavailable — fall back to individual requests
-    await _loadIdentityFallback()
-    await loadWatchlist()
+    await _loadIdentityFallback(request)
+    if (request === profileRequest) await loadWatchlist()
   } finally {
-    profileLoading.value = false
+    if (request === profileRequest) profileLoading.value = false
   }
 }
 
 /** Fallback identity loader (original logic). Used when profile fails. */
-async function _loadIdentityFallback() {
+async function _loadIdentityFallback(request) {
   const m = market.value
   const s = symbol.value
   if (!m || !s) return
@@ -493,6 +508,7 @@ async function _loadIdentityFallback() {
     searchStocks(m, s, 3),
     getStockQuote(m, s),
   ])
+  if (request !== profileRequest) return
 
   if (searchRes.status === 'fulfilled') {
     const hit = searchRes.value?.items?.find(
@@ -768,7 +784,7 @@ function goBack() {
 }
 
 function goAnalyze() {
-  router.push({ path: '/', query: { market: market.value, symbol: symbol.value } })
+  router.push({ path: '/research', query: { market: market.value, symbol: symbol.value } })
 }
 
 function goReport(id) {

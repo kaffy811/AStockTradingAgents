@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict, dataclass, replace
+from datetime import date, datetime, time as clock_time, timedelta, timezone
 import fcntl
 from hashlib import sha256
 from http.cookiejar import CookieJar
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -20,6 +22,7 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 DIGEST = re.compile(r"[a-zA-Z0-9._:/-]+@sha256:[0-9a-f]{64}")
@@ -27,6 +30,12 @@ IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
 REVISION = re.compile(r"[a-z0-9]{6,40}")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 SHA256 = re.compile(r"[0-9a-f]{64}")
+ASSET_PATH = re.compile(r"/assets/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8,}\.(?:js|css)")
+PANXIAO_HEAD = "y3z4a5b6c7d8"
+SHANGHAI = ZoneInfo("Asia/Shanghai")
+MARKET_CLOSE = clock_time(15)
+INDEX_LOOKBACK = timedelta(days=21)
+CN_QUOTE_PROVIDERS = {"eastmoney", "sina", "tencent"}
 MIGRATION_NAME = re.compile(r"ta-migration-[0-9a-f]{32}")
 STATE_DIR = Path("/var/lib/tradingagents-release")
 
@@ -69,6 +78,9 @@ class Manifest:
     migration_timeout: int = 120
     observe_seconds: int = 15
     report_fixture: dict | None = None
+    previous_assets: dict[str, str] | None = None
+    candidate_assets: dict[str, str] | None = None
+    smoke_watchlist_symbol: str | None = None
 
     def validate(self) -> None:
         require(self.app_env in {"production", "staging"}, "INVALID_ENVIRONMENT")
@@ -98,8 +110,25 @@ class Manifest:
             path = Path(hook)
             require(path.is_absolute() and path.is_file() and os.access(path, os.X_OK), "RELEASE_HOOK_UNAVAILABLE")
         require(str(UUID(self.smoke_user_id)) == self.smoke_user_id, "INVALID_SMOKE_ACCOUNT")
+        if self.expected_head == PANXIAO_HEAD or self.smoke_watchlist_symbol is not None:
+            require(isinstance(self.smoke_watchlist_symbol, str)
+                    and re.fullmatch(r"[0-9]{6}", self.smoke_watchlist_symbol), "INVALID_WATCHLIST_SMOKE_FIXTURE")
         require(type(self.migration_timeout) is int and 1 <= self.migration_timeout <= 900, "INVALID_MIGRATION_TIMEOUT")
         require(type(self.observe_seconds) is int and 1 <= self.observe_seconds <= 120, "INVALID_OBSERVATION_WINDOW")
+        for assets in (self.previous_assets, self.candidate_assets):
+            if assets is None and self.expected_head != PANXIAO_HEAD:
+                continue
+            require(isinstance(assets, dict) and 3 <= len(assets) <= 12 and all(
+                isinstance(path, str) and ASSET_PATH.fullmatch(path)
+                and isinstance(digest, str) and SHA256.fullmatch(digest)
+                for path, digest in assets.items()
+            ) and any(path.endswith(".css") for path in assets)
+                and any(path.startswith("/assets/ChatCopilotView-") and path.endswith(".js") for path in assets)
+                and any(path.startswith("/assets/index-") and path.endswith(".js") for path in assets),
+                "INVALID_RELEASE_ASSET_PROBE")
+        if self.previous_assets and self.candidate_assets:
+            require(all(self.previous_assets[path] == self.candidate_assets[path]
+                        for path in self.previous_assets.keys() & self.candidate_assets.keys()), "RELEASE_ASSET_DIGEST_CONFLICT")
         if self.report_fixture is not None:
             fixture = self.report_fixture
             require(isinstance(fixture, dict) and set(fixture) == {"symbol", "report_id", "question"}
@@ -227,6 +256,18 @@ class Probe:
         require(policy.get("dynamic_english_mode") == "off" and policy.get("presentation_policy_version") == "en-original-v1",
                 "DYNAMIC_TRANSLATION_NOT_DISABLED")
 
+    def assets(self, origin: str, assets: dict[str, str]) -> None:
+        client = build_opener(ProxyHandler({}), NoRedirect())
+        for path, digest in assets.items():
+            try:
+                req = Request(origin + path, headers={"Cache-Control": "no-cache", "Accept-Encoding": "identity"})
+                with client.open(req, timeout=10) as response:
+                    body = response.read(8 * 1024 * 1024 + 1)
+                    require(response.status == 200 and len(body) <= 8 * 1024 * 1024
+                            and sha256(body).hexdigest() == digest, "RELEASE_ASSET_DIGEST_MISMATCH")
+            except (URLError, OSError, ValueError):
+                raise GateError("RELEASE_ASSET_UNAVAILABLE") from None
+
 
 @dataclass(frozen=True)
 class SmokeResult:
@@ -274,6 +315,8 @@ def auth_smoke(probe: Probe, manifest: Manifest) -> SmokeResult:
             "SMOKE_EVIDENCE_REQUIRED")
     smoke = SmokeResult(token, session_id, key, assistant_id, *hashes)
     replay_smoke(probe, origin, smoke)
+    if manifest.expected_head == PANXIAO_HEAD:
+        panxiao_smoke(probe, origin, smoke, watchlist_symbol=manifest.smoke_watchlist_symbol)
     if probe.request(origin, "/health/ready").get("report_rag_enabled") is True:
         fixture = manifest.report_fixture
         require(fixture, "REPORT_SMOKE_FIXTURE_REQUIRED")
@@ -290,6 +333,98 @@ def auth_smoke(probe: Probe, manifest: Manifest) -> SmokeResult:
             ), "REPORT_SMOKE_EVIDENCE_REQUIRED",
         )
     return smoke
+
+
+def _market_date(raw: str) -> date:
+    day = date.fromisoformat(raw)
+    if raw != day.isoformat():
+        raise ValueError("expected ISO market date")
+    return day
+
+
+def _index_trade_dates(index: dict, cutoff: datetime) -> set[date]:
+    failure = "HOME_INDEX_SMOKE_FAILED"
+    snapshot = index.get("snapshot")
+    require(index.get("ts_code") == "000300.SH" and index.get("source") == "tushare"
+            and isinstance(snapshot, dict) and type(snapshot.get("close")) in (int, float)
+            and math.isfinite(snapshot["close"]) and snapshot["close"] > 0, failure)
+    try:
+        day = _market_date(snapshot["trade_date"])
+        target = _market_date(index["latest_settled_trade_date"])
+        previous_raw = index["previous_settled_trade_date"]
+        previous = _market_date(previous_raw) if previous_raw is not None else None
+        verified = datetime.fromisoformat(snapshot["verified_at"])
+    except (KeyError, TypeError, ValueError):
+        raise GateError(failure) from None
+    local = cutoff.astimezone(SHANGHAI)
+    today = local.date()
+    trade_day, pending = index.get("today_is_trade_day"), index.get("today_close_pending")
+    require(type(trade_day) is bool and type(pending) is bool, failure)
+    require(today - INDEX_LOOKBACK <= day <= target <= today
+            and (previous is None or today - INDEX_LOOKBACK <= previous < target)
+            and (target == today) == (trade_day and local.time() >= MARKET_CLOSE)
+            and verified.tzinfo is not None and datetime.combine(day, MARKET_CLOSE, SHANGHAI) <= verified <= cutoff,
+            failure)
+    require((target == today and day == previous) if pending else day == target, failure)
+    return {target, today} if trade_day else {target}
+
+
+def _check_home_watchlist(watchlist: object, symbol: str | None, allowed_dates: set[date], cutoff: datetime) -> None:
+    failure = "HOME_WATCHLIST_SMOKE_FAILED"
+    require(isinstance(watchlist, list) and 1 <= len(watchlist) <= 4, failure)
+    quotes = {}
+    for item in watchlist:
+        require(isinstance(item, dict) and item.get("market") == "CN", failure)
+        code = item.get("symbol")
+        require(isinstance(code, str) and re.fullmatch(r"[0-9]{6}", code) and code not in quotes, failure)
+        quotes[code] = item
+        if item.get("quote_status") == "failed":
+            require(item.get("latest_price") is None and item.get("change_pct") is None
+                    and item.get("data_state") == "unavailable", failure)
+        else:
+            require(item.get("quote_status") == "ok" and item.get("data_state") in ("snapshot", "delayed", "stale"), failure)
+
+    quote = quotes.get(symbol, {})
+    price = quote.get("latest_price")
+    require(quote.get("quote_status") == "ok" and quote.get("data_state") in ("snapshot", "delayed")
+            and quote.get("quote_stale") is False and quote.get("time_precision") == "timestamp"
+            and isinstance(quote.get("quote_provider"), str) and quote["quote_provider"] in CN_QUOTE_PROVIDERS
+            and type(price) in (int, float) and math.isfinite(price) and price > 0, failure)
+    try:
+        day = _market_date(quote["trade_date"])
+        as_of = datetime.fromisoformat(quote["as_of"])
+        observed = datetime.fromisoformat(quote["observed_at"])
+    except (KeyError, TypeError, ValueError):
+        raise GateError(failure) from None
+    require(as_of.tzinfo is not None and observed.tzinfo is not None
+            and day in allowed_dates and as_of.astimezone(SHANGHAI).date() == day
+            and as_of <= observed <= cutoff, failure)
+
+
+def panxiao_smoke(
+    probe: Probe, origin: str, smoke: SmokeResult, *, watchlist_symbol: str | None, now: datetime | None = None,
+) -> None:
+    index = probe.request(origin, "/stocks/market-snapshot", token=smoke.token)
+    allowed_dates = _index_trade_dates(index, now or datetime.now(timezone.utc))
+    watchlist = probe.request(origin, "/watchlist/home", token=smoke.token).get("items")
+    _check_home_watchlist(watchlist, watchlist_symbol, allowed_dates, now or datetime.now(timezone.utc))
+    route = f"/chat/sessions/{smoke.session_id}"
+    for content, kind in (("688146 最新消息", "company_news"), ("半导体收盘榜", "industry_hot_stocks")):
+        key = str(uuid4())
+        response = probe.request(origin, f"{route}/messages", token=smoke.token, timeout=65,
+                                 body={"content": content, "client_turn_id": key})
+        identifier = response.get("assistant_message_id")
+        require(isinstance(identifier, str) and (response.get("metadata") or {}).get("evidence_available") is True,
+                "PANXIAO_SMOKE_EVIDENCE_MISSING")
+        evidence = probe.request(origin, f"{route}/messages/{identifier}/evidence", token=smoke.token)
+        payload = evidence.get("payload") or {}
+        scope = payload.get("scope") or {}
+        require(payload.get("kind") == kind and payload.get("records")
+                and (scope.get("ts_code") == "688146.SH" if kind == "company_news"
+                     else scope.get("ranking_kind") == "close" and scope.get("source") == "tushare_daily" and scope.get("batch_id")),
+                "PANXIAO_SMOKE_EVIDENCE_INVALID")
+        require(probe.request(origin, f"{route}/messages/{identifier}/evidence", token=smoke.token) == evidence,
+                "PANXIAO_SMOKE_EVIDENCE_CHANGED")
 
 
 def translation_smoke(probe: Probe, origin: str, token: str) -> None:
@@ -447,6 +582,7 @@ class Release:
             try:
                 self.probe.identity(self.m.public_url, self.m.previous_id)
                 replay_smoke(self.probe, self.m.public_url, smoke)
+                self.check_assets(self.m.public_url)
                 self.journal.write(replace(state, phase="schema_verified"))
                 readback = "verified"
             except (Exception, KeyboardInterrupt) as exc:
@@ -519,17 +655,22 @@ class Release:
         self.verify_images(m.project, {"candidate-api": m.backend_image, "frontend": m.frontend_image}, m.commit)
         self.probe.identity(f"http://127.0.0.1:{m.private_port}", m.release_id, head=m.expected_head)
         self.probe.identity(m.candidate_url, m.release_id, head=m.expected_head)
+        self.check_assets(m.candidate_url)
+        self.check_assets(m.previous_url)
         smoke = auth_smoke(self.probe, m)
         # Prove the rollback target can read newly committed data after the migration.
         self.probe.identity(m.previous_url, m.previous_id)
         replay_smoke(self.probe, m.previous_url, smoke)
         translation_smoke(self.probe, m.previous_url, smoke.token)
         self.probe.identity(m.public_url, m.previous_id)
+        if m.previous_assets:
+            self.probe.assets(m.public_url, m.previous_assets)
         print("Private candidate and rollback target checks passed", flush=True)
         state = replace(state, phase="traffic_pending")
         self.journal.write(state)
         try:
             self.switch("switch")
+            self.check_assets(m.public_url)
             until = time.monotonic() + m.observe_seconds
             while True:
                 self.probe.identity(m.public_url, m.release_id, head=m.expected_head)
@@ -540,6 +681,11 @@ class Release:
             self.journal.write(replace(state, phase="released"))
         except (Exception, KeyboardInterrupt) as exc:
             self.rollback(state, smoke, exc)
+
+    def check_assets(self, origin: str) -> None:
+        assets = {**(self.m.previous_assets or {}), **(self.m.candidate_assets or {})}
+        if assets:
+            self.probe.assets(origin, assets)
 
 
 def main() -> int:

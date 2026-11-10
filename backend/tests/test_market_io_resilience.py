@@ -99,7 +99,7 @@ async def test_slow_stock_route_does_not_block_other_requests(monkeypatch, kind)
         entered.set()
         assert release.wait(1.5), 'other async request was blocked'
         if kind == 'quote':
-            return QuoteResult({'price': 10}, 'fake')
+            return QuoteResult({'symbol': '600519', 'price': 10, 'currency': 'CNY', 'trade_date': '2024-07-01'}, 'sina')
         if kind == 'kline':
             return KlineResult([{'close': 10}], 'fake')
         return {'market': 'CN', 'symbol': '600519', 'items': [], 'count': 0, 'data_quality': {}}
@@ -128,7 +128,7 @@ def test_provider_fallback_contract(kind, market, outcome):
     providers = [svc._eastmoney, svc._sina, svc._tencent_quote] if kind == 'quote' and market == 'CN' else (
         [svc._tencent_quote, svc._akshare] if kind == 'quote' else (
             [svc._eastmoney_kline, svc._tencent_kline, svc._akshare] if market == 'CN' else [svc._tencent_kline, svc._akshare]))
-    value = {'price': 10} if kind == 'quote' else [{'date': '2026-10-23', 'close': 10}]
+    value = {'symbol': '600519', 'price': 10, 'currency': 'CNY' if market == 'CN' else 'HKD', 'trade_date': '2024-07-01'} if kind == 'quote' else [{'date': '2026-10-23', 'close': 10}]
     for p in providers:
         setattr(p, f'get_{kind}', MagicMock(side_effect=RuntimeError('502 / remote closed')))
     if outcome == 'backup':
@@ -161,7 +161,7 @@ def test_shared_cache_hit_remains_available_as_stale(monkeypatch):
 
 
 def test_kline_proxy_has_quote_price_and_non_realtime_label():
-    cache.set_kline_cache('CN', '600519', 'daily', '', 120, [{'close': 10}], 'tencent_kline', [])
+    cache.set_kline_cache('CN', '600519', 'daily', '', 120, [{'close': 10, 'date': '2024-07-01'}], 'tencent_kline', [])
     r = StockDataService()._stale_or_503_quote('CN', '600519', [], [])
     assert r.data['price'] == 10
     assert r.stale and r.provider == 'kline_proxy' and r.data['is_realtime'] is False
@@ -225,7 +225,7 @@ async def test_redis_pool_has_bounded_io_and_cleans_failed_startup(monkeypatch):
 
 async def test_profile_preserves_stale_metadata(monkeypatch):
     from app.routers import stocks
-    result = QuoteResult({'price': 10}, 'sina', cached=True, stale=True, message='过期缓存')
+    result = QuoteResult({'symbol': '600519', 'price': 10, 'trade_time': '2024-07-01 14:35:00'}, 'sina', cached=True, stale=True, message='过期缓存')
     monkeypatch.setattr(stocks.stock_data_service, 'get_quote', lambda *_: result)
     monkeypatch.setattr(stocks.industry_classification_service, 'get_stock_industry', AsyncMock(return_value=None))
     monkeypatch.setattr(stocks.industry_classification_service, 'search_stocks', AsyncMock(return_value=[]))
@@ -235,6 +235,7 @@ async def test_profile_preserves_stale_metadata(monkeypatch):
     r = await stocks.get_stock_profile('CN', '600519', SimpleNamespace(id='user'), db)
     assert r.quote.stale and r.quote.cached and r.quote.provider == 'sina'
     assert r.quote.message == '过期缓存' and r.data_quality.quote_status == 'stale'
+    assert r.quote.as_of == '2024-07-01T14:35:00+08:00' and r.quote.data_state == 'stale'
 
 
 async def test_profile_releases_connection_before_stalled_quote_times_out(monkeypatch):
@@ -264,7 +265,7 @@ async def test_watchlist_preserves_stale_metadata(monkeypatch):
     from datetime import datetime, timezone
     from uuid import uuid4
     from app.routers import watchlist
-    result = QuoteResult({'price': 10}, 'sina', cached=True, stale=True, message='过期缓存')
+    result = QuoteResult({'symbol': '600519', 'price': 10, 'trade_time': '2024-07-01 14:35:00'}, 'sina', cached=True, stale=True, message='过期缓存')
     row = SimpleNamespace(id=uuid4(), market='CN', symbol='600519', name='test', note=None,
                           sort_order=0, created_at=datetime.now(timezone.utc), updated_at=datetime.now(timezone.utc))
     count, listing, reports, industries = (MagicMock() for _ in range(4))
@@ -282,6 +283,8 @@ async def test_watchlist_preserves_stale_metadata(monkeypatch):
     r = await watchlist.get_watchlist_enriched(SimpleNamespace(id=uuid4()), db)
     assert r.items[0].quote_stale and r.items[0].quote_cached
     assert r.items[0].quote_provider == 'sina' and r.items[0].quote_message == '过期缓存'
+    assert r.items[0].trade_time == '2024-07-01 14:35:00'
+    assert r.items[0].as_of == '2024-07-01T14:35:00+08:00' and r.items[0].data_state == 'stale'
 
 
 async def test_peer_comparison_releases_connection_before_financial_provider(monkeypatch):
@@ -379,7 +382,7 @@ async def test_financial_runtime_quote_offloads_sync_io(monkeypatch):
 async def test_market_route_keeps_http_and_json_contract(monkeypatch, kind, stale, status):
     from app.routers import stocks
     from app.dependencies import get_current_user
-    result = (QuoteResult({'price': 10} if status == 200 else {'reason_code': 'NETWORK_UNAVAILABLE'}, 'sina' if status == 200 else 'none')
+    result = (QuoteResult({'symbol': '600519', 'price': 10, 'trade_date': '2024-07-01'} if status == 200 else {'reason_code': 'NETWORK_UNAVAILABLE'}, 'sina' if status == 200 else 'none')
               if kind == 'quote' else KlineResult([{'close': 10}] if status == 200 else [], 'tencent_kline' if status == 200 else 'none'))
     result.stale, result.cached, result.http_status = stale, stale, status
     monkeypatch.setattr(stocks.stock_data_service, f'get_{kind}', lambda *_: result)

@@ -16,7 +16,10 @@ from app.core.database import async_engine, get_redis
 log = logging.getLogger(__name__)
 PROBE_SECONDS = 4.0
 _MIGRATIONS = Path(__file__).resolve().parents[2] / "alembic"
-_REQUIRED_TABLES = ("app_users", "chat_sessions", "chat_messages", "chat_turns", "chat_evidence_snapshots")
+_REQUIRED_TABLES = (
+    "app_users", "chat_sessions", "chat_messages", "chat_turns", "chat_evidence_snapshots",
+    "company_announcements", "shared_daily_batches", "shared_daily_quotes",
+)
 _INTEGRITY = text("""
     SELECT EXISTS (
         SELECT 1 FROM pg_constraint c JOIN pg_index i ON i.indexrelid = c.conindid
@@ -30,6 +33,17 @@ _INTEGRITY = text("""
           AND t.tgname = 'chat_evidence_immutable' AND NOT t.tgisinternal
           AND t.tgenabled IN ('O', 'A') AND t.tgtype = 19
           AND p.proname = 'reject_chat_evidence_update'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM (VALUES
+            ('company_announcements', 'p', 'PRIMARY KEY (ts_code, announcement_id)'),
+            ('shared_daily_batches', 'u', 'UNIQUE (trade_date)'),
+            ('shared_daily_quotes', 'p', 'PRIMARY KEY (batch_id, ts_code)')
+        ) AS required(table_name, kind, definition)
+        WHERE NOT EXISTS (
+            SELECT 1 FROM pg_constraint c JOIN pg_index i ON i.indexrelid = c.conindid
+            WHERE c.conrelid = to_regclass(required.table_name) AND c.contype::text = required.kind
+              AND c.convalidated AND i.indisvalid AND pg_get_constraintdef(c.oid) = required.definition
+        )
     )
 """)
 

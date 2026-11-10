@@ -13,9 +13,9 @@ body {
 
 /* ── Layout ── */
 .app-shell {
-  max-width: 900px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 16px 64px;
+  padding: 18px clamp(16px, 3vw, 36px) 64px;
 }
 
 /* ── Card ── */
@@ -77,7 +77,7 @@ body {
 /* ── Buttons ── */
 .btn {
   border: none;
-  border-radius: 6px;
+  border-radius: 999px;
   padding: 9px 20px;
   font-size: 14px;
   font-weight: 600;
@@ -86,7 +86,7 @@ body {
   white-space: nowrap;
 }
 
-.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:active:not(:disabled) { transform: scale(0.98); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .btn-primary {
@@ -95,6 +95,16 @@ body {
 }
 
 .btn-primary:hover:not(:disabled) { opacity: 0.88; }
+
+:where(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+  .btn:active:not(:disabled) { transform: none; }
+}
 
 .btn-secondary {
   background: var(--surface2);
@@ -198,6 +208,6 @@ body {
 /* ── M6: Extra bottom padding so content isn't hidden behind BottomTabBar ── */
 @media (max-width: 640px) {
   .app-shell {
-    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--mobile-nav-height) + 16px + env(safe-area-inset-bottom));
   }
 }

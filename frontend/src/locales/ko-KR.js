@@ -2,6 +2,7 @@
  * Locale: ko-KR  한국어
  */
 export default {
+  panxiao_brand: 'Panxiao',
   // ── AppHeader ──────────────────────────────────────────────────────────────
   nav_analysis:     '종합 분석',
   nav_history:      '보고서 기록',

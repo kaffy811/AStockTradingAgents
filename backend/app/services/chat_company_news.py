@@ -38,6 +38,7 @@ class CompanyDisclosure:
     published_at: str
     available_at: str
     time_precision: str
+    announcement_id: str | None = None
 
 
 def official_link(value: object) -> str | None:
@@ -85,10 +86,13 @@ def _admit(row: object, ts_code: str, start: datetime, cutoff: datetime) -> tupl
     if not isinstance(title, str) or not title.strip() or len(title) > 200 or not isinstance(source_id, str) or not re.fullmatch(r"[1-9]\d{0,15}", source_id):
         return None, "invalid_record"
     title = " ".join(title.split())
+    announcement_id = row.get("announcement_id")
+    if announcement_id is not None and announcement_id != source_id:
+        return None, "invalid_record"
     evidence_id = sha256(f"cninfo:{ts_code}:{source_id}:{link}".encode()).hexdigest()[:20]
     return CompanyDisclosure(
         evidence_id, source_id, "official_disclosure", "CNINFO", "CN", ts_code, "persisted_exact_ts_code",
-        title, link, raw_published, available.isoformat(), "date" if is_date else "timestamp",
+        title, link, raw_published, available.isoformat(), "date" if is_date else "timestamp", announcement_id,
     ), ""
 
 

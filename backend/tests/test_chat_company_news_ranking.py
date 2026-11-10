@@ -1,17 +1,22 @@
 """C22 publication regressions through the main Chat entry points."""
-from datetime import datetime, timedelta, timezone
+import asyncio
+from datetime import date, datetime, time, timedelta, timezone
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
 
 from app.agents import chat_orchestrator
+from app.models.company_announcement import CompanyAnnouncement
 from app.models.industry import IndustryMaster, StockIndustryMap
 from app.models.industry_hot_stock import IndustryHotStockSnapshot
 from app.models.report_document import ReportDocument
 from app.services import news_data_service
 from app.services.chat_company_news import company_news_publication
-from app.services.chat_industry_ranking import CLASSIFICATION_SOURCE, MARKET_ZONE, constituent_version
+from app.services.chat_industry_ranking import (
+    CLASSIFICATION_SOURCE, EOD_SCORE_VERSION, EOD_SOURCE, MARKET_ZONE, constituent_version,
+)
+from app.services.cninfo_announcement_sync import _verified_announcement, persist_announcements
 from app.services.hot_score_calculator import DATA_SOURCE, SCORE_VERSION, SINA_BATCH_SOURCE
 from app.services.official_company_event_service import official_company_event_service
 from app.services.security_entity_resolver import SecurityEntityResolver
@@ -21,6 +26,12 @@ from tests.test_chat_review_r7 import isolated_pg  # noqa: F401
 SOURCE_URL = "https://static.cninfo.com.cn/finalpage/fixture.pdf"
 NOW = datetime(2026, 11, 9, 15, tzinfo=timezone.utc)
 RANK_QUERY = "半导体行业最近有哪些热门股？"
+NOTICE_URL = "https://static.cninfo.com.cn/finalpage/2026-11-05/1225656932.PDF"
+NOTICE_ROW = {
+    "secCode": "688146", "orgId": "9900056077", "announcementId": "1225656932",
+    "announcementTitle": "中船特气关于控股股东一致行动人自愿承诺不减持公司股份的公告",
+    "announcementTime": 1793808000000, "adjunctUrl": "finalpage/2026-11-05/1225656932.PDF", "adjunctType": "PDF",
+}
 
 
 @pytest.fixture
@@ -119,6 +130,38 @@ def test_rank_writer_requires_a_full_provider_time():
     assert _parse_observed_at("2026-11-09 15:00:00").isoformat() == "2026-11-09T15:00:00+08:00"
 
 
+def test_cninfo_notice_validates_issuer_date_and_pdf_identity():
+    start, end = date(2026, 11, 4), date(2026, 11, 10)
+    record = _verified_announcement(NOTICE_ROW, "688146.SH", "9900056077", start, end)
+    assert record.source_url == NOTICE_URL and record.disclosure_date == date(2026, 11, 5)
+    for change in ({"orgId": "other"}, {"secCode": "600519"}, {"announcementTime": None},
+                   {"announcementId": "123"}, {"adjunctUrl": "https://evil.test/1225656932.PDF"}):
+        assert _verified_announcement({**NOTICE_ROW, **change}, "688146.SH", "9900056077", start, end) is None
+
+
+def test_close_scores_use_only_exact_member_and_session_data(monkeypatch):
+    from scripts import refresh_industry_hot_stocks as job
+
+    codes = [f"688{i:03}.SH" for i in range(188)]
+    members = {code[:6]: code for code in codes}
+    names = dict.fromkeys(codes, "成分股")
+    rows = [dict(ts_code=code, trade_date="20261110", close=10, pre_close=10, pct_chg=i / 100, amount=i + 1)
+            for i, code in enumerate(codes[:184])]
+    rows.append({**rows[-1], "ts_code": "688184.SZ"})
+    provider = Mock(return_value=rows)
+    monkeypatch.setattr(job, "_tushare_rows", provider)
+    scored = job._semiconductor_close_scores(members, names, 10, date(2026, 11, 10))
+    assert provider.call_args.args[1] == {"trade_date": "20261110"}
+    assert scored[0]["score_factors"]["publication"]["eligible_count"] == 184
+    assert scored[0]["data_source"] == EOD_SOURCE and scored[0]["amount"] == 184_000
+    provider.return_value = rows[:169]
+    with pytest.raises(RuntimeError, match="169/188"):
+        job._semiconductor_close_scores(members, names, 10, date(2026, 11, 10))
+    provider.return_value = [{**rows[0], "trade_date": "20261109"}, *rows[1:]]
+    with pytest.raises(RuntimeError, match="跨交易日"):
+        job._semiconductor_close_scores(members, names, 10, date(2026, 11, 10))
+
+
 def test_news_cache_hits_reapply_both_ends_of_time_window(monkeypatch):
     items = [
         {"title": "good", "publish_time": "2026-11-09T12:00:00Z", "symbols": ["688146"]},
@@ -153,7 +196,7 @@ async def test_company_news_one_publication_survives_json_sse_history_and_replay
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     past = (now - timedelta(days=2)).date().isoformat()
     async with sessions.begin() as db:
-        await _create_tables(db, ReportDocument)
+        await _create_tables(db, ReportDocument, CompanyAnnouncement)
         db.add_all([
             ReportDocument(ts_code="688146.SH", source="cninfo", title="已收录公司公告", source_url=SOURCE_URL,
                            disclosure_date=past, created_at=now - timedelta(hours=12)),
@@ -198,6 +241,88 @@ async def test_company_news_one_publication_survives_json_sse_history_and_replay
         assert (await foreign.get(evidence_path)).status_code == 404
     forbidden.assert_not_awaited()
     lookup.assert_awaited_once()
+
+
+async def test_synced_cninfo_notice_deduplicates_and_replays(turn_env, resolver, monkeypatch):
+    sessions, _, owner, _, sid = turn_env
+    async with sessions.begin() as db:
+        await _create_tables(db, ReportDocument, CompanyAnnouncement)
+    record = _verified_announcement(NOTICE_ROW, "688146.SH", "9900056077", date(2026, 11, 4), date(2026, 11, 10))
+
+    async def sync() -> int:
+        async with sessions.begin() as db:
+            return await persist_announcements(db, [record])
+
+    assert sorted(await asyncio.gather(sync(), sync())) == [0, 1]
+    # Use the acceptance date independently of the test host's clock.
+    class AcceptanceClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 11, 10, 15, tzinfo=timezone.utc)
+
+    # Keep the simulated import clock and query clock consistent on future CI runs.
+    async with sessions.begin() as db:
+        await db.execute(CompanyAnnouncement.__table__.update().values(created_at=AcceptanceClock.now(timezone.utc) - timedelta(seconds=2)))
+    monkeypatch.setattr(chat_orchestrator, "datetime", AcceptanceClock)
+    route = f"/api/v1/chat/sessions/{sid}"
+    body = {"content": "688146 最新消息", "client_turn_id": str(uuid4())}
+    async with turn_app(sessions, owner) as api:
+        stream = await api.post(f"{route}/messages/stream", json=body)
+        assert stream.status_code == 200 and NOTICE_URL in stream.text
+        reply = (await api.post(f"{route}/messages", json=body)).json()
+        path = f"{route}/messages/{reply['assistant_message_id']}/evidence"
+        first = (await api.get(path)).json()
+        assert first["payload"]["records"][0]["announcement_id"] == "1225656932"
+        assert first["payload"]["records"][0]["source_url"] == NOTICE_URL
+        history = (await api.get(route)).json()["messages"][-1]
+        assert history["message_id"] == reply["assistant_message_id"]
+        assert (await api.get(path)).json() == first
+
+
+async def test_close_and_intraday_same_day_replay_separate_rankings(turn_env):
+    from scripts.refresh_industry_hot_stocks import _upsert_snapshots
+
+    sessions, _, owner, _, sid = turn_env
+    trade_date = datetime.now(MARKET_ZONE).date() - timedelta(days=1)
+    close_time = datetime.combine(trade_date, time(16, 30), MARKET_ZONE)
+    intraday_time = datetime.combine(trade_date, time(14, 45), MARKET_ZONE)
+    common = dict(market="CN", industry_code="801081", industry_name="半导体")
+    members = {"688146", "600519"}
+    provenance = dict(classification_source=CLASSIFICATION_SOURCE, classification_level=2,
+                      classification_feed="tushare_index_member_all", constituent_version=constituent_version(members),
+                      constituent_count=2, eligible_count=2)
+    row = dict(rank=1, symbol="688146", hot_score=0.7, amount_norm=1, change_abs_norm=0)
+    async with sessions.begin() as db:
+        await _create_tables(db, IndustryMaster, StockIndustryMap, IndustryHotStockSnapshot)
+        db.add(IndustryMaster(**common, industry_level=2, source=CLASSIFICATION_SOURCE))
+        db.add_all(StockIndustryMap(**common, industry_level=2, source=CLASSIFICATION_SOURCE, symbol=symbol)
+                   for symbol in members)
+        await _upsert_snapshots(db, *common.values(), trade_date, [dict(
+            row, data_source=SINA_BATCH_SOURCE, score_factors={
+                "publication": {**provenance, "observed_at": intraday_time.isoformat()},
+                "quote_observed_at": intraday_time.isoformat(),
+            },
+        )], False)
+        await _upsert_snapshots(db, *common.values(), trade_date, [dict(
+            row, data_source=EOD_SOURCE, amount=1000, change_pct=0, score_factors={"ts_code": "688146.SH", "publication": {
+                **provenance, "ranking_kind": "close", "trade_date": trade_date.isoformat(),
+                "observed_at": close_time.isoformat(), "constituent_version": constituent_version({"688146.SH", "600519.SH"}),
+            }},
+        )], False, score_version=EOD_SCORE_VERSION)
+    route = f"/api/v1/chat/sessions/{sid}"
+    async with turn_app(sessions, owner) as api:
+        for prompt, source, kind, label in [("801081 收盘榜", EOD_SOURCE, "close", "收盘榜"),
+                                            ("半导体盘中榜", SINA_BATCH_SOURCE, "intraday", "盘中榜")]:
+            body = {"content": prompt, "client_turn_id": str(uuid4())}
+            streamed = await api.post(f"{route}/messages/stream", json=body)
+            assert streamed.status_code == 200 and source in streamed.text
+            reply = (await api.post(f"{route}/messages", json=body)).json()
+            assert label in reply["answer"]
+            result = (await api.get(f"{route}/messages/{reply['assistant_message_id']}/evidence")).json()["payload"]
+            assert result["scope"]["source"] == source and result["scope"]["ranking_kind"] == kind
+            assert result["scope"]["coverage_pct"] == 100 and result["scope"]["trade_date"] == trade_date.isoformat()
+            expected_members = {"688146.SH", "600519.SH"} if kind == "close" else members
+            assert result["scope"]["constituent_version"] == constituent_version(expected_members)
 
 
 @pytest.mark.parametrize(("scenario", "reason"), [

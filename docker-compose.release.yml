@@ -26,6 +26,24 @@ services:
     depends_on:
       candidate-api:
         condition: service_healthy
+  daily-sync:
+    profiles: [data-jobs]
+    image: ${RELEASE_BACKEND_IMAGE:?pinned backend image required}
+    env_file: ${RELEASE_CONFIG_FILE:?runtime config required}
+    environment:
+      APP_ENV: ${RELEASE_APP_ENV:?release environment required}
+      ENABLE_CREATE_ALL: "false"
+    networks: [dependencies]
+    entrypoint: ["/app/.venv/bin/python", "scripts/refresh_shared_daily.py"]
+  announcement-sync:
+    profiles: [data-jobs]
+    image: ${RELEASE_BACKEND_IMAGE:?pinned backend image required}
+    env_file: ${RELEASE_CONFIG_FILE:?runtime config required}
+    environment:
+      APP_ENV: ${RELEASE_APP_ENV:?release environment required}
+      ENABLE_CREATE_ALL: "false"
+    networks: [dependencies]
+    entrypoint: ["/app/.venv/bin/python", "scripts/sync_cninfo_announcements.py"]
 networks:
   dependencies:
     external: true

@@ -2,6 +2,8 @@ from app.models.user import User                      # noqa: F401 — keeps ORM
 from app.models.analysis_report import AnalysisReport  # noqa: F401
 from app.models.industry import IndustryMaster, StockIndustryMap  # noqa: F401
 from app.models.industry_hot_stock import IndustryHotStockSnapshot  # noqa: F401
+from app.models.company_announcement import CompanyAnnouncement  # noqa: F401
+from app.models.shared_daily import SharedDailyBatch, SharedDailyQuote  # noqa: F401
 from app.models.watchlist_item import WatchlistItem                  # noqa: F401
 from app.models.stock_master import StockMaster                      # noqa: F401
 from app.models.english_translation import EnglishTranslation        # noqa: F401

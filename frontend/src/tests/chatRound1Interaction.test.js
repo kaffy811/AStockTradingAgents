@@ -370,11 +370,14 @@ describe('committed answer evidence', () => {
     ['industry_hot_stocks', {
       evidence_id: 'rank-1', rank: 1, symbol: '688146', name: '中船特气', score: 0.82,
       trade_date: '2026-11-09', source: 'akshare_stock_zh_a_spot',
-    }, '0.8200'],
-  ])('replays the %s snapshot from persisted history', async (kind, record, expected) => {
+    }, '0.8200', {
+      ranking_kind: 'close', trade_date: '2026-11-10', source: 'tushare_daily',
+      eligible_count: 184, constituent_count: 188, coverage_pct: 97.9, constituent_version: 'version-sha256',
+    }],
+  ])('replays the %s snapshot from persisted history', async (kind, record, expected, scope) => {
     const fetcher = vi.fn(async url => {
       if (url.endsWith(evidencePath)) return json({ message_id: messageId, payload: {
-        version: 2, kind, records: [record], source_count: 1,
+        version: 2, kind, records: [record], source_count: 1, scope,
       } })
       if (url.endsWith(`/sessions/${sessionId}`)) {
         return json({ ...session, messages: [{ message_id: messageId, role: 'assistant', content: answer, metadata }] })
@@ -390,6 +393,12 @@ describe('committed answer evidence', () => {
     if (kind === 'company_news') {
       expect(el.querySelector('.chat-evidence tbody a').href).toBe(record.source_url)
       expect(el.querySelector('.chat-evidence tbody a').rel).toBe('noopener noreferrer')
+    }
+    if (scope) {
+      const evidence = el.querySelector('.chat-evidence-panel').textContent
+      for (const value of ['收盘榜', '2026-11-10', 'tushare_daily', '184/188 (97.9%)', 'version-sha256']) {
+        expect(evidence).toContain(value)
+      }
     }
     expect(fetcher.mock.calls.filter(([url]) => url.endsWith(evidencePath))).toHaveLength(1)
   })

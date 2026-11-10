@@ -1019,7 +1019,7 @@ async def _handle_news(
     title = f"### {markdown_label(name)}（{entity.ts_code}）个股消息"
     if not records:
         note = ("官方公告查询暂不可用，未发布消息。" if reason == "COMPANY_NEWS_QUERY_FAILED"
-                else "窗口内没有符合证券、来源和可得时间要求的已收录公告。")
+                else "窗口内没有符合证券、来源和可得时间要求的已收录公告。尚未确认该窗口的采集覆盖完整。")
         return OrchestratorResult(answer=f"{title}\n\n{note}\n\n{coverage}" + _DISCLAIMER, metadata=metadata)
     lines = "\n".join(
         f"- {markdown_label(record['title'])}（{record['published_at']}"
@@ -1039,7 +1039,7 @@ async def _handle_news(
 
 
 def _industry_ranking_label(query: str) -> str | None:
-    ranking = r"热门股|热股|股票热度排行|股票热度排名"
+    ranking = r"收盘(?:热门股|热股)?(?:排行|排名|榜)|盘中(?:热门股|热股)?(?:排行|排名|榜)|热门股|热股|股票热度排行|股票热度排名"
     if not re.search(ranking, query) or re.search(
         r"新闻|消息|资讯|公告|受益|投资|买入|卖出", query,
     ):
@@ -1055,9 +1055,12 @@ def _strip_ranking_query_prefix(label: str) -> str:
     return re.sub(r"^(?:(?:请问|请查|查一下|帮我看看|最近|近期|当前|目前|最新))+", "", label)
 
 
-async def _handle_industry_ranking(label: str, db: AsyncSession) -> OrchestratorResult:
+async def _handle_industry_ranking(label: str, db: AsyncSession, *, ranking_kind: str | None = None) -> OrchestratorResult:
     from app.services.chat_company_news import markdown_label
-    from app.services.chat_industry_ranking import MAX_AGE_DAYS, industry_ranking_publication
+    from app.services.chat_industry_ranking import (
+        MAX_AGE_DAYS, SEMICONDUCTOR_CODE, SEMICONDUCTOR_NAME, industry_ranking_publication,
+    )
+    from app.services.shared_daily import PILOT_INDUSTRIES
 
     route = "industry_hot_stocks"
     cutoff = datetime.now(timezone.utc)
@@ -1067,7 +1070,21 @@ async def _handle_industry_ranking(label: str, db: AsyncSession) -> Orchestrator
             metadata={"route": route, "status": "clarification_required", "fulfillment": "unavailable"},
         )
     try:
-        scope, records, reason = await industry_ranking_publication(db, label, cutoff)
+        if ranking_kind is not None:
+            scope, records, reason = await industry_ranking_publication(db, label, cutoff, ranking_kind=ranking_kind)
+        else:
+            scope, records, reason = await industry_ranking_publication(db, label, cutoff)
+            shared_pilot = settings.tushare_shared_daily_enabled and (
+                label in PILOT_INDUSTRIES or any(label == name for _, name in PILOT_INDUSTRIES.values())
+            )
+            can_try_close = reason in {
+                "INDUSTRY_RANKING_SNAPSHOT_MISSING", "INDUSTRY_RANKING_SNAPSHOT_STALE",
+                "INDUSTRY_RANKING_PROVENANCE_UNVERIFIED",
+            } or (shared_pilot and reason == "INDUSTRY_RANKING_NOT_COVERED")
+            if not records and (shared_pilot or label in {SEMICONDUCTOR_CODE, SEMICONDUCTOR_NAME}) and can_try_close:
+                close = await industry_ranking_publication(db, label, cutoff, ranking_kind="close")
+                if close[1] or shared_pilot:
+                    scope, records, reason = close
     except Exception as exc:
         log.warning("industry_ranking_lookup_failed error_class=%s", type(exc).__name__)
         scope, records, reason = None, [], "INDUSTRY_RANKING_QUERY_FAILED"
@@ -1077,10 +1094,14 @@ async def _handle_industry_ranking(label: str, db: AsyncSession) -> Orchestrator
         notes = {
             "INDUSTRY_RANKING_NOT_COVERED": f"「{display_label}」分类暂未覆盖，无法提供其热门股排行。",
             "INDUSTRY_RANKING_CLASSIFICATION_AMBIGUOUS": "有多个同名行业分类，请提供准确的申万分类代码。",
-            "INDUSTRY_RANKING_SNAPSHOT_MISSING": f"「{display_label}」暂无已收录排行快照。",
+            "INDUSTRY_RANKING_SNAPSHOT_MISSING": (
+                f"「{display_label}」暂无已收录收盘榜快照。" if ranking_kind == "close"
+                else f"「{display_label}」暂无已收录排行快照。"
+            ),
             "INDUSTRY_RANKING_SNAPSHOT_STALE": f"「{display_label}」最近的排行快照已过期。",
             "INDUSTRY_RANKING_SNAPSHOT_FUTURE": "榜单交易日晚于本轮查询时点，无法发布。",
             "INDUSTRY_RANKING_QUERY_FAILED": "排行查询暂不可用，请稍后再试。",
+            "INDUSTRY_RANKING_SHARED_COVERAGE_INSUFFICIENT": f"「{display_label}」本批收盘数据的可核对成分覆盖不足，暂不发布榜单。",
         }
         return OrchestratorResult(
             answer=notes.get(reason, "排行快照缺少可核对的来源、时点或成分版本，未发布榜单。") + _DISCLAIMER,
@@ -1094,13 +1115,17 @@ async def _handle_industry_ranking(label: str, db: AsyncSession) -> Orchestrator
         f"{row['rank']}. {markdown_label(row['name'])}（{row['symbol']}） · 热度 {row['score']:.4f}"
         for row in records
     )
+    is_close = scope["ranking_kind"] == "close"
+    kind_label = "收盘榜" if is_close else "盘中榜"
+    time_label = "日线获取时间" if is_close else "供应商观察截至"
     return OrchestratorResult(
         answer=(
-            f"### {markdown_label(scope['industry_name'])}热门股排行\n\n"
+            f"### {markdown_label(scope['industry_name'])}热门股排行 · {kind_label}\n\n"
             f"申万第 {scope['industry_level']} 级 · {scope['industry_code']}。"
-            f"交易日 {scope['trade_date']}，供应商观察截至 {scope['observed_at']}。\n\n"
+            f"交易日 {scope['trade_date']}，{time_label} {scope['observed_at']}。\n\n"
             f"{lines}\n\n"
-            f"展示 {len(records)} 条，计分覆盖 {scope['eligible_count']}/{scope['constituent_count']} 只成分股。"
+            f"展示 {len(records)} 条，计分覆盖 {scope['eligible_count']}/{scope['constituent_count']} 只成分股"
+            f"（{scope['coverage_pct']:.1f}%）。"
             f"来源 {scope['source']}，评分版本 {scope['score_version']}。"
             "评分采用行业内归一化后的 0.7 × 成交额 + 0.3 × 涨跌幅绝对值。"
             f"仅展示最近 {MAX_AGE_DAYS} 个自然日内的合格快照。"
@@ -1301,7 +1326,9 @@ def _format_grounded_fact(
     report_period = module == "financial"
     period_label = "报告期" if report_period else "数据日期"
     line = f"- **{label}：** {display_value}{unit}（{period_label}：{as_of}；来源：Tushare）"
-    evidence = {**evidence, "available_at": fact.get("available_at")}
+    lineage = ("batch_id", "input_hash", "fetched_at", "ts_code", "price_basis")
+    evidence = {**evidence, "available_at": fact.get("available_at"),
+                **{key: fact[key] for key in lineage if key in fact}}
     claim = claim_from_evidence(evidence)
     claim["rendered_text"] = line
     return line, evidence, claim
@@ -1362,7 +1389,7 @@ async def _handle_stock_eod_research(
         or ts_code_for(market, symbol, str(getattr(entity, "exchange", "") or ""))
     )
     company_name = str(getattr(entity, "short_name", "") or getattr(entity, "full_name", "") or symbol)
-    request_code = {"ts_code": canonical_ts_code} if qualified_cn_codes(msg) else {}
+    request_code = {"ts_code": canonical_ts_code} if qualified_cn_codes(msg) or settings.tushare_shared_daily_enabled else {}
     snapshot = await tushare_eod_gateway.get_company_snapshot(market, symbol, **request_code)
     if (
         snapshot.get("ts_code") not in (None, "", canonical_ts_code)
@@ -2008,6 +2035,13 @@ async def _dispatch_message(
     _uses_previous_subject = has_subject_reference(content) and not _has_current_turn_security
     check_time_followup = session_id is not None and is_market_time_followup(content)
 
+    if (ranking_label := _industry_ranking_label(content)) is not None and not any(
+        matcher(msg) for matcher, _ in _ACTION_INTENTS
+    ):
+        await _select_route("industry_hot_stocks", "INDUSTRY_RANKING_QUERY")
+        kind = "close" if "收盘" in content else "intraday" if "盘中" in content else None
+        return await _handle_industry_ranking(ranking_label, db, ranking_kind=kind)
+
     if (
         _is_stock_eod_request
         and _has_current_turn_security
@@ -2021,12 +2055,6 @@ async def _dispatch_message(
         return await _handle_stock_eod_research(
             content, db, user_id, **({"resolved_result": qualified_resolution} if qualified_codes else {}),
         )
-
-    if (ranking_label := _industry_ranking_label(content)) is not None and not any(
-        matcher(msg) for matcher, _ in _ACTION_INTENTS
-    ):
-        await _select_route("industry_hot_stocks", "INDUSTRY_RANKING_QUERY")
-        return await _handle_industry_ranking(ranking_label, db)
 
     if _UNAPPROVED_NEWS_SCOPE_RE.search(content) or _UNAPPROVED_THEME_SCOPE_RE.search(content):
         await _select_route("industry_news", "NO_APPROVED_INDUSTRY_NEWS_SOURCE", handler="source_governance_unavailable")

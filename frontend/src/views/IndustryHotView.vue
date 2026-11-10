@@ -340,7 +340,7 @@ function goDetail(symbol) {
 }
 
 function goAnalyze(symbol) {
-  router.push({ path: '/', query: { symbol, market: MARKET } })
+  router.push({ path: '/research', query: { symbol, market: MARKET } })
 }
 
 function goHistory(symbol) {

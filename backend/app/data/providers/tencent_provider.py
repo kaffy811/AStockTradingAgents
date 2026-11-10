@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from datetime import datetime
 from typing import Any
 
 import requests
@@ -192,6 +193,13 @@ def _parse_quote(raw: str, symbol: str, market: str) -> dict:
     #   HK → field[37] is 成交额 in HKD (港元), no scaling needed
     # field[36] is volume repeat (same as field[6]) — not used.
     amount = _parse_cn_amount(fields) if market == "CN" else _parse_hk_amount(fields)
+    raw_time = _ss(fields, 30)
+    trade_time = None
+    if raw_time:
+        try:
+            trade_time = datetime.strptime(raw_time, "%Y%m%d%H%M%S" if market == "CN" else "%Y/%m/%d %H:%M:%S").isoformat()
+        except ValueError:
+            pass
 
     return {
         "symbol":     _ss(fields, 2),
@@ -205,6 +213,7 @@ def _parse_quote(raw: str, symbol: str, market: str) -> dict:
         "amount":     amount,
         "change":     _sf(fields, 31),
         "change_pct": _sf(fields, 32),
+        "trade_time": trade_time,
     }
 
 

@@ -14,6 +14,8 @@ from typing import Any, Awaitable, Callable
 
 import pandas as pd
 
+from app.core.config import settings
+from app.core.database import AsyncSessionLocal
 from app.datasource.tushare_client import (
     TushareAuthError,
     TushareError,
@@ -23,6 +25,8 @@ from app.datasource.tushare_client import (
 )
 from app.services.company_v2_snapshot_cache_service import company_v2_snapshot_cache_service
 from app.services.research_availability import HISTORICAL_UNAVAILABLE, availability_timestamp, document_available_at
+from app.services.security_entity_resolver import ts_code_for
+from app.services.shared_daily import DAILY_UNITS, read_shared_quote
 
 
 _FRESH_TTL_SECONDS = 15 * 60
@@ -174,6 +178,26 @@ class TushareEodGateway:
         except Exception as exc:
             return _safe_failure(endpoint, exc)
 
+    async def _shared_quote(self, ts_code: str, cutoff: datetime) -> dict:
+        try:
+            async with AsyncSessionLocal() as db:
+                quote = await read_shared_quote(db, ts_code, cutoff)
+            if quote and quote["values"]:
+                module = _module(
+                    "daily", {**quote["values"], "trade_date": quote["trade_date"],
+                              "_available_at": quote["available_at"]},
+                    "trade_date", DAILY_UNITS, "latest_available_eod",
+                )
+                lineage = {
+                    key: quote[key] for key in ("batch_id", "input_hash", "fetched_at", "ts_code", "price_basis")
+                }
+                return {**module, **lineage,
+                        "fields": {name: {**fact, **lineage} for name, fact in module["fields"].items()}}
+            reason = "EOD_BATCH_QUOTE_UNAVAILABLE"
+        except Exception:
+            reason = "EOD_BATCH_READ_FAILED"
+        return {**_safe_failure("daily", ValueError()), "reason_code": reason}
+
     async def get_company_snapshot(
         self,
         market: str,
@@ -194,11 +218,13 @@ class TushareEodGateway:
             return self._response(market, symbol, {}, reason_code=HISTORICAL_UNAVAILABLE)
         cutoff = datetime.now(timezone.utc)
         if ts_code is None:
-            ts_code = _to_ts_code(market, symbol)
-        elif not re.fullmatch(rf"{symbol}\.(?:SH|SZ|BJ)", ts_code):
+            ts_code = ts_code_for(market, symbol) if settings.tushare_shared_daily_enabled else _to_ts_code(market, symbol)
+        if not re.fullmatch(rf"{symbol}\.(?:SH|SZ|BJ)", ts_code):
             return self._response(market, symbol, {}, reason_code="UNSUPPORTED_SECURITY")
+        shared_quote = await self._shared_quote(ts_code, cutoff) if settings.tushare_shared_daily_enabled else None
+        quote_version = f":batch:{shared_quote.get('batch_id', 'missing')}" if shared_quote is not None else ""
         cache_key = company_v2_snapshot_cache_service.make_company_key(
-            "tushare_eod", market, symbol, version=f"v3:{ts_code}:{index_ts_code or 'none'}"
+            "tushare_eod", market, symbol, version=f"v3:{ts_code}:{index_ts_code or 'none'}{quote_version}"
         )
         if use_cache:
             try:
@@ -218,15 +244,15 @@ class TushareEodGateway:
                     "list_date": None, "list_status": None,
                 }, "reference_data"),
             ),
-            "quote": self._run(
+        }
+        if shared_quote is None:
+            tasks["quote"] = self._run(
                 "daily", lambda: self.client.get_daily(ts_code),
-                lambda df: _module("daily", _latest_row(df, "trade_date", cutoff, expected_code=ts_code), "trade_date", {
-                    "open": "CNY", "high": "CNY", "low": "CNY", "close": "CNY",
-                    "pre_close": "CNY", "change": "CNY", "pct_chg": "%",
-                    "vol": "lot", "amount": "CNY_thousand",
-                }, "latest_available_eod"),
-            ),
-            "valuation": self._run(
+                lambda df: _module("daily", _latest_row(df, "trade_date", cutoff, expected_code=ts_code),
+                                   "trade_date", DAILY_UNITS, "latest_available_eod"),
+            )
+        tasks.update(
+            valuation=self._run(
                 "daily_basic", lambda: self.client.get_daily_basic(ts_code),
                 lambda df: _module("daily_basic", _latest_row(df, "trade_date", cutoff, expected_code=ts_code), "trade_date", {
                     "close": "CNY", "pe": "multiple", "pe_ttm": "multiple", "pb": "multiple",
@@ -235,7 +261,7 @@ class TushareEodGateway:
                     "total_mv": "CNY_10k", "circ_mv": "CNY_10k",
                 }, "latest_available_eod"),
             ),
-            "financial": self._run(
+            financial=self._run(
                 "fina_indicator", lambda: self.client.get_fina_indicator(ts_code),
                 lambda df: _module("fina_indicator", _latest_row(df, "end_date", cutoff, disclosure_required=True, expected_code=ts_code), "end_date", {
                     "eps": "CNY_per_share", "bps": "CNY_per_share", "roe": "%", "roe_waa": "%",
@@ -245,7 +271,7 @@ class TushareEodGateway:
                     "netprofit_yoy": "%", "tr_yoy": "%", "or_yoy": "%",
                 }, "reported_period"),
             ),
-        }
+        )
         if index_ts_code:
             tasks["index_comparison"] = self._run(
                 "index_daily", lambda: self.client.get_index_daily(index_ts_code),
@@ -255,7 +281,10 @@ class TushareEodGateway:
             )
         keys = list(tasks)
         values = await asyncio.gather(*(tasks[key] for key in keys))
-        result = self._response(market, symbol, dict(zip(keys, values)))
+        modules = dict(zip(keys, values))
+        if shared_quote is not None:
+            modules["quote"] = shared_quote
+        result = self._response(market, symbol, modules)
         result["ts_code"] = ts_code
         result["analysis_as_of"] = cutoff.isoformat()
         if use_cache and result["fulfillment"] != "unavailable":

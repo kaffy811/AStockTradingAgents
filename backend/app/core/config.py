@@ -235,6 +235,7 @@ class Settings(BaseSettings):
     # Tushare Pro token — 申请地址 tushare.pro，免费注册后获取
     # 生产环境通过 Docker secrets 注入，禁止硬编码
     tushare_token: str | None = None
+    tushare_shared_daily_enabled: bool = False
     # AkShare 备用数据源开关（默认关闭）
     # 设置 ENABLE_AKSHARE=true 后 Tushare 失败时自动降级到 AkShare
     enable_akshare: bool = False

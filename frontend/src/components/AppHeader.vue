@@ -1,22 +1,16 @@
 <template>
-  <div class="app-header">
-    <div class="app-title">🤖 TradingAgents</div>
+  <header class="app-header">
+    <RouterLink to="/" class="app-title"><BrandMark />{{ t('panxiao_brand') }}</RouterLink>
 
     <nav class="app-nav">
       <RouterLink to="/" class="nav-link" active-class="nav-link--active" exact>
-        {{ t('nav_analysis') }}
-      </RouterLink>
-      <RouterLink to="/history" class="nav-link" active-class="nav-link--active">
-        {{ t('nav_history') }}
+        {{ t('market_home_nav') }}
       </RouterLink>
       <RouterLink to="/watchlist" class="nav-link" active-class="nav-link--active">
         {{ t('nav_watchlist') }}
       </RouterLink>
-      <RouterLink to="/industries" class="nav-link" active-class="nav-link--active">
-        {{ t('nav_industries') }}
-      </RouterLink>
-      <RouterLink to="/chat" class="nav-link" active-class="nav-link--active">
-        {{ t('nav_chat') }}
+      <RouterLink to="/research" class="nav-link" active-class="nav-link--active">
+        {{ t('market_home_research') }}
       </RouterLink>
       <RouterLink to="/me" class="nav-link" active-class="nav-link--active">
         {{ t('nav_me') }}
@@ -26,14 +20,15 @@
 
     <div class="user-badge">
       <span :title="authStore.currentUser">{{ displayName }}</span>
-      <button type="button" class="logout-btn" style="margin-left:8px" @click="handleLogout">{{ t('nav_logout') }}</button>
+      <button type="button" class="logout-btn" @click="handleLogout">{{ t('nav_logout') }}</button>
     </div>
-  </div>
+  </header>
 </template>
 
 <script setup>
 import { computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import BrandMark from './BrandMark.vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useI18n } from '../utils/i18n.js'
 
@@ -57,137 +52,92 @@ function handleLogout() {
 
 <style scoped>
 .app-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 28px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border);
   gap: 16px;
+  min-height: 64px;
+  margin-bottom: 20px;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .app-title {
-  flex-shrink: 0;
-  font-size: 18px;
-  font-weight: 700;
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 10px;
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 750;
+  text-decoration: none;
   white-space: nowrap;
 }
 
 .app-nav {
   display: flex;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
   justify-content: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface2);
 }
 
 .nav-link {
-  white-space: nowrap;
-  flex-shrink: 0;
-  padding: 7px 10px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 500;
+  padding: 7px 15px;
+  border-radius: 999px;
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
   text-decoration: none;
-  transition: color 0.15s, background 0.15s;
+  white-space: nowrap;
+  transition: color .15s, background-color .15s;
 }
 
-.nav-link:hover { color: var(--text); background: var(--surface2); }
-
-.nav-link--active {
-  color: var(--accent);
-  background: var(--accent-glow);
-}
+.nav-link:hover { color: var(--text); background: var(--surface-hover); }
+.nav-link--active { color: var(--accent); background: var(--surface); box-shadow: var(--shadow-card); }
 
 .user-badge {
   display: flex;
   align-items: center;
-  flex-shrink: 0;
-  max-width: 190px;
+  justify-self: end;
+  gap: 8px;
+  max-width: 100%;
   min-width: 0;
   font-size: 12px;
-  color: var(--muted);
   white-space: nowrap;
 }
 
 .user-badge span {
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--success);
+  color: var(--text-secondary);
   font-weight: 600;
 }
 
 .logout-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--muted);
-  font-size: 12px;
-  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
 }
 
-.logout-btn:hover { color: var(--danger); }
+.logout-btn:hover { color: var(--accent); border-color: var(--accent); }
 
-.nav-link--admin {
-  color: var(--accent);
-  font-weight: 600;
+@media (max-width: 760px) {
+  .nav-link { padding-inline: 10px; }
 }
 
-@media (min-width: 641px) and (max-width: 1100px) {
-  .app-header { flex-wrap: wrap; gap: 12px; }
-  .app-nav { order: 3; flex-basis: 100%; justify-content: flex-start; overflow-x: auto; }
-  .user-badge { margin-left: auto; }
-}
-
-/* ── Mobile ≤640px: BottomTabBar takes over nav, hide .app-nav ── */
 @media (max-width: 640px) {
-  .app-nav {
-    display: none;
-  }
-}
-
-/* ── Mobile ── */
-@media (max-width: 480px) {
-  .app-header {
-    flex-wrap: wrap;
-    gap: 8px 12px;
-  }
-
-  .app-title {
-    flex-shrink: 0;
-  }
-
-  /* Nav moves to second row, scrolls horizontally if needed */
-  .app-nav {
-    order: 3;
-    width: 100%;
-    justify-content: flex-start;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-  }
-  .app-nav::-webkit-scrollbar { display: none; }
-
-  .user-badge {
-    font-size: 11px;
-    max-width: 170px;
-  }
-
-  /* Truncate long usernames / email addresses */
-  .user-badge span {
-    display: inline-block;
-    max-width: 100px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    vertical-align: bottom;
-  }
+  .app-header { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 56px; margin-bottom: 14px; padding: 8px 10px; }
+  .app-title { font-size: 18px; }
+  .app-title :deep(.brand-mark) { width: 30px; height: 30px; }
+  .app-nav { display: none; }
 }
 </style>

@@ -1,6 +1,10 @@
 import { baseFetch } from './http.js'
 import { getLocale } from '../utils/i18n.js'
 
+export function getMarketSnapshot() {
+  return baseFetch('/stocks/market-snapshot')
+}
+
 /**
  * 获取股票最新行情快照（价格、涨跌幅）。
  *

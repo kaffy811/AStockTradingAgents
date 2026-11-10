@@ -1,7 +1,6 @@
 """Read-only CNINFO official-event projection for AI chat.
 
-The service intentionally reads persisted ``ReportDocument`` rows only.  It
-never discovers, downloads, refreshes, or calls an external provider.
+The service reads persisted metadata. Discovery and refresh run separately.
 """
 from __future__ import annotations
 
@@ -10,9 +9,10 @@ import re
 from typing import Any
 from urllib.parse import urlparse
 
-from sqlalchemy import select
+from sqlalchemy import String, cast, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.company_announcement import CompanyAnnouncement
 from app.models.report_document import ReportDocument
 from app.services.security_entity_resolver import ts_code_for
 
@@ -98,7 +98,25 @@ class OfficialCompanyEventService:
             )
             .limit(max(int(limit) * 4, 24))
         )
-        rows = (await db.execute(stmt)).scalars().all()
+        if verified_ts_code:
+            report = ReportDocument
+            announcement = CompanyAnnouncement
+            combined = union_all(
+                select(cast(report.id, String).label("id"), report.ts_code, report.title, report.source_url,
+                       report.pdf_url, report.disclosure_date, func.timezone("UTC", report.created_at).label("created_at"),
+                       literal(None, String).label("announcement_id")).where(
+                    report.ts_code == ts_code, report.source == "cninfo",
+                ),
+                select(announcement.announcement_id, announcement.ts_code, announcement.title, announcement.source_url,
+                       literal(None, String), func.to_char(announcement.disclosure_date, "YYYY-MM-DD"),
+                       announcement.created_at, announcement.announcement_id).where(announcement.ts_code == ts_code),
+            ).subquery()
+            rows = (await db.execute(select(combined).order_by(
+                combined.c.disclosure_date.desc().nulls_last(), combined.c.announcement_id.is_not(None).desc(),
+                combined.c.created_at.desc().nulls_last(), combined.c.id.desc(),
+            ).limit(max(int(limit) * 4, 24)))).all()
+        else:
+            rows = (await db.execute(stmt)).scalars().all()
 
         events: list[dict[str, Any]] = []
         skipped_incomplete = 0
@@ -126,6 +144,7 @@ class OfficialCompanyEventService:
                     "market": market,
                     "ts_code": row.ts_code,
                     "source_id": str(row.id),
+                    "announcement_id": row.announcement_id,
                     "recorded_at": created_at.isoformat() if created_at else None,
                 } if verified_ts_code else {}),
                 "company_name": company_name or symbol,

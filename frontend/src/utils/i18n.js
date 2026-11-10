@@ -47,6 +47,22 @@ export const LOCALES = [
 
 // Singleton reactive locale ref — shared across all components.
 const _locale = ref('zh-CN')
+let titleKey = 'market_home_page_title'
+let titleText = ''
+
+function refreshPageTitle() {
+  if (typeof document === 'undefined') return
+  const brand = t('panxiao_brand')
+  document.title = !titleText && titleKey === 'market_home_page_title'
+    ? `${brand}｜${t(titleKey)}`
+    : `${titleText || t(titleKey)}｜${brand}`
+}
+
+export function setPageTitle(key, text = '') {
+  titleKey = key
+  titleText = text
+  refreshPageTitle()
+}
 
 /**
  * Get the currently active locale value string.
@@ -64,7 +80,7 @@ export function setLocale(locale) {
     _locale.value = locale
     if (typeof document !== 'undefined') {
       document.documentElement.lang = locale
-      document.title = locale === 'en-US' ? 'TradingAgents — Stock Research' : 'TradingAgents — 股票研究'
+      refreshPageTitle()
     }
   }
 }

@@ -191,7 +191,7 @@ function goDetail(p) {
 }
 
 function goAnalyze(p) {
-  router.push({ path: '/', query: { market: p._market, symbol: p._symbol } })
+  router.push({ path: '/research', query: { market: p._market, symbol: p._symbol } })
 }
 
 function goHistory(p) {

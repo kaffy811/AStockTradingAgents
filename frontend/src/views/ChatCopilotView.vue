@@ -20,7 +20,7 @@
 
           <!-- Compact topbar: title + status dot -->
           <div class="chat-topbar">
-            <span class="chat-topbar-icon">🤖</span>
+            <span class="chat-topbar-icon"><AssistantIcon /></span>
             <span class="chat-topbar-title">{{ t('chat_title') }}</span>
             <span
               class="chat-api-dot"
@@ -102,9 +102,10 @@
 </template>
 
 <script setup>
-import { computed, ref, shallowRef, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, shallowRef, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppHeader             from '../components/AppHeader.vue'
+import AssistantIcon          from '../components/AssistantIcon.vue'
 import ChatMessageList        from '../components/chat/ChatMessageList.vue'
 import { candidateSelectionText, clarificationFromMetadata } from '../utils/clarification.js'
 import ChatQuickActions       from '../components/chat/ChatQuickActions.vue'
@@ -144,6 +145,22 @@ const isSending      = ref(false)
 const sessionLoading = ref(false)
 const sessionError   = ref(false)
 const sessionId      = ref(null)   // current backend session UUID
+const draftKey = id => `ta_chat_unsent_${id}`
+watch(sessionId, (id, previous) => {
+  if (id === previous) return
+  if (previous || !inputText.value) {
+    let draft = ''
+    try { if (id) draft = sessionStorage.getItem(draftKey(id)) || '' } catch {}
+    inputText.value = draft
+  }
+}, { flush: 'sync' })
+watch(inputText, text => {
+  if (!sessionId.value) return
+  try {
+    if (text) sessionStorage.setItem(draftKey(sessionId.value), text.slice(0, 16000))
+    else sessionStorage.removeItem(draftKey(sessionId.value))
+  } catch {}
+}, { flush: 'sync' })
 const messages       = ref([])
 const inputBoxRef    = ref(null)
 const chatListRef    = ref(null)   // C32.3: ref to ChatMessageList component
@@ -522,6 +539,7 @@ async function onDeleteSession(id) {
   if (isBusy.value) return
   try {
     await deleteChatSession(id)
+    try { sessionStorage.removeItem(draftKey(id)) } catch {}
     sessions.value = sessions.value.filter(s => s.id !== id)
     if (sessionId.value === id) {
       sessionId.value = null
@@ -1266,7 +1284,7 @@ function onResendTurn(msgId) {
 
 /* Remove AppHeader's default margin-bottom in the chat context */
 .chat-shell :deep(.app-header) {
-  margin-bottom: 0 !important;
+  margin: 10px 16px 8px;
   flex-shrink: 0;
 }
 
@@ -1303,19 +1321,26 @@ function onResendTurn(msgId) {
 .chat-topbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 0 8px;
+  gap: 10px;
+  padding: 12px 0 9px;
   border-bottom: 1px solid var(--border-soft);
   margin-bottom: 8px;
   flex-shrink: 0;
 }
 
 .chat-topbar-icon {
-  font-size: 18px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--accent-glow);
+  color: var(--accent);
 }
+.chat-topbar-icon svg { width: 21px; height: 21px; }
 
 .chat-topbar-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text);
   flex: 1;
@@ -1413,12 +1438,9 @@ function onResendTurn(msgId) {
 }
 
 .welcome-title {
-  font-size: 26px;
-  font-weight: 800;
-  background: var(--accent-gradient, var(--accent));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  font-size: 30px;
+  font-weight: 750;
+  color: var(--text);
   line-height: 1.2;
   margin-bottom: 8px;
 }
@@ -1461,8 +1483,10 @@ function onResendTurn(msgId) {
   /* BottomTabBar is position:fixed at bottom, 56px tall — shrink chat-shell so
      the input area is not hidden beneath it */
   .chat-shell {
-    height: calc(100dvh - 56px - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--mobile-nav-height) - env(safe-area-inset-bottom));
   }
+
+  .chat-shell :deep(.app-header) { margin: 8px 10px 2px; }
 
   .chat-inner {
     padding: 0 10px;

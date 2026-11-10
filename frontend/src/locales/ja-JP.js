@@ -2,6 +2,7 @@
  * Locale: ja-JP  日本語
  */
 export default {
+  panxiao_brand: 'Panxiao',
   // ── AppHeader ──────────────────────────────────────────────────────────────
   nav_analysis:     '総合分析',
   nav_history:      'レポート履歴',

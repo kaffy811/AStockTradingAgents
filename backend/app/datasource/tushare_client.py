@@ -171,7 +171,7 @@ class TushareClient:
 
     # ── 核心调用 ──────────────────────────────────────────────────────────────
 
-    async def _call(self, func_name: str, **kwargs: Any) -> pd.DataFrame:
+    async def _call(self, func_name: str, *, via_https: bool = False, **kwargs: Any) -> pd.DataFrame:
         """
         调用 Tushare Pro 接口。
 
@@ -185,7 +185,14 @@ class TushareClient:
         if self._bucket:
             await self._bucket.acquire()
 
-        func = getattr(self._pro, func_name)
+        if via_https:
+            from app.datasource.tushare_http import fetch_tushare_rows
+
+            def func(**params: Any) -> pd.DataFrame:
+                fields = params.pop("fields", "")
+                return pd.DataFrame(fetch_tushare_rows(func_name, params, fields, timeout=6))
+        else:
+            func = getattr(self._pro, func_name)
 
         t0 = time.monotonic()
         try:
@@ -229,7 +236,9 @@ class TushareClient:
             kwargs["trade_date"] = trade_date
         return await self._call("daily", **kwargs)
 
-    async def get_index_daily(self, ts_code: str, trade_date: str | None = None) -> pd.DataFrame:
+    async def get_index_daily(
+        self, ts_code: str, trade_date: str | None = None, *, start_date: str | None = None, end_date: str | None = None,
+    ) -> pd.DataFrame:
         """Latest or specified index EOD bar for an explicitly mapped index."""
         kwargs: dict[str, Any] = {
             "ts_code": ts_code,
@@ -237,7 +246,14 @@ class TushareClient:
         }
         if trade_date:
             kwargs["trade_date"] = trade_date
+        if start_date and end_date:
+            kwargs.update(start_date=start_date, end_date=end_date)
+            return await self._call("index_daily", via_https=True, **kwargs)
         return await self._call("index_daily", **kwargs)
+
+    async def get_trade_calendar(self, start_date: str, end_date: str) -> pd.DataFrame:
+        return await self._call("trade_cal", via_https=True, exchange="SSE", start_date=start_date, end_date=end_date,
+                                fields="exchange,cal_date,is_open")
 
     async def get_daily_basic_range(
         self,

@@ -18,7 +18,13 @@
             上市: {{ stockBasic.list_date }}
           </span>
         </div>
-        <p v-if="priceLabel" class="cv2-price-label">
+        <template v-if="marketQuote">
+          <p class="cv2-price-label"><span class="cv2-price-value">{{ formatPrice(marketQuote.latest_price) }}</span>
+            <span :class="changePctClass(marketQuote.change_pct)">{{ marketQuote.change_pct === 0 ? t('market_home_flat') : formatChangePct(marketQuote.change_pct) }}</span>
+          </p>
+          <QuoteTiming :quote="marketQuote" />
+        </template>
+        <p v-else-if="priceLabel" class="cv2-price-label">
           <span class="cv2-price-value">{{ latestPrice }}</span>
           <span v-if="!priceIsRealtime" class="cv2-non-realtime">（非实时）</span>
           <span class="cv2-price-source">{{ priceLabel }}</span>
@@ -195,12 +201,17 @@ import CompanyV2FallbackTable from '../components/company-v2/CompanyV2FallbackTa
 import CompanyV2CompanyProfileCard from '../components/company-v2/CompanyV2CompanyProfileCard.vue'
 import CompanyV2StockBasicCard from '../components/company-v2/CompanyV2StockBasicCard.vue'
 import ReportChatPanel from '../components/fundamentals/ReportChatPanel.vue'
+import QuoteTiming from '../components/QuoteTiming.vue'
+import { formatPrice, formatChangePct, changePctClass } from '../utils/marketFormat.js'
+import { useI18n } from '../utils/i18n.js'
 
 const route = useRoute()
 const router = useRouter()
 const emit = defineEmits(['load-error'])
+const { t } = useI18n()
 defineProps({
   embedded: { type: Boolean, default: false },
+  marketQuote: { type: Object, default: null },
 })
 const loading = ref(false)
 const error = ref('')

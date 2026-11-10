@@ -17,7 +17,7 @@
     <!-- Empty state (result was cleared or page refreshed) -->
     <div v-if="!result" class="print-empty no-print">
       <p>暂无可打印报告，请先生成或打开一份报告。</p>
-      <RouterLink to="/" class="btn btn-secondary btn-sm">返回综合分析</RouterLink>
+      <RouterLink to="/research" class="btn btn-secondary btn-sm">返回综合分析</RouterLink>
     </div>
 
     <!-- Report body -->

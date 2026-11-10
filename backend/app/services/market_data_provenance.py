@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from app.services.research_availability import availability_timestamp
 from app.services.security_entity_resolver import infer_exchange, normalize_symbol_for_market, ts_code_for
@@ -15,6 +16,7 @@ from app.services.security_entity_resolver import infer_exchange, normalize_symb
 _CN_A_SHARE_QUOTE_PROVIDERS = {"eastmoney", "sina", "tencent"}
 _REQUEST_SCOPED_SERIES = {"eastmoney_kline", "tencent_kline", "akshare", "yfinance"}
 _SUPPORTED_CURRENCIES = {"CN": {"CNY"}, "HK": {"HKD", "CNY", "USD"}, "US": {"USD"}}
+_QUOTE_DATE = re.compile(r"\d{4}(?:-\d{2}-\d{2}|\d{4})")
 
 
 class MarketDataProvenanceError(ValueError):
@@ -34,6 +36,7 @@ def validate_market_data(
     cutoff: datetime | None = None,
     series: bool = False,
     require_observed: bool = False,
+    display_dates: bool = False,
 ) -> tuple[str | None, datetime | None, datetime | None]:
     """Validate every supplied identity, unit, and availability field.
 
@@ -83,6 +86,10 @@ def validate_market_data(
             if value in (None, ""):
                 continue
             stamp = availability_timestamp(value, market)
+            if (display_dates and stamp is not None and isinstance(value, str) and _QUOTE_DATE.fullmatch(value.strip())
+                    and key in {"as_of", "trade_date", "trade_time", "date"}):
+                zone = ZoneInfo("Asia/Hong_Kong" if market == "HK" else "Asia/Shanghai")
+                stamp = stamp.astimezone(zone).replace(hour=0, minute=0, second=0, microsecond=0)
             if stamp is None or stamp > cutoff:
                 raise MarketDataProvenanceError("MARKET_DATA_TIME_UNAVAILABLE")
             if key in ("available_at", "revision_available_at"):
@@ -105,6 +112,28 @@ def validate_market_data(
     return currency, observed, available
 
 
+def validate_display_quote(market: str, symbol: str, data: dict, *, cutoff: datetime) -> None:
+    """A UI quote requires a usable value, source identity, currency and observation."""
+    currency, _, _ = validate_market_data(
+        market, symbol, data, cutoff=cutoff, require_observed=True, display_dates=True,
+    )
+    provider = data.get("provider")
+    if currency is None and not (market == "HK" and provider in {"tencent_hk", "akshare"}):
+        raise MarketDataProvenanceError("MARKET_DATA_CURRENCY_UNAVAILABLE")
+    has_value = False
+    for field in ("price", "change_pct"):
+        raw = data.get(field)
+        if raw is None:
+            continue
+        # The display contract permits an explicit zero; research facts retain stricter rules.
+        value = _quote_decimal(raw, display=True)
+        if value is None or (field == "price" and value < 0):
+            raise MarketDataProvenanceError("MARKET_DATA_VALUES_UNAVAILABLE")
+        has_value = True
+    if not has_value:
+        raise MarketDataProvenanceError("MARKET_DATA_VALUES_UNAVAILABLE")
+
+
 @dataclass(frozen=True)
 class ValidatedChatQuote:
     currency: str
@@ -114,7 +143,7 @@ class ValidatedChatQuote:
     change_pct: Decimal | None
 
 
-def _quote_decimal(raw: object, *, percent: bool = False) -> Decimal | None:
+def _quote_decimal(raw: object, *, percent: bool = False, display: bool = False) -> Decimal | None:
     if isinstance(raw, bool) or not isinstance(raw, (str, int, float, Decimal)):
         return None
     try:
@@ -132,6 +161,8 @@ def _quote_decimal(raw: object, *, percent: bool = False) -> Decimal | None:
     # Stay within the precision that can be published in the fact catalog.
     if number.copy_abs() >= Decimal("1e14"):
         return None
+    if display:
+        return number
     if percent:
         rounded = number.quantize(Decimal("0.01"))
         if rounded.copy_abs() >= Decimal("1e14"):

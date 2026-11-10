@@ -217,13 +217,15 @@ async def test_chat_quote_skips_undated_eastmoney_and_cache_then_caches_dated_si
             "data": {"symbol": "600519", "price": 123.45}, "provider": "eastmoney",
         }))
         write.reset_mock()
-        assert service.get_quote("CN", "600519").data["price"] == 123.45
+        assert service.get_quote("CN", "600519").data["price"] == 120.25
+        assert write.call_args.args[1]["provider"] == "sina"
+        write.reset_mock()
 
     result = await GetQuoteTool().run(None, **_CN)
     assert result.ok and result.data["provider"] == "sina"
     assert result.data["as_of"] == "2024-07-01T06:59:00+00:00"
     assert result.cards[0]["data"]["price"] == "120.25"
-    assert result.cards[0]["data"]["quoteStatus"] == "snapshot"
+    assert result.cards[0]["data"]["quoteStatus"] == ("cached" if preexisting else "snapshot")
     write.assert_called_once()
     assert write.call_args.args[1]["provider"] == "sina"
 

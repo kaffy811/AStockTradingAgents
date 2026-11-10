@@ -3,8 +3,11 @@ from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from alembic.script import ScriptDirectory
 from fastapi import FastAPI
-from sqlalchemy import text
+from sqlalchemy import Connection, text
 
 from app.core import release_readiness
 from app.routers import health
@@ -17,10 +20,20 @@ def app_for_health() -> FastAPI:
     return app
 
 
+def install_panxiao_schema(connection: Connection) -> None:
+    migrations = ScriptDirectory(str(release_readiness._MIGRATIONS))
+    with Operations.context(MigrationContext.configure(connection)):
+        for revision in ("x2y3z4a5b6c7", "y3z4a5b6c7d8"):
+            migrations.get_revision(revision).module.upgrade()
+
+
 @pytest.mark.parametrize(("fault", "expected"), [
     ("ready", None),
     ("version", "SCHEMA_VERSION_MISMATCH"),
     ("table", "REQUIRED_SCHEMA_MISSING"),
+    ("announcement_table", "REQUIRED_SCHEMA_MISSING"),
+    ("shared_quote_table", "REQUIRED_SCHEMA_MISSING"),
+    ("shared_batch_unique", "REQUIRED_SCHEMA_MISSING"),
     ("constraint", "REQUIRED_SCHEMA_MISSING"),
     ("trigger_missing", "REQUIRED_SCHEMA_MISSING"),
     ("trigger_disabled", "REQUIRED_SCHEMA_MISSING"),
@@ -39,11 +52,16 @@ async def test_readiness_uses_real_postgresql_schema(isolated_pg, monkeypatch, f
                                                                return_value=True)))
     head = release_readiness.image_head()
     async with sessions.begin() as db:
+        connection = await db.connection()
+        await connection.run_sync(install_panxiao_schema)
         await db.execute(text("CREATE TABLE alembic_version (version_num varchar(32) PRIMARY KEY)"))
         await db.execute(text("INSERT INTO alembic_version VALUES (:revision)"),
                          {"revision": "wrong_head" if fault == "version" else head})
         ddl = {
             "table": "DROP TABLE chat_evidence_snapshots",
+            "announcement_table": "DROP TABLE company_announcements",
+            "shared_quote_table": "DROP TABLE shared_daily_quotes",
+            "shared_batch_unique": "ALTER TABLE shared_daily_batches DROP CONSTRAINT shared_daily_batches_trade_date_key",
             "constraint": "ALTER TABLE chat_turns DROP CONSTRAINT uq_chat_turn_owner_session_client",
             "trigger_missing": "DROP TRIGGER chat_evidence_immutable ON chat_evidence_snapshots",
             "trigger_disabled": "ALTER TABLE chat_evidence_snapshots DISABLE TRIGGER chat_evidence_immutable",

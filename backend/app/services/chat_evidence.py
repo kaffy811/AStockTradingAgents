@@ -17,6 +17,7 @@ from app.services.report_fact_publication import MAX_FACTS, ReportFact
 _EOD_FIELDS = (
     "request_local_evidence_id", "metric", "canonical_value", "display_value",
     "display_unit", "unit", "as_of", "available_at", "report_period", "source",
+    "batch_id", "input_hash", "fetched_at", "ts_code", "price_basis",
 )
 _GENERAL_FIELDS = (
     "fact_id", "entity", "metric", "period", "unit", "value", "source",

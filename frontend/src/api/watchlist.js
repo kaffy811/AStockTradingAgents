@@ -17,6 +17,10 @@ export function getWatchlistEnriched() {
   return baseFetch('/watchlist/enriched')
 }
 
+export function getHomeWatchlist() {
+  return baseFetch('/watchlist/home')
+}
+
 /**
  * Add a stock to the watchlist.
  * @param {{ market: string, symbol: string, name?: string, note?: string, sort_order?: number }} body

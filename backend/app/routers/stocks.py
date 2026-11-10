@@ -18,8 +18,15 @@ from app.services.fundamental_data_service import fundamental_data_service
 from app.services.peer_comparison_service import peer_comparison_service
 from app.services.news_data_service import news_data_service
 from app.services.industry_classification_service import industry_classification_service
+from app.services.market_home_snapshot import get_market_home_snapshot
+from app.services.quote_presentation import QuotePresentation, quote_presentation
 
 router = APIRouter(prefix="/stocks", tags=["stocks"])
+
+
+@router.get("/market-snapshot")
+async def market_snapshot(_: User = Depends(get_current_user)) -> dict:
+    return await get_market_home_snapshot()
 
 # ── Search schemas ────────────────────────────────────────────────────────────
 
@@ -107,7 +114,7 @@ def _normalize_adjust(raw: str | None) -> str:
 
 # ── Response schemas ──────────────────────────────────────────────────────────
 
-class QuoteResponse(BaseModel):
+class QuoteResponse(QuotePresentation):
     market: str
     symbol: str
     provider: str
@@ -246,6 +253,8 @@ async def get_quote(
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
 
+    timing = quote_presentation(r, market, symbol.strip())
+    accepted = timing.data_state != "unavailable"
     body = QuoteResponse(
         market=market,
         symbol=symbol,
@@ -254,9 +263,11 @@ async def get_quote(
         stale=r.stale,
         fallback_chain=r.fallback_chain,
         message=r.message,
-        data=r.data,
+        data=r.data if accepted else {"reason_code": "QUOTE_UNVERIFIED" if r.http_status == 200
+                                      else r.data.get("reason_code", "QUOTE_UNAVAILABLE")},
+        **timing.model_dump(),
     )
-    return JSONResponse(status_code=r.http_status, content=body.model_dump())
+    return JSONResponse(status_code=r.http_status if accepted or r.http_status != 200 else 503, content=body.model_dump())
 
 
 @router.get("/{market}/{symbol}/kline", response_model=KlineResponse)
@@ -459,7 +470,7 @@ async def get_stock_news(
 
 # ── Profile response schemas ──────────────────────────────────────────────────
 
-class ProfileQuote(BaseModel):
+class ProfileQuote(QuotePresentation):
     provider: str | None = None
     cached: bool = False
     stale: bool = False
@@ -471,7 +482,6 @@ class ProfileQuote(BaseModel):
     prev_close:   float | None = None
     volume:       float | None = None
     amount:       float | None = None
-    trade_time:   str   | None = None
     status:       str          = "success"
     message:      str   | None = None
 
@@ -596,7 +606,8 @@ async def get_stock_profile(
         try:
             async with asyncio.timeout(_PROFILE_QUOTE_TIMEOUT_SECONDS):
                 r = await asyncio.to_thread(stock_data_service.get_quote, market_upper, symbol_clean)
-            if r.http_status == 200 and r.data:
+            timing = quote_presentation(r, market_upper, symbol_clean)
+            if timing.data_state != "unavailable":
                 d = r.data
                 return ProfileQuote(
                     latest_price = d.get("price"),
@@ -607,12 +618,12 @@ async def get_stock_profile(
                     prev_close   = d.get("prev_close"),
                     volume       = d.get("volume"),
                     amount       = d.get("amount"),
-                    trade_time   = str(d["trade_time"]) if d.get("trade_time") else None,
                     status       = "success",
                     provider     = r.provider,
                     cached       = r.cached,
                     stale        = r.stale,
                     message      = r.message,
+                    **timing.model_dump(),
                 )
             return ProfileQuote(status="failed", message=getattr(r, "message", None))
         except TimeoutError:

@@ -1,6 +1,11 @@
 <template>
   <div class="app-shell">
     <AppHeader />
+    <nav class="research-links" :aria-label="t('market_home_research')">
+      <RouterLink to="/chat">{{ t('nav_chat') }}</RouterLink>
+      <RouterLink to="/history">{{ t('nav_history') }}</RouterLink>
+      <RouterLink to="/compare">{{ t('market_home_compare') }}</RouterLink>
+    </nav>
 
     <!-- Hero panel: product orientation; hidden once analysis starts or result exists -->
     <HomeHeroPanel v-if="!result && !loading" />
@@ -197,8 +202,9 @@ watch(
     currentMarket.value = q.market || 'CN'
     currentSymbol.value = q.symbol || ''
     // Fill scope from query when provided (e.g. reanalyze from HistoryDetailView)
-    if (_VALID_SCOPES.has(q.scope)) {
-      analysisScope.value = q.scope
+    const scope = normalizeScope(q.scope)
+    if (_VALID_SCOPES.has(scope)) {
+      analysisScope.value = scope
     }
   },
 )
@@ -357,8 +363,10 @@ const _VALID_SCOPES = new Set([
   'peer_only', 'news_only', 'technical_fundamental',
 ])
 
-const _initScope = _VALID_SCOPES.has(route.query.scope)
-  ? route.query.scope
+const normalizeScope = scope => scope === 'technical' ? 'technical_only' : scope
+const _routeScope = normalizeScope(route.query.scope)
+const _initScope = _VALID_SCOPES.has(_routeScope)
+  ? _routeScope
   : (_settings.default_analysis_scope || 'comprehensive')
 const analysisScope = ref(_initScope)
 
@@ -746,6 +754,8 @@ async function handleSave() {
 </script>
 
 <style scoped>
+.research-links { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 16px; }
+.research-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
 /* Save status shown in AnalysisResultLayout #actions slot */
 .save-status {
   font-size: 12px;

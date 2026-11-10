@@ -1,5 +1,7 @@
 """Fault injection around the release controller's real decision path."""
+from datetime import datetime
 from importlib.util import module_from_spec, spec_from_file_location
+from io import BytesIO
 import json
 from pathlib import Path
 import sys
@@ -12,6 +14,122 @@ _SPEC = spec_from_file_location("release_gate", Path(__file__).resolve().parents
 gate = module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = gate
 _SPEC.loader.exec_module(gate)
+
+
+def test_release_asset_probe_rejects_a_different_asset_at_same_path(monkeypatch):
+    asset = BytesIO(b'old-tab entry point')
+    asset.status = 200
+    opener = Mock()
+    opener.open.return_value = asset
+    monkeypatch.setattr(gate, 'build_opener', Mock(return_value=opener))
+    path = '/assets/ChatCopilotView-BhPpB4c-.js'
+    with pytest.raises(gate.GateError, match='RELEASE_ASSET_DIGEST_MISMATCH'):
+        gate.Probe().assets('https://public.example.test', {path: '1' * 64})
+    assert opener.open.call_args.args[0].full_url == 'https://public.example.test' + path
+
+
+@pytest.fixture
+def panxiao_fixture():
+    now = datetime.fromisoformat('2026-11-10T16:05:00+08:00')
+    index = {
+        'ts_code': '000300.SH', 'source': 'tushare', 'latest_settled_trade_date': '2026-11-10',
+        'previous_settled_trade_date': '2026-11-09', 'today_is_trade_day': True, 'today_close_pending': False,
+        'snapshot': {'trade_date': '2026-11-10', 'verified_at': '2026-11-10T16:01:00+08:00', 'close': 3500},
+    }
+    quote = {
+        'market': 'CN', 'symbol': '000001', 'latest_price': 12.34, 'change_pct': -1.25,
+        'quote_status': 'ok', 'quote_provider': 'sina', 'quote_stale': False, 'data_state': 'snapshot',
+        'trade_date': '2026-11-10', 'time_precision': 'timestamp', 'as_of': '2026-11-10T15:00:00+08:00',
+        'observed_at': '2026-11-10T16:02:00+08:00',
+    }
+    return now, index, quote
+
+
+def run_panxiao_fixture(probe, now):
+    smoke = gate.SmokeResult('token', 'session', 'client', 'assistant', 'answer', 'payload')
+    gate.panxiao_smoke(probe, 'https://candidate.example.test', smoke, watchlist_symbol='000001', now=now)
+
+
+@pytest.mark.parametrize('clock,market_updates,snapshot_day,verified_at', [
+    ('2026-11-10T16:05:00+08:00', {}, '2099-11-10', '2099-11-10T16:00:00+08:00'),
+    ('2026-11-10T16:05:00+08:00', {}, '2026-11-10', '2026-11-10T16:06:00+08:00'),
+    ('2026-11-10T16:05:00+08:00', {}, '2026-11-10', '2026-11-10T14:59:59+08:00'),
+    ('2026-11-10T14:58:00+08:00', {}, '2026-11-10', '2026-11-10T14:57:00+08:00'),
+    ('2026-11-10T16:05:00+08:00', {}, '2026-11-09', '2026-11-09T16:00:00+08:00'),
+    ('2026-11-10T16:05:00+08:00', {'today_close_pending': True}, '2026-11-06', '2026-11-06T16:00:00+08:00'),
+    ('2026-11-10T16:05:00+08:00', {'today_is_trade_day': None}, '2026-11-10', '2026-11-10T16:01:00+08:00'),
+])
+def test_panxiao_smoke_rejects_unverified_index_day(panxiao_fixture, clock, market_updates, snapshot_day, verified_at):
+    _, index, _ = panxiao_fixture
+    index.update(market_updates)
+    index['snapshot'].update(trade_date=snapshot_day, verified_at=verified_at)
+    probe = Mock()
+    probe.request.side_effect = [index]
+    with pytest.raises(gate.GateError, match='HOME_INDEX_SMOKE_FAILED'):
+        run_panxiao_fixture(probe, datetime.fromisoformat(clock))
+    assert probe.request.call_count == 1
+
+
+@pytest.mark.parametrize('quote_updates', [
+    {'quote_status': 'failed', 'data_state': 'unavailable', 'latest_price': None, 'change_pct': None},
+    {'quote_provider': 'kline_proxy'},
+    {'quote_provider': None},
+    {'as_of': None},
+    {'as_of': '2026-11-10T16:06:00+08:00', 'observed_at': '2026-11-10T16:07:00+08:00'},
+    {'observed_at': '2026-11-10T16:06:00+08:00'},
+    {'as_of': '2026-11-09T15:00:00+08:00', 'trade_date': '2026-11-09'},
+    {'as_of': '2026-11-10', 'time_precision': 'date'},
+    {'quote_stale': True, 'data_state': 'stale'},
+    {'latest_price': float('nan')},
+    {'symbol': '600519'},
+])
+def test_panxiao_smoke_rejects_unverified_fixture_quote(panxiao_fixture, quote_updates):
+    now, index, quote = panxiao_fixture
+    quote.update(quote_updates)
+    probe = Mock()
+    probe.request.side_effect = [index, {'items': [quote]}]
+    with pytest.raises(gate.GateError, match='HOME_WATCHLIST_SMOKE_FAILED'):
+        run_panxiao_fixture(probe, now)
+    assert probe.request.call_count == 2
+
+
+@pytest.mark.parametrize('scenario', ['current_close', 'close_pending', 'before_close', 'non_trading_day'])
+def test_panxiao_smoke_accepts_calendar_and_a_healthy_quote_with_an_explicit_failed_row(panxiao_fixture, scenario):
+    now, index, quote = panxiao_fixture
+    if scenario == 'close_pending':
+        index['today_close_pending'] = True
+    elif scenario == 'before_close':
+        now = datetime.fromisoformat('2026-11-10T14:30:00+08:00')
+        index.update(latest_settled_trade_date='2026-11-09', previous_settled_trade_date='2026-11-06')
+        quote.update(as_of='2026-11-10T14:29:00+08:00', observed_at='2026-11-10T14:29:01+08:00')
+    elif scenario == 'non_trading_day':
+        now = datetime.fromisoformat('2026-11-14T17:00:00+08:00')
+        index.update(today_is_trade_day=False, latest_settled_trade_date='2026-11-13', previous_settled_trade_date='2026-11-12')
+        index['snapshot'].update(trade_date='2026-11-13', verified_at='2026-11-13T16:00:00+08:00')
+        quote.update(trade_date='2026-11-13', as_of='2026-11-13T15:00:00+08:00', observed_at='2026-11-13T15:00:01+08:00')
+    if scenario in ('close_pending', 'before_close'):
+        index['snapshot'].update(trade_date='2026-11-09', verified_at='2026-11-09T16:00:00+08:00')
+    probe = Mock()
+    official = {'payload': {'kind': 'company_news', 'records': ['official'], 'scope': {'ts_code': '688146.SH'}}}
+    close = {'payload': {'kind': 'industry_hot_stocks', 'records': ['close'],
+                         'scope': {'ranking_kind': 'close', 'source': 'tushare_daily', 'batch_id': 'batch'}}}
+    reply = {'assistant_message_id': 'message', 'metadata': {'evidence_available': True}}
+    probe.request.side_effect = [index, {'items': [quote, {'market': 'CN', 'symbol': '600519', 'quote_status': 'failed',
+                                                          'data_state': 'unavailable', 'latest_price': None}]},
+                                 reply, official, official, reply, close, close]
+    run_panxiao_fixture(probe, now)
+    assert probe.request.call_count == 8
+
+
+def test_panxiao_smoke_rejects_quote_evidence_in_place_of_official_news(panxiao_fixture):
+    now, index, quote = panxiao_fixture
+    probe = Mock()
+    probe.request.side_effect = [index, {'items': [quote]},
+        {'assistant_message_id': 'wrong-evidence', 'metadata': {'evidence_available': True}},
+        {'payload': {'kind': 'stock_eod', 'records': [{'ts_code': '688146.SH'}]}},
+    ]
+    with pytest.raises(gate.GateError, match='PANXIAO_SMOKE_EVIDENCE_INVALID'):
+        run_panxiao_fixture(probe, now)
 
 
 @pytest.fixture

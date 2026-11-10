@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import partial
 
 from app.data.providers.akshare_provider import AkShareStockDataProvider
@@ -54,7 +54,9 @@ from app.data.providers.tencent_provider import TencentQuoteProvider, TencentKli
 from app.data.providers.yfinance_provider import YFinanceStockDataProvider
 from app.data.providers.base import BaseStockDataProvider
 from app.services import stock_cache_service as cache
-from app.services.market_data_provenance import MarketDataProvenanceError, source_identifier, validate_chat_quote
+from app.services.market_data_provenance import (
+    MarketDataProvenanceError, source_identifier, validate_chat_quote, validate_display_quote, validate_market_data,
+)
 
 log = logging.getLogger(__name__)
 
@@ -182,8 +184,6 @@ class StockDataService:
     def _accept_quote(
         market: str, symbol: str, payload: object, observation_cutoff: datetime | None,
     ) -> bool:
-        if observation_cutoff is None:
-            return True
         if not isinstance(payload, dict):
             return False
         data = payload.get("data")
@@ -191,9 +191,13 @@ class StockDataService:
         if not isinstance(data, dict) or provider in (None, "kline_proxy"):
             return False
         try:
-            validate_chat_quote(market, symbol, {**data, "provider": provider}, cutoff=observation_cutoff)
+            checked = {**data, "provider": provider}
+            if observation_cutoff is None:
+                validate_display_quote(market, symbol, checked, cutoff=datetime.now(timezone.utc))
+            else:
+                validate_chat_quote(market, symbol, checked, cutoff=observation_cutoff)
         except MarketDataProvenanceError as exc:
-            log.info("chat_quote_candidate_rejected [%s/%s] provider=%s reason=%s", market, symbol, provider, exc)
+            log.info("quote_candidate_rejected [%s/%s] provider=%s reason=%s", market, symbol, provider, exc)
             return False
         return True
 
@@ -212,9 +216,11 @@ class StockDataService:
             try:
                 data = provider.get_quote(market, symbol)
                 if not self._accept_quote(market, symbol, {"data": data, "provider": name}, observation_cutoff):
-                    fallback_chain.append({"source": name, "error": "CHAT_QUOTE_PROVENANCE_UNAVAILABLE"})
+                    reason = "CHAT_QUOTE_PROVENANCE_UNAVAILABLE" if observation_cutoff else "QUOTE_PROVENANCE_UNAVAILABLE"
+                    fallback_chain.append({"source": name, "error": reason})
                     continue
                 fallback_chain.append({"source": name, "status": "ok"})
+                data = {**data, "fetched_at": datetime.now(timezone.utc).isoformat()}
                 cache.set_quote_cache(market, symbol, data, name, fallback_chain)
                 return QuoteResult(data=data, provider=name, fallback_chain=fallback_chain)
             except Exception as exc:
@@ -291,14 +297,19 @@ class StockDataService:
         """
         # Try common kline cache keys (daily, qfq, various limits)
         for period in ("daily",):
-            for adjust in ("qfq", "", "none"):
+            for adjust in ("", "none"):
                 for limit in (120, 90, 30, 10):
                     payload, found = cache.get_kline_stale(market, symbol, period, adjust, limit)
                     if found and payload:
                         bars = payload.get("bars") or []
                         if bars:
                             bar = bars[-1]   # most recent bar
-                            return {
+                            try:
+                                validate_market_data(market, symbol, {**bar, "provider": payload.get("provider")},
+                                                     series=True, require_observed=True, display_dates=True)
+                            except MarketDataProvenanceError:
+                                continue
+                            quote = {
                                 "price":      bar.get("close"),
                                 "current":    bar.get("close"),
                                 "close":      bar.get("close"),
@@ -309,7 +320,14 @@ class StockDataService:
                                                and bar.get("volume") is not None else bar.get("volume")),
                                 "trade_date": bar.get("date") or bar.get("trade_date"),
                                 "source":     "kline_proxy",
+                                "symbol":     symbol,
+                                "currency":   "CNY" if market == "CN" else "HKD",
                             }
+                            try:
+                                validate_display_quote(market, symbol, quote, cutoff=datetime.now(timezone.utc))
+                            except MarketDataProvenanceError:
+                                continue
+                            return quote
         return None
 
     # =========================================================================

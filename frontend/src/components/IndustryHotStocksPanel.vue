@@ -219,7 +219,7 @@ function goDetail(item) {
 }
 
 function goAnalyze(item) {
-  router.push({ path: '/', query: { market: item.market || props.market, symbol: item.symbol } })
+  router.push({ path: '/research', query: { market: item.market || props.market, symbol: item.symbol } })
 }
 
 // ── Formatting helpers ────────────────────────────────────────────────────────

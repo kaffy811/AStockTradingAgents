@@ -174,7 +174,9 @@ async def test_quote_without_publishable_values_skips_provider_and_cache(monkeyp
     monkeypatch.setattr(service._eastmoney, "get_quote", Mock(return_value=_DATED_QUOTE))
     if cached:
         cache.set_quote_cache("CN", "600519", _DATED_QUOTE, "eastmoney", [])
-        assert service.get_quote("CN", "600519").data["price"] == -10
+        writes.reset_mock()
+        assert service.get_quote("CN", "600519").data["price"] == 120.25
+        assert writes.call_args.args[1]["provider"] == "sina"
         writes.reset_mock()
     result = await GetQuoteTool().run(None, **_CN)
     assert result.ok and result.data["provider"] == "sina"
