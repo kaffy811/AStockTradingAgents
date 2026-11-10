@@ -45,7 +45,10 @@ def _approved_cninfo_url(*values: str | None) -> str | None:
         value = str(raw or "").strip()
         if not value:
             continue
-        parsed = urlparse(value)
+        try:
+            parsed = urlparse(value)
+        except ValueError:
+            continue
         if parsed.scheme in {"http", "https"} and (parsed.hostname or "").lower() in _CNINFO_HOSTS:
             return value
     return None
@@ -60,16 +63,19 @@ class OfficialCompanyEventService:
         symbol: str,
         company_name: str,
         limit: int = 8,
+        verified_ts_code: str | None = None,
     ) -> dict[str, Any]:
         """Return display-safe CNINFO events, newest disclosure first.
 
         Rows without a disclosure date or approved official URL are excluded so
         every visible event carries the minimum public evidence contract.
-        Database IDs and internal table/parse state are never returned.
+        Exact-code callers also receive the persisted source locator and timestamp.
         """
         market = str(market or "").upper()
         symbol = str(symbol or "").strip()
-        ts_code = ts_code_for(market, symbol)
+        ts_code = verified_ts_code or ts_code_for(market, symbol)
+        if verified_ts_code and not re.fullmatch(rf"{re.escape(symbol)}\.(SH|SZ|BJ)", verified_ts_code):
+            ts_code = None
         if market != "CN" or not symbol or not ts_code:
             return {
                 "fulfillment": "unavailable",
@@ -103,6 +109,7 @@ class OfficialCompanyEventService:
             if not source_url or not published_at or not row.title:
                 skipped_incomplete += 1
                 continue
+            created_at = None
             if row.created_at:
                 created_at = row.created_at
                 if created_at.tzinfo is None:
@@ -115,6 +122,12 @@ class OfficialCompanyEventService:
                 "source_url": source_url,
                 "event_type": classify_official_event(row.title),
                 "symbol": symbol,
+                **({
+                    "market": market,
+                    "ts_code": row.ts_code,
+                    "source_id": str(row.id),
+                    "recorded_at": created_at.isoformat() if created_at else None,
+                } if verified_ts_code else {}),
                 "company_name": company_name or symbol,
                 "as_of": None,
                 "coverage": "persisted_cninfo_report_metadata",

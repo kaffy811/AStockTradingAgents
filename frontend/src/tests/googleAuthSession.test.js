@@ -44,6 +44,21 @@ it('never grants admin from stale local storage after a new ordinary login', asy
   expect(localStorage.getItem('ta_is_admin')).toBe('false')
 })
 
+it('exchanges an email challenge for the same application session format', async () => {
+  fetch.mockResolvedValueOnce(json({ access_token: 'email-access', refresh_token: 'email-refresh' }))
+    .mockResolvedValueOnce(json({ id: 'existing-id', username: 'existing-owner', is_admin: false }))
+  const store = useAuthStore()
+  await store.loginEmail('tester@163.com', 'challenge-id', '012345')
+  expect(fetch.mock.calls[0][0]).toMatch(/\/auth\/email\/verify$/)
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+    email: 'tester@163.com', challenge_id: 'challenge-id', code: '012345',
+  })
+  expect(store.currentUser).toBe('existing-owner')
+  expect(store.token).toBe('email-access')
+  expect(store.refreshToken).toBe('email-refresh')
+  expect(localStorage.getItem('ta_token')).toBe('email-access')
+})
+
 it('does not install a late session response after cancellation', async () => {
   const controller = new AbortController()
   fetch.mockImplementationOnce(async () => {

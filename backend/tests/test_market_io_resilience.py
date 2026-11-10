@@ -229,7 +229,7 @@ async def test_profile_preserves_stale_metadata(monkeypatch):
     monkeypatch.setattr(stocks.stock_data_service, 'get_quote', lambda *_: result)
     monkeypatch.setattr(stocks.industry_classification_service, 'get_stock_industry', AsyncMock(return_value=None))
     monkeypatch.setattr(stocks.industry_classification_service, 'search_stocks', AsyncMock(return_value=[]))
-    db = SimpleNamespace(execute=AsyncMock(return_value=MagicMock()))
+    db = SimpleNamespace(execute=AsyncMock(return_value=MagicMock()), rollback=AsyncMock())
     db.execute.return_value.scalar_one_or_none.return_value = None
     db.execute.return_value.mappings.return_value.first.return_value = None
     r = await stocks.get_stock_profile('CN', '600519', SimpleNamespace(id='user'), db)
@@ -237,12 +237,34 @@ async def test_profile_preserves_stale_metadata(monkeypatch):
     assert r.quote.message == '过期缓存' and r.data_quality.quote_status == 'stale'
 
 
+async def test_profile_releases_connection_before_stalled_quote_times_out(monkeypatch):
+    from app.routers import stocks
+
+    db = SimpleNamespace(execute=AsyncMock(return_value=MagicMock()), rollback=AsyncMock())
+    db.execute.return_value.scalar_one_or_none.return_value = None
+    db.execute.return_value.mappings.return_value.first.return_value = None
+    monkeypatch.setattr(stocks.industry_classification_service, 'get_stock_industry', AsyncMock(return_value=None))
+    monkeypatch.setattr(stocks.industry_classification_service, 'search_stocks', AsyncMock(return_value=[]))
+    monkeypatch.setattr(stocks, '_PROFILE_QUOTE_TIMEOUT_SECONDS', 0.03)
+
+    async def stalled_quote(*_):
+        try:
+            await asyncio.Event().wait()
+        finally:
+            db.rollback.assert_awaited_once()
+
+    monkeypatch.setattr(stocks.asyncio, 'to_thread', stalled_quote)
+    result = await stocks.get_stock_profile('CN', '600186', SimpleNamespace(id='user'), db)
+    assert result.quote.latest_price is None
+    assert result.data_quality.quote_status == 'failed'
+    assert result.quote.message == '行情服务响应超时，请稍后重试。'
+
+
 async def test_watchlist_preserves_stale_metadata(monkeypatch):
     from datetime import datetime, timezone
     from uuid import uuid4
     from app.routers import watchlist
     result = QuoteResult({'price': 10}, 'sina', cached=True, stale=True, message='过期缓存')
-    monkeypatch.setattr(watchlist._stock_data_svc, 'get_quote', lambda *_: result)
     row = SimpleNamespace(id=uuid4(), market='CN', symbol='600519', name='test', note=None,
                           sort_order=0, created_at=datetime.now(timezone.utc), updated_at=datetime.now(timezone.utc))
     count, listing, reports, industries = (MagicMock() for _ in range(4))
@@ -250,13 +272,38 @@ async def test_watchlist_preserves_stale_metadata(monkeypatch):
     listing.scalars.return_value.all.return_value = [row]
     reports.mappings.return_value.all.return_value = []
     industries.mappings.return_value.all.return_value = []
-    db = SimpleNamespace(execute=AsyncMock(side_effect=[count, listing, reports, industries]))
+    db = SimpleNamespace(execute=AsyncMock(side_effect=[count, listing, reports, industries]), close=AsyncMock())
+
+    def get_quote(*_):
+        db.close.assert_awaited_once()
+        return result
+
+    monkeypatch.setattr(watchlist._stock_data_svc, 'get_quote', get_quote)
     r = await watchlist.get_watchlist_enriched(SimpleNamespace(id=uuid4()), db)
     assert r.items[0].quote_stale and r.items[0].quote_cached
     assert r.items[0].quote_provider == 'sina' and r.items[0].quote_message == '过期缓存'
 
 
-@pytest.mark.parametrize('kind', ['quote', 'kline', 'news'])
+async def test_peer_comparison_releases_connection_before_financial_provider(monkeypatch):
+    from app.services.dynamic_peer_discovery_service import dynamic_peer_discovery_service
+    from app.services.fundamental_data_service import fundamental_data_service
+    from app.services.peer_comparison_service import peer_comparison_service
+
+    db = SimpleNamespace(rollback=AsyncMock())
+    discover = AsyncMock(return_value={'peers': []})
+    monkeypatch.setattr(dynamic_peer_discovery_service, 'discover_peers', discover)
+
+    def get_fundamentals(*_):
+        discover.assert_awaited_once_with(db, 'CN', '600186')
+        db.rollback.assert_awaited_once()
+        return {'company': {'name': '莲花控股'}}
+
+    monkeypatch.setattr(fundamental_data_service, 'get_fundamentals', get_fundamentals)
+    result = await peer_comparison_service.get_peer_fundamentals_dynamic(db, 'CN', '600186')
+    assert result['target']['name'] == '莲花控股'
+
+
+@pytest.mark.parametrize('kind', ['quote', 'kline'])
 async def test_async_chat_tools_offload_sync_io(monkeypatch, kind):
     from app.agents.chat_tools import stock_tools
     loop_thread = threading.get_ident()
@@ -264,14 +311,21 @@ async def test_async_chat_tools_offload_sync_io(monkeypatch, kind):
         assert threading.get_ident() != loop_thread
         if kind == 'quote':
             return {'symbol': '600519', 'currency': 'CNY', 'price': 10, 'as_of': '2024-07-01'}
-        if kind == 'kline':
-            return [{'provider': 'eastmoney_kline', 'date': '2024-06-30', 'close': 10, 'high': 11, 'low': 9}]
-        return {'items': [], 'count': 0}
-    svc = stock_tools.news_data_service if kind == 'news' else stock_tools.stock_data_service
-    attr = {'quote': 'get_quote_optional', 'kline': 'get_kline_for_agent', 'news': 'get_stock_news'}[kind]
-    monkeypatch.setattr(svc, attr, fake)
-    cls = {'quote': stock_tools.GetQuoteTool, 'kline': stock_tools.GetKlineSummaryTool, 'news': stock_tools.GetLatestNewsTool}[kind]
+        return [{'provider': 'eastmoney_kline', 'date': '2024-06-30', 'close': 10, 'high': 11, 'low': 9}]
+    attr = {'quote': 'get_quote_optional', 'kline': 'get_kline_for_agent'}[kind]
+    monkeypatch.setattr(stock_tools.stock_data_service, attr, fake)
+    cls = {'quote': stock_tools.GetQuoteTool, 'kline': stock_tools.GetKlineSummaryTool}[kind]
     assert (await cls().run(None, market='CN', symbol='600519')).ok
+
+
+async def test_chat_news_tool_uses_async_verified_publication(monkeypatch):
+    from app.agents.chat_tools import stock_tools
+    publication = AsyncMock(return_value=([], 'unavailable', 'NO_VERIFIED_COMPANY_NEWS'))
+    monkeypatch.setattr(stock_tools, 'company_news_publication', publication)
+    result = await stock_tools.GetLatestNewsTool().run(None, market='CN', symbol='600519')
+    publication.assert_awaited_once()
+    assert publication.await_args.kwargs['ts_code'] == '600519.SH'
+    assert result.ok and result.data['items'] == [] and result.data['fulfillment'] == 'unavailable'
 
 
 async def test_unexpected_backend_error_is_safe_json():

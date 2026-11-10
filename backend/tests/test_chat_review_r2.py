@@ -117,7 +117,6 @@ class MemoryDatabase:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("switch", ["600519行情", "贵州茅台分红公告", "600519年报PDF"])
 async def test_skill_to_other_route_to_pronoun_uses_new_tool_subject(monkeypatch, switch: str) -> None:
-    from app.agents.chat_skills import stock_anomaly_skill
 
     resolver = SecurityEntityResolver(sample_rows=[
         {"market": "CN", "symbol": "600519", "short_name": "贵州茅台", "exchange": "SSE"},
@@ -138,7 +137,6 @@ async def test_skill_to_other_route_to_pronoun_uses_new_tool_subject(monkeypatch
     ))
     monkeypatch.setattr(chat_orchestrator, "_handle_official_company_research", official)
     monkeypatch.setattr(chat_orchestrator, "_handle_official_report_pdf_direct", pdf)
-    monkeypatch.setattr(stock_anomaly_skill, "retrieve_context", AsyncMock(return_value=RAGResult(ok=True, query="test")))
 
     async def tools(tool_name: str, _db, **kwargs):
         data = {
@@ -160,7 +158,7 @@ async def test_skill_to_other_route_to_pronoun_uses_new_tool_subject(monkeypatch
     call.reset_mock()
     latest = await chat_orchestrator.process_message("它为什么涨", db, uid, session_id=sid)
     assert "600519" in latest.answer and "300750" not in latest.answer
-    assert [inv.kwargs.get("symbol") for inv in call.await_args_list] == ["600519"] * 3
+    assert [inv.kwargs.get("symbol") for inv in call.await_args_list] == ["600519"] * 2
 
     await chat_orchestrator.process_message("123456行情", db, uid, session_id=sid)
     call.reset_mock()

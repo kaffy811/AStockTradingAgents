@@ -124,17 +124,14 @@ async def test_orchestrator_action_before_skill():
 
 @pytest.mark.asyncio
 async def test_orchestrator_uses_skill_for_anomaly():
-    """'中船特气为什么涨' → StockAnomalySkill → metadata.skill_name set.
-    C14: patch retrieve_context so RAG doesn't consume mock tool side effects.
-    """
-    from app.agents.chat_rag.base import RAGResult
-    empty_rag = RAGResult(ok=False, query="中船特气为什么涨", documents=[])
+    """An anomaly asks for market observations and publishes their limits."""
     with patch("app.agents.chat_orchestrator._registry.call", side_effect=[
-        _ok_resolve(), _ok_quote(), _ok_kline(), _ok_news()
-    ]):
-        with patch("app.agents.chat_skills.stock_anomaly_skill.retrieve_context",
-                   new=AsyncMock(return_value=empty_rag)):
-            result = await process_message("中船特气为什么涨", DB, USER_ID)
+        _ok_resolve(), _ok_quote(), _ok_kline()
+    ]) as calls:
+        result = await process_message("中船特气为什么涨", DB, USER_ID)
+    assert [call.args[0] for call in calls.await_args_list] == [
+        "resolve_stock_tool", "get_quote_tool", "get_kline_summary_tool",
+    ]
     assert isinstance(result, OrchestratorResult)
     assert result.metadata.get("skill_name") == "stock_anomaly_skill"
     assert result.metadata.get("source") == "skill_registry"

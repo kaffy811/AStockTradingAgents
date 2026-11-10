@@ -14,7 +14,10 @@ import { queryCompanyV2ReportRag } from '../api/companyV2.js'
 const mocks = vi.hoisted(() => ({ render: vi.fn(), config: vi.fn(), store: { sessionExpired: false, loginGoogle: vi.fn() } }))
 vi.mock('../stores/auth.js', () => ({ useAuthStore: () => mocks.store }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }) }))
-vi.mock('../api/auth.js', () => ({ googleConfigApi: (...args) => mocks.config(...args) }))
+vi.mock('../api/auth.js', () => ({
+  googleConfigApi: (...args) => mocks.config(...args),
+  emailLoginConfigApi: async () => ({ enabled: false }),
+}))
 vi.mock('../utils/googleIdentity.js', () => ({ loadGoogleIdentity: () => Promise.resolve() }))
 
 let app, element
@@ -43,7 +46,7 @@ describe('English UI and request parity', () => {
     expect(getSettings()).toMatchObject({ language: 'en-US', report_language: 'en-US' })
     expect(document.documentElement.lang).toBe('en-US')
     select.value = 'zh-CN'; select.dispatchEvent(new Event('change', { bubbles: true })); await flush()
-    expect(element.textContent).toContain('使用 Google 账户')
+    expect(element.textContent).toContain('登录 AI 股票研究工作台')
     expect(getSettings().report_language).toBe('zh-CN')
   })
 

@@ -7,6 +7,7 @@ Provider selection via EMAIL_PROVIDER env var:
   "fake"     — logs only, never sends real email (default; safe for tests/dev)
   "resend"   — https://resend.com transactional API
   "sendgrid" — SendGrid transactional API
+  "smtp"     — SMTP over implicit TLS
 
 Get the configured sender:
   from app.services.email_sender import get_email_sender
@@ -17,8 +18,12 @@ Never store API keys in code — they come from env/settings only.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import smtplib
+import ssl
 from abc import ABC, abstractmethod
+from email.message import EmailMessage
 
 from app.core.config import settings
 
@@ -108,10 +113,8 @@ class ResendEmailSender(EmailSender):
                 },
             )
         if res.status_code >= 300:
-            raise RuntimeError(
-                f"Resend API returned {res.status_code}: {res.text[:200]}"
-            )
-        log.info("Verification email sent via Resend to %s", to_email)
+            raise RuntimeError(f"Resend API returned {res.status_code}")
+        log.info("Verification email sent via Resend")
 
 
 # ---------------------------------------------------------------------------
@@ -143,10 +146,25 @@ class SendGridEmailSender(EmailSender):
                 },
             )
         if res.status_code >= 300:
-            raise RuntimeError(
-                f"SendGrid API returned {res.status_code}: {res.text[:200]}"
-            )
-        log.info("Verification email sent via SendGrid to %s", to_email)
+            raise RuntimeError(f"SendGrid API returned {res.status_code}")
+        log.info("Verification email sent via SendGrid")
+
+
+class SmtpEmailSender(EmailSender):
+    async def send_verification(self, to_email: str, code: str) -> None:
+        message = EmailMessage()
+        message['Subject'] = 'TradingAgents — 邮箱验证码'
+        message['From'] = settings.email_from
+        message['To'] = to_email
+        message.set_content(f'您的邮箱验证码为：{code}。验证码 10 分钟内有效，请勿泄露给他人。')
+
+        def send() -> None:
+            with smtplib.SMTP_SSL(settings.email_smtp_host, settings.email_smtp_port,
+                                  timeout=10, context=ssl.create_default_context()) as client:
+                client.login(settings.email_smtp_username, settings.email_smtp_password)
+                client.send_message(message)
+
+        await asyncio.to_thread(send)
 
 
 # ---------------------------------------------------------------------------
@@ -156,6 +174,9 @@ class SendGridEmailSender(EmailSender):
 def get_email_sender() -> EmailSender:
     """Return the configured EmailSender based on EMAIL_PROVIDER setting."""
     provider = getattr(settings, "email_provider", "fake").lower()
+
+    if provider == "smtp":
+        return SmtpEmailSender()
 
     if provider == "resend":
         api_key = getattr(settings, "email_api_key", None)

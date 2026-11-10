@@ -122,6 +122,10 @@ async def get_watchlist_enriched(
         ind_rows = (await db.execute(ind_stmt)).mappings().all()
         industry_map = {row["symbol"]: dict(row) for row in ind_rows}
 
+    # Detach the fully loaded rows and release the read transaction before
+    # waiting on quotes for the entire watchlist.
+    await db.close()
+
     # ── Step 4: Parallel quote fetches ────────────────────────────────────────
     async def _fetch_quote(mkt: str, sym: str) -> dict:
         try:

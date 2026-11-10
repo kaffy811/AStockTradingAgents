@@ -83,7 +83,8 @@ def _to_item(row: dict, symbol: str) -> dict | None:
         "source":       source,
         "publish_time": pub_time,
         "type":         "news",
-        "symbols":      [symbol],
+        "symbols":      [],
+        "query_symbol": symbol,
     }
 
 

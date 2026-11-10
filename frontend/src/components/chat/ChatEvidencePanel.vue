@@ -15,7 +15,48 @@
         <p role="alert">{{ t('chat_evidence_error') }}</p>
         <button type="button" class="chat-evidence-toggle" @click="load">{{ t('chat_retry') }}</button>
       </template>
-      <table v-else-if="state === 'ready'" :aria-label="t('chat_evidence_show')">
+      <template v-else-if="state === 'ready' && publication">
+        <p>{{ t(publication.kind === 'company_news' ? 'chat_evidence_disclosures' : 'chat_evidence_ranking') }} · {{ publication.records.length }}</p>
+        <table :aria-label="t('chat_evidence_show')">
+          <thead>
+            <tr v-if="publication.kind === 'company_news'">
+              <th scope="col">{{ t('chat_evidence_title') }}</th>
+              <th scope="col">{{ t('chat_evidence_date') }}</th>
+              <th scope="col">{{ t('chat_evidence_available_at') }}</th>
+              <th scope="col">{{ t('chat_evidence_source') }}</th>
+            </tr>
+            <tr v-else>
+              <th scope="col">{{ t('chat_evidence_rank') }}</th>
+              <th scope="col">{{ t('chat_evidence_security') }}</th>
+              <th scope="col">{{ t('chat_evidence_score') }}</th>
+              <th scope="col">{{ t('chat_evidence_date') }}</th>
+              <th scope="col">{{ t('chat_evidence_source') }}</th>
+            </tr>
+          </thead>
+          <tbody v-if="publication.kind === 'company_news'">
+            <tr v-for="record in publication.records" :key="record.evidence_id">
+              <th scope="row" v-text="record.title"></th>
+              <td>{{ record.published_at }}<span v-if="record.time_precision === 'date'"> · {{ t('chat_evidence_date_precision') }}</span></td>
+              <td v-text="record.available_at"></td>
+              <td>
+                <a v-if="officialLink(record.source_url)" :href="officialLink(record.source_url)" target="_blank" rel="noopener noreferrer">CNINFO</a>
+                <span v-else>CNINFO</span>
+              </td>
+            </tr>
+          </tbody>
+          <tbody v-else>
+            <tr v-for="record in publication.records" :key="record.evidence_id">
+              <th scope="row" v-text="record.rank"></th>
+              <td>{{ record.name }}（{{ record.symbol }}）</td>
+              <td v-text="Number(record.score).toFixed(4)"></td>
+              <td v-text="record.trade_date"></td>
+              <td v-text="record.source"></td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
+      <p v-if="state === 'ready' && marketOnly">{{ t('chat_evidence_market_only') }}</p>
+      <table v-if="state === 'ready' && !publication" :aria-label="t('chat_evidence_show')">
         <thead>
           <tr>
             <th scope="col">{{ t('chat_evidence_metric') }}</th>
@@ -54,7 +95,20 @@ const panelId = computed(() => `chat-evidence-${props.messageId}`)
 const expanded = ref(false)
 const state = ref('idle')
 const facts = shallowRef([])
+const publication = shallowRef(null)
+const marketOnly = computed(() => facts.value.length > 0 &&
+  facts.value.every(fact => ['price', 'change_pct', 'period_change_pct'].includes(fact.metric)))
 let pending = null
+
+function officialLink(raw) {
+  if (typeof raw !== 'string') return null
+  try {
+    const url = new URL(raw)
+    if (url.protocol === 'https:' && !url.port && !url.username && !url.password &&
+        ['cninfo.com.cn', 'www.cninfo.com.cn', 'static.cninfo.com.cn'].includes(url.hostname)) return url.href
+  } catch { /* Invalid source links are rendered as plain text. */ }
+  return null
+}
 
 function metricLabel(metric) {
   const key = `chat_evidence_metric_${metric}`
@@ -88,11 +142,23 @@ async function load() {
   try {
     const result = await getChatMessageEvidence(props.sessionId, props.messageId, controller.signal)
     if (pending !== controller) return
-    if (result?.message_id !== props.messageId || !Array.isArray(result.payload?.facts)) {
+    if (result?.message_id !== props.messageId) {
       state.value = 'error'
       return
     }
-    facts.value = result.payload.facts.filter(fact => typeof fact?.metric === 'string' && fact.metric)
+    const payload = result.payload
+    if (payload?.version === 2 && ['company_news', 'industry_hot_stocks'].includes(payload.kind) &&
+        Array.isArray(payload.records) && payload.records.length === payload.source_count &&
+        payload.records.every(record => typeof record?.evidence_id === 'string')) {
+      publication.value = payload
+      state.value = payload.records.length ? 'ready' : 'unavailable'
+      return
+    }
+    if (!Array.isArray(payload?.facts)) {
+      state.value = 'error'
+      return
+    }
+    facts.value = payload.facts.filter(fact => typeof fact?.metric === 'string' && fact.metric)
     state.value = facts.value.length ? 'ready' : 'unavailable'
   } catch (error) {
     if (pending === controller) state.value = error?.status === 404 ? 'unavailable' : 'error'

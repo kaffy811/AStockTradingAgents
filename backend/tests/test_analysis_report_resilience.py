@@ -77,7 +77,9 @@ async def test_timed_out_synthesis_saves_partial_report_and_marks_degraded(monke
     async def hang(*args, **kwargs):
         await asyncio.Event().wait()
     runner._coordinator._synthesize_tech_fundamental = hang
+    db = MagicMock(rollback=AsyncMock())
     async def agent(name, *args):
+        db.rollback.assert_awaited_once()
         return name, ('## 数据限制\n本次证据有限。')
     runner._run_named_agent = agent
     monkeypatch.setattr(module.ComprehensiveAnalysisCoordinator, '_fetch_stock_name',
@@ -88,7 +90,7 @@ async def test_timed_out_synthesis_saves_partial_report_and_marks_degraded(monke
     registry.is_cancel_requested.return_value = False
     ref = SimpleNamespace(run_id='test', market='CN', symbol='600519',
                           analysis_scope='technical_fundamental', output_language='zh-CN')
-    await runner._do_run(ref, registry, MagicMock())
+    await runner._do_run(ref, registry, db)
     result = saved.call_args.args[1]
     assert result['metadata']['synthesis']['status'] == 'degraded'
     assert '响应超时' in result['report']
@@ -126,7 +128,7 @@ async def test_immediate_model_failure_saves_degraded_synthesis(monkeypatch, sco
     ref = SimpleNamespace(run_id='test', market='CN', symbol='600519',
                           analysis_scope=scope, output_language='zh-CN')
 
-    await runner._do_run(ref, registry, MagicMock())
+    await runner._do_run(ref, registry, MagicMock(rollback=AsyncMock()))
 
     result = saved.call_args.args[1]
     assert result['metadata']['synthesis']['status'] == 'degraded'
@@ -184,7 +186,7 @@ async def test_all_failed_dimensions_do_not_call_synthesis_or_claim_complete(mon
     registry.is_cancel_requested.return_value = False
     ref = SimpleNamespace(run_id='all-failed', market='CN', symbol='000001',
                           analysis_scope='comprehensive', output_language='zh-CN')
-    await runner._do_run(ref, registry, MagicMock())
+    await runner._do_run(ref, registry, MagicMock(rollback=AsyncMock()))
     result = saved.call_args.args[1]
     assert result['metadata']['report_status'] == 'unavailable'
     assert result['metadata']['partial'] is True

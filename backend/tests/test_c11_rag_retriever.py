@@ -70,11 +70,15 @@ def _make_context(news_items=None, report_items=None, industry_items=None):
 
 @pytest.mark.asyncio
 async def test_retrieve_context_returns_news():
-    news = [{"title": "中船特气获大订单", "summary": "公告", "source": "新华社", "publish_time": "2026-06-01T00:00:00Z"}]
+    approved = {"title": "中船特气获大订单", "summary": "公告", "source": "CNINFO",
+                "publish_time": "2026-06-01T00:00:00Z", "market": "CN", "ts_code": "688146.SH",
+                "source_type": "official_disclosure", "evidence_id": "notice-1"}
+    news = [approved, {**approved, "ts_code": "688146.SZ"}, {"title": "板块新闻", "symbols": ["688146"]}]
     ctx = _make_context(news_items=news)
     result = await retrieve_context("688146最近为什么涨", ctx)
     assert result.ok
     assert len(result.news_docs) == 1
+    assert result.news_docs[0].title == approved["title"]
     assert result.news_docs[0].external_content is True
 
 
@@ -99,12 +103,15 @@ async def test_retrieve_context_industry_query():
 
 @pytest.mark.asyncio
 async def test_retrieve_context_max_8_docs():
-    news = [{"title": f"新闻{i}", "source": "s", "publish_time": "2026-06-01T00:00:00Z"} for i in range(10)]
-    reports = [{"id": i, "title": f"报告{i}", "summary": "", "created_at": "2026-06-01T00:00:00Z", "symbol": "688146"} for i in range(5)]
+    news = [{"title": f"公告{i}", "source": "CNINFO", "publish_time": "2026-06-01T00:00:00Z",
+             "market": "CN", "ts_code": "688146.SH", "source_type": "official_disclosure",
+             "evidence_id": f"notice-{i}"} for i in range(10)]
+    reports = [{"id": i, "title": f"报告{i}", "summary": "", "created_at": "2026-06-01T00:00:00Z",
+                "symbol": "688146", "market": "CN"} for i in range(5)]
     ctx = _make_context(news_items=news, report_items=reports)
     result = await retrieve_context("688146分析", ctx)
     assert result.ok
-    assert len(result.documents) <= 8
+    assert len(result.documents) == 8
 
 
 @pytest.mark.asyncio

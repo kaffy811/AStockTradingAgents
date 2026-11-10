@@ -1,7 +1,7 @@
 """
 StockAnomalySkill — Phase C6.
 
-Handles questions about why a stock moved recently:
+Presents verified market observations about a recent stock move:
   "中船特气最近为什么涨这么多", "688146 异动分析", "近期表现怎么样" …
 """
 from __future__ import annotations
@@ -16,7 +16,6 @@ from app.agents.chat_skills.base import (
     _DISCLAIMER,
 )
 from app.agents.chat_skills.security_context import resolve_research_security
-from app.agents.chat_rag import retrieve_context, RAGReviewCoordinator
 from app.agents.grounded_financial_answer import collect_financial_facts
 from app.agents.schemas import ToolCallRecord
 from app.services.market_data_provenance import format_quote_snapshot
@@ -25,21 +24,21 @@ from app.agents.chat_events import safe_emit
 _PATTERN = re.compile(
     r"为什么.{0,20}(涨|跌|异动|波动)"
     r"|(涨|跌|异动|波动).{0,20}(原因|为什么|怎么了)"
-    r"|异动分析|近期表现|中船特气|688146",
+    r"|异动分析|近期表现",
     re.IGNORECASE,
 )
 
 
 class StockAnomalySkill(BaseSkill):
     name = "stock_anomaly_skill"
-    description = "分析股票近期异动原因，结合技术面与新闻面"
+    description = "核对股票近期异动的可用行情证据"
     intent_examples = [
         "中船特气最近为什么涨这么多",
         "688146 异动分析",
         "这只股票为什么跌",
         "近期表现怎么样",
     ]
-    required_tools = ["resolve_stock_tool", "get_quote_tool", "get_kline_summary_tool", "get_latest_news_tool"]
+    required_tools = ["resolve_stock_tool", "get_quote_tool", "get_kline_summary_tool"]
     safety_level = "read_only"
     priority = 40
 
@@ -60,6 +59,10 @@ class StockAnomalySkill(BaseSkill):
         resolve = await resolve_research_security(message, context)
         events.append(self._result_event(resolve))
         if not resolve.ok or not resolve.data:
+            await safe_emit(context.event_callback, "skill_completed", {
+                "skill_name": self.name, "ok": False, "tools_used": [],
+                "cards_count": 0, "source": "skill_registry",
+            })
             return SkillResult(
                 ok=False, skill_name=self.name,
                 answer=resolve.summary + _DISCLAIMER,
@@ -68,20 +71,6 @@ class StockAnomalySkill(BaseSkill):
             )
         stock = resolve.data
         security_args = {"market": stock["market"], "symbol": stock["symbol"], "ts_code": stock.get("ts_code")}
-
-        # 0. RAG retrieval + review
-        rag_result = await retrieve_context(message, context)
-        _coordinator = RAGReviewCoordinator()
-        await safe_emit(context.event_callback, "rag_review_started", {"source": "rag_review_coordinator"})
-        _coordinator.review(rag_result)
-        await safe_emit(context.event_callback, "rag_review_completed", {
-            "overall_confidence": rag_result.overall_confidence,
-            "documents_count": len(rag_result.documents),
-            "approved_for_answer": rag_result.approved,
-            "source": "rag_review_coordinator",
-        })
-        events.append(self._tool_event("rag_retrieve", f"检索到 {len(rag_result.documents)} 份参考资料", "success" if rag_result.ok else "error"))
-        events.append(self._tool_event("rag_review", f"可信度：{rag_result.overall_confidence}", "success"))
 
         # 2. Quote
         quote = await context.tool_registry.call(
@@ -105,15 +94,6 @@ class StockAnomalySkill(BaseSkill):
             if result.ok
         ], cutoff=datetime.now(timezone.utc))
         by_metric = {fact.metric: fact for fact in facts}
-
-        # 4. News
-        news = await context.tool_registry.call(
-            "get_latest_news_tool", context.db,
-            event_callback=context.event_callback,
-            market=stock["market"], symbol=stock["symbol"],
-            hours_back=72, limit=6,
-        )
-        events.append(self._result_event(news))
 
         # ── Build answer ──────────────────────────────────────────────────────
         name_str = stock.get("name", stock["symbol"])
@@ -155,32 +135,18 @@ class StockAnomalySkill(BaseSkill):
         else:
             tech_lines.append("- K线数据暂不可用，无法获取近期涨跌幅区间")
 
-        # News summary
-        news_lines: list[str] = []
-        if news.ok and news.data and news.data.get("items"):
-            for it in news.data["items"][:3]:
-                title = it.get("title", "")
-                pub = it.get("publish_time", "")[:10]
-                if title:
-                    news_lines.append(f"- {title}（{pub}）")
-        if not news_lines:
-            news_lines.append("- 近72小时内暂无新闻数据")
-
         answer = (
             f"### 异动研究摘要\n\n"
             f"**{name_str}（{market_sym}）**\n\n"
             f"### 关键发现\n\n"
             f"**技术面：**\n"
             + "\n".join(tech_lines)
-            + "\n\n**新闻面：**\n"
-            + "\n".join(news_lines)
             + "\n\n**风险点：**\n"
             "- 当前资料不足以判断涨跌原因或后续方向，请结合原始行情与官方披露核实。\n"
-            "- 新闻面信息的真实性与持续性有待观察\n\n"
+            "- 下方证据仅覆盖可核验行情；可另问该公司的最新消息查看已收录官方公告。\n\n"
             "### 后续观察\n\n"
             "如需深度分析，可输入「帮我生成综合报告」获取基本面与技术面完整报告。"
             + _DISCLAIMER
-            + _coordinator.format_for_answer(rag_result)
         )
 
         # Card: stock_summary with links
@@ -210,6 +176,10 @@ class StockAnomalySkill(BaseSkill):
             "source": "skill_registry",
         })
 
+        asks_why = bool(re.search(r"为什么|原因|怎么了", message))
+        fulfillment = "unavailable"
+        if facts:
+            fulfillment = "fulfilled" if quote_fact and interval and not asks_why else "partial"
         return SkillResult(
             ok=True,
             skill_name=self.name,
@@ -217,7 +187,9 @@ class StockAnomalySkill(BaseSkill):
             tool_events=events,
             cards=cards,
             data={
-                "status": "completed", "resolved_entity": stock,
+                "status": "completed" if facts else "partial_success",
+                "fulfillment": fulfillment,
+                "resolved_entity": stock,
                 "verified_facts": [fact.model_dump(mode="json") for fact in facts],
             },
         )

@@ -361,4 +361,36 @@ describe('committed answer evidence', () => {
     expect(el.textContent).not.toContain('private error')
     expect(el.querySelector('.chat-evidence table')).toBeNull()
   })
+
+  it.each([
+    ['company_news', {
+      evidence_id: 'news-1', title: '<strong>已核验公告</strong>', source_url: 'https://static.cninfo.com.cn/fixture.pdf',
+      published_at: '2026-11-08', available_at: '2026-11-08T15:59:59Z', time_precision: 'date',
+    }, '<strong>已核验公告</strong>'],
+    ['industry_hot_stocks', {
+      evidence_id: 'rank-1', rank: 1, symbol: '688146', name: '中船特气', score: 0.82,
+      trade_date: '2026-11-09', source: 'akshare_stock_zh_a_spot',
+    }, '0.8200'],
+  ])('replays the %s snapshot from persisted history', async (kind, record, expected) => {
+    const fetcher = vi.fn(async url => {
+      if (url.endsWith(evidencePath)) return json({ message_id: messageId, payload: {
+        version: 2, kind, records: [record], source_count: 1,
+      } })
+      if (url.endsWith(`/sessions/${sessionId}`)) {
+        return json({ ...session, messages: [{ message_id: messageId, role: 'assistant', content: answer, metadata }] })
+      }
+      return json({ items: [] })
+    })
+    mountChat(fetcher)
+    await vi.waitFor(() => expect(el.querySelector('.chat-evidence-toggle')).not.toBeNull())
+    el.querySelector('.chat-evidence-toggle').click()
+    await vi.waitFor(() => expect(el.querySelector('.chat-evidence tbody tr')?.textContent).toContain(expected))
+    expect(el.querySelectorAll('.chat-evidence tbody tr')).toHaveLength(1)
+    expect(el.querySelector('.chat-evidence tbody strong')).toBeNull()
+    if (kind === 'company_news') {
+      expect(el.querySelector('.chat-evidence tbody a').href).toBe(record.source_url)
+      expect(el.querySelector('.chat-evidence tbody a').rel).toBe('noopener noreferrer')
+    }
+    expect(fetcher.mock.calls.filter(([url]) => url.endsWith(evidencePath))).toHaveLength(1)
+  })
 })

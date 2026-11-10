@@ -46,7 +46,7 @@ def _make_registry(tool_results: list):
 class TestAllSkillsUseRAG:
 
     @pytest.mark.asyncio
-    async def test_stock_anomaly_emits_rag_retrieve_and_review(self):
+    async def test_stock_anomaly_omits_rag_retrieve_and_review(self):
         from app.agents.chat_skills.stock_anomaly_skill import StockAnomalySkill
         from app.agents.chat_tools.tool_result import ToolResult
         from app.agents.chat_skills.base import SkillContext
@@ -62,8 +62,8 @@ class TestAllSkillsUseRAG:
         result = await StockAnomalySkill().run("茅台今天为什么异动？", ctx)
 
         names = {e.get("name") for e in result.tool_events}
-        assert "rag_retrieve" in names
-        assert "rag_review" in names
+        assert "rag_retrieve" not in names
+        assert "rag_review" not in names
 
     @pytest.mark.asyncio
     async def test_risk_first_emits_rag_events(self):

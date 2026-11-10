@@ -58,9 +58,7 @@ async def test_anomaly_uses_resolved_current_company_not_sample_ticker() -> None
     context = SkillContext(db=None, user_id="owner", tool_registry=registry, metadata={
         "primary_entity": {"market": "CN", "symbol": "300750", "short_name": "宁德时代"},
     })
-    from app.agents.chat_rag.base import RAGResult
-    with patch("app.agents.chat_skills.stock_anomaly_skill.retrieve_context", AsyncMock(return_value=RAGResult(ok=True, query="test"))):
-        result = await StockAnomalySkill().run("宁德时代为什么涨", context)
+    result = await StockAnomalySkill().run("宁德时代为什么涨", context)
     assert "300750" in result.answer
     assert "688146" not in result.answer
     assert all(c.kwargs.get("symbol") == "300750" for c in registry.call.call_args_list)
@@ -75,11 +73,9 @@ async def test_anomaly_uses_resolved_current_company_not_sample_ticker() -> None
 async def test_unresolved_or_conflicting_subject_never_runs_research_tools(metadata: dict, message: str) -> None:
     registry = SimpleNamespace(call=AsyncMock())
     context = SkillContext(db=None, user_id="owner", tool_registry=registry, metadata=metadata)
-    with patch("app.agents.chat_skills.stock_anomaly_skill.retrieve_context", AsyncMock()) as retrieve:
-        result = await StockAnomalySkill().run(message, context)
+    result = await StockAnomalySkill().run(message, context)
     assert not result.ok
     registry.call.assert_not_awaited()
-    retrieve.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -88,12 +84,10 @@ async def test_missing_name_does_not_fall_back_to_any_stock() -> None:
         ok=False, tool_name="resolve_stock_tool", summary="未找到",
     )))
     context = SkillContext(db=None, user_id="owner", tool_registry=registry)
-    with patch("app.agents.chat_skills.stock_anomaly_skill.retrieve_context", AsyncMock()) as retrieve:
-        result = await StockAnomalySkill().run("为什么涨", context)
+    result = await StockAnomalySkill().run("为什么涨", context)
     assert not result.ok
     assert registry.call.call_count == 1
     assert registry.call.call_args.kwargs["query"] == "为什么涨"
-    retrieve.assert_not_awaited()
 
 
 @pytest.mark.asyncio

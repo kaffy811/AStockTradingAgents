@@ -66,6 +66,7 @@ _HK_NEWS_MESSAGE = (
     "HK news is fetched via akshare stock_news_em keyword search; "
     "results may include non-HK or loosely related content."
 )
+_CN_NEWS_MESSAGE = "行情供应商关键词检索结果，未核验新闻的证券归属。"
 
 
 # ── 缓存 helpers ──────────────────────────────────────────────────────────────
@@ -102,22 +103,31 @@ def _stale_get(key: str) -> tuple[Any, bool]:
 _TZ_BJT = timezone(timedelta(hours=8))   # 北京时间 UTC+8，模块级常量
 
 
-def _within_hours(publish_time: str | None, hours_back: int) -> bool:
-    """
-    判断 publish_time（ISO 8601 字符串）是否在 hours_back 窗口内。
-    无法解析时返回 True（保留该新闻，不因解析失败而丢弃）。
-    AkShare 返回的发布时间为北京时间（无时区信息），加 UTC+8 偏移后与 UTC now 比较。
-    """
-    if publish_time is None:
-        return True
+def _within_hours(publish_time: str | None, hours_back: int, *, as_of: datetime | None = None) -> bool:
+    """An hourly window needs a verifiable timestamp bounded at both ends."""
+    if not isinstance(publish_time, str) or len(publish_time) < 16 or publish_time[10] not in "T ":
+        return False
     try:
-        dt = datetime.fromisoformat(publish_time)
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=_TZ_BJT)
-        cutoff = datetime.now(timezone.utc) - timedelta(hours=hours_back)
-        return dt >= cutoff
-    except (ValueError, TypeError):
-        return True
+        published = datetime.fromisoformat(publish_time)
+        if published.tzinfo is None:
+            published = published.replace(tzinfo=_TZ_BJT)
+        cutoff = as_of if as_of is not None else datetime.now(timezone.utc)
+        return cutoff - timedelta(hours=hours_back) <= published <= cutoff
+    except (ValueError, TypeError, OverflowError):
+        return False
+
+
+def _verified_window(payload: dict, hours_back: int, cutoff: datetime) -> dict:
+    result = copy.deepcopy(payload)
+    result["items"] = [
+        {**item, "symbols": [], "query_symbol": result.get("symbol")}
+        for item in result.get("items", [])
+        if isinstance(item, dict) and _within_hours(item.get("publish_time"), hours_back, as_of=cutoff)
+    ]
+    result["count"] = len(result["items"])
+    if result.get("market") == "CN" and not result["data_quality"].get("message"):
+        result["data_quality"]["message"] = _CN_NEWS_MESSAGE
+    return result
 
 
 # ── 主服务 ────────────────────────────────────────────────────────────────────
@@ -163,13 +173,14 @@ class NewsDataService:
                 }
             }
         """
+        cutoff = datetime.now(timezone.utc)
         key = _cache_key(market, symbol, hours_back, limit)
 
         # ── L1: Redis 缓存 ─────────────────────────────────────────────────
         redis_payload = cache_service.sync_get_json(key)
         if redis_payload is not None:
             log.info("news Redis HIT [%s/%s]", market, symbol)
-            result = copy.deepcopy(redis_payload)
+            result = _verified_window(redis_payload, hours_back, cutoff)
             result["data_quality"]["cached"] = True
             return result
 
@@ -178,13 +189,13 @@ class NewsDataService:
         if hit:
             log.debug("NewsDataService: memory cache hit [%s/%s]", market, symbol)
             # 回写 Redis（跨进程/重启后恢复）
-            cache_service.sync_set_json(key, cached_payload, _NEWS_TTL)
-            result = copy.deepcopy(cached_payload)
+            result = _verified_window(cached_payload, hours_back, cutoff)
+            cache_service.sync_set_json(key, result, _NEWS_TTL)
             result["data_quality"]["cached"] = True
             return result
 
         # ── L3: 实时拉取 ──────────────────────────────────────────────────
-        hk_message = _HK_NEWS_MESSAGE if market == "HK" else None
+        scope_message = _HK_NEWS_MESSAGE if market == "HK" else _CN_NEWS_MESSAGE
 
         try:
             raw_items = self._provider.get_stock_news(market, symbol, limit=limit)
@@ -199,10 +210,10 @@ class NewsDataService:
                 log.info(
                     "NewsDataService: returning stale cache [%s/%s]", market, symbol
                 )
-                result = copy.deepcopy(stale_payload)
+                result = _verified_window(stale_payload, hours_back, cutoff)
                 dq = result["data_quality"]
                 dq["cached"] = True
-                stale_msg = f"Live provider unavailable ({exc}); showing cached data."
+                stale_msg = "Live provider unavailable. Showing cached data."
                 if dq.get("message"):
                     dq["message"] = f"{dq['message']} {stale_msg}"
                 else:
@@ -212,9 +223,7 @@ class NewsDataService:
                 return result
 
             # 无 stale 缓存，降级返回空列表（不写 Redis）
-            fail_message = f"News provider unavailable: {exc}"
-            if hk_message:
-                fail_message = f"{hk_message} {fail_message}"
+            fail_message = f"{scope_message} News provider unavailable."
             return {
                 "market":  market,
                 "symbol":  symbol,
@@ -230,7 +239,7 @@ class NewsDataService:
         # ── Step 3: hours_back 时间过滤 ───────────────────────────────────
         filtered = [
             item for item in raw_items
-            if _within_hours(item.get("publish_time"), hours_back)
+            if _within_hours(item.get("publish_time"), hours_back, as_of=cutoff)
         ]
 
         # ── Step 4: limit 截断 ────────────────────────────────────────────
@@ -250,7 +259,7 @@ class NewsDataService:
             "data_quality": {
                 "provider": "akshare_stock_news_em",
                 "cached":   False,
-                "message":  hk_message,
+                "message":  scope_message,
             },
         }
 

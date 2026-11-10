@@ -84,7 +84,7 @@ async def readiness() -> tuple[str | None, str | None]:
         async with asyncio.timeout(PROBE_SECONDS):
             if error := await schema_error(head):
                 return head, error
-            if settings.google_client_id or settings.enable_report_chat_rate_limit or settings.analysis_run_registry == "redis":
+            if settings.google_client_id or settings.email_login_enabled or settings.enable_report_chat_rate_limit or settings.analysis_run_registry == "redis":
                 stage = "REQUIRED_REDIS_UNAVAILABLE"
                 redis = get_redis()
                 if redis is None or not await redis.ping():

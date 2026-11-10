@@ -391,6 +391,7 @@ class NewsItem(BaseModel):
     publish_time: str | None = None
     type:         str
     symbols:      list[str]
+    query_symbol: str | None = None
 
 
 class NewsDataQuality(BaseModel):
@@ -515,6 +516,9 @@ class StockProfileResponse(BaseModel):
     data_quality:  ProfileDataQuality
 
 
+_PROFILE_QUOTE_TIMEOUT_SECONDS = 25
+
+
 # ── Profile helper ────────────────────────────────────────────────────────────
 
 def _extract_summary(report_md: str, max_chars: int = 160) -> str | None:
@@ -590,7 +594,8 @@ async def get_stock_profile(
     # ── Quote: start as background task (runs while DB queries proceed) ────────
     async def _do_quote() -> ProfileQuote:
         try:
-            r = await asyncio.to_thread(stock_data_service.get_quote, market_upper, symbol_clean)
+            async with asyncio.timeout(_PROFILE_QUOTE_TIMEOUT_SECONDS):
+                r = await asyncio.to_thread(stock_data_service.get_quote, market_upper, symbol_clean)
             if r.http_status == 200 and r.data:
                 d = r.data
                 return ProfileQuote(
@@ -610,6 +615,8 @@ async def get_stock_profile(
                     message      = r.message,
                 )
             return ProfileQuote(status="failed", message=getattr(r, "message", None))
+        except TimeoutError:
+            return ProfileQuote(status="failed", message="行情服务响应超时，请稍后重试。")
         except Exception as exc:
             return ProfileQuote(status="failed", message=str(exc)[:120])
 
@@ -706,6 +713,10 @@ async def get_stock_profile(
             stock_name = hit["name"] if hit else None
         except Exception:
             pass
+
+    # All database fields have been materialized. Return the connection before
+    # waiting on the market data provider.
+    await db.rollback()
 
     # ── Await quote ───────────────────────────────────────────────────────────
     profile_quote = await quote_task

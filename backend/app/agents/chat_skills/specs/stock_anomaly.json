@@ -3,15 +3,14 @@
   "display_name": "股票异动分析",
   "display_name_en": "Stock Anomaly Analysis",
   "version": "c9_v1",
-  "description": "分析股票近期异动原因，结合技术面行情与近72小时新闻，梳理上涨/下跌驱动力。",
+  "description": "核对股票近期异动的可用报价与区间行情，并说明因果判断的限制。",
   "enabled": true,
   "category": "financial_research",
   "permission_level": "read_only",
   "required_tools": [
     "resolve_stock_tool",
     "get_quote_tool",
-    "get_kline_summary_tool",
-    "get_latest_news_tool"
+    "get_kline_summary_tool"
   ],
   "optional_tools": [],
   "intent_examples": [
@@ -35,6 +34,6 @@
   "failure_handling": [
     "missing_stock_requires_clarification",
     "tool_failure_returns_partial_result",
-    "news_empty_must_be_disclosed"
+    "market_evidence_limits_must_be_disclosed"
   ]
 }

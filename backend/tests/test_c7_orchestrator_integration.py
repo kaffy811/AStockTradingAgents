@@ -215,9 +215,9 @@ class TestSimpleSingleIntentSkillRegistry:
     async def test_skill_registry_metadata_present(self):
         db = _make_db()
         with patch("app.agents.chat_orchestrator._skill_registry.run") as mock_run:
-            mock_run.return_value = _skill_result("news_catalyst_skill")
+            mock_run.return_value = _skill_result("stock_anomaly_skill")
 
-            result = await process_message("688146 最新新闻消息", db, _user())
+            result = await process_message("688146 为什么涨", db, _user())
 
         assert result.metadata.get("source") == "skill_registry"
         assert "skill_name" in result.metadata

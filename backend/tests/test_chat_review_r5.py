@@ -16,7 +16,6 @@ from app.services import chat_service
 from app.agent import report_chat_copilot_agent as copilot
 from app.agent.report_context import resolve_report_selection
 from app.agents import chat_orchestrator
-from app.agents.chat_rag.base import RAGResult
 from app.agents.chat_tools.stock_tools import GetKlineSummaryTool, GetQuoteTool
 from app.agents.chat_tools.tool_result import ToolResult
 from app.agents.financial_agent import FinancialAgent
@@ -271,8 +270,6 @@ def anomaly_tools(monkeypatch, resolver, quote_chain) -> Mock:
     ])
     service, _ = quote_chain
     monkeypatch.setattr(service, "get_kline_for_agent", bars)
-    monkeypatch.setattr("app.agents.chat_skills.stock_anomaly_skill.retrieve_context",
-                        AsyncMock(return_value=RAGResult(ok=True, query="行情")))
     monkeypatch.setattr("app.llm.factory.get_llm_client",
                         lambda: _MockLLM(chunks=[{"type": "answer", "content": '{"claims":[]}'}]))
 

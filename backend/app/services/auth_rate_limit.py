@@ -30,7 +30,8 @@ def auth_error(status: int, code: str, message: str, *, headers=None) -> HTTPExc
 
 
 def disabled_auth_method() -> None:
-    raise auth_error(410, 'AUTH_METHOD_DISABLED', '此账户入口已停用，请使用 Google 登录。')
+    message = '此账户入口已停用，请返回登录页。' if settings.email_login_enabled else '此账户入口已停用，请使用 Google 登录。'
+    raise auth_error(410, 'AUTH_METHOD_DISABLED', message)
 
 
 async def enforce_auth_limit(scope: str, identity: str, limit: int, seconds: int = 60) -> None:

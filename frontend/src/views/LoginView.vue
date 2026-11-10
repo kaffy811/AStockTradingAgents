@@ -9,18 +9,21 @@
         </select>
       </label>
       <h1 class="card-title">TradingAgents</h1>
-      <p class="auth-subtitle">使用 Google 账户进入 AI 股票研究工作台</p>
+      <p class="auth-subtitle">{{ t('email_auth_workspace') }}</p>
       <p v-if="authStore.sessionExpired" class="auth-alert" role="status">登录已过期，请重新登录后查看行情、新闻和财报数据。</p>
 
+      <EmailCodeForm :disabled="state === 'submitting'" @verifying="onEmailVerifying" @signed-in="router.replace('/')" />
+
+      <h2 class="google-title">{{ t('email_auth_google_title') }}</h2>
       <p v-if="state === 'loading'" role="status">正在加载 Google 登录…</p>
-      <div ref="googleButton" class="google-button" :inert="state !== 'ready' || undefined" :aria-hidden="state !== 'ready'" />
+      <div ref="googleButton" class="google-button" :inert="state !== 'ready' || emailVerifying || undefined" :aria-hidden="state !== 'ready'" />
       <p v-if="state === 'choosing'" role="status">请在 Google 窗口中选择账户。若已关闭窗口，可停止等待后重试。</p>
       <p v-if="state === 'submitting'" role="status">正在验证身份并登录…</p>
       <p v-if="state === 'cancelled'" role="status">已停止等待。若 Google 窗口仍打开，可将其关闭后重新尝试。</p>
       <p v-if="state === 'disabled'" class="auth-error" role="alert">Google 登录暂未配置，请联系管理员。</p>
       <p v-if="errorMessage" class="auth-error" role="alert">{{ errorMessage }}</p>
       <button v-if="busy" class="btn btn-ghost" type="button" @click="cancel">停止等待</button>
-      <button v-if="['error', 'cancelled', 'disabled'].includes(state)" class="btn btn-primary" type="button" @click="prepare">重新尝试 Google 登录</button>
+      <button v-if="['error', 'cancelled', 'disabled'].includes(state)" class="btn btn-primary" type="button" :disabled="emailVerifying" @click="prepare">重新尝试 Google 登录</button>
       <p class="auth-note">首次登录将自动创建普通账户。已有旧账户需要迁移时，请联系管理员核实身份。</p>
     </section>
   </div>
@@ -34,6 +37,7 @@ import { loadGoogleIdentity } from '../utils/googleIdentity.js'
 import { useAuthStore } from '../stores/auth.js'
 import { useI18n } from '../utils/i18n.js'
 import { saveSettings } from '../utils/settings.js'
+import EmailCodeForm from '../components/EmailCodeForm.vue'
 
 defineProps({ embedded: { type: Boolean, default: false } })
 const authStore = useAuthStore()
@@ -47,6 +51,7 @@ function changeLanguage(value) {
 const state = ref('loading')
 const errorMessage = ref('')
 const googleButton = ref(null)
+const emailVerifying = ref(false)
 const busy = computed(() => ['loading', 'choosing', 'submitting'].includes(state.value))
 let disposed = false
 let generation = 0
@@ -60,6 +65,11 @@ function cancel() {
   try { window.google?.accounts?.id?.cancel() } catch { /* SDK may be unavailable */ }
   state.value = 'cancelled'
   errorMessage.value = ''
+}
+
+function onEmailVerifying(value) {
+  emailVerifying.value = value
+  if (value && busy.value) cancel()
 }
 
 async function prepare() {
@@ -80,7 +90,7 @@ async function prepare() {
     window.google.accounts.id.initialize({
       client_id: config.client_id, nonce: config.nonce, auto_select: false,
       callback: async ({ credential }) => {
-        if (disposed || generation !== current || !['ready', 'choosing'].includes(state.value)) return
+        if (disposed || generation !== current || emailVerifying.value || !['ready', 'choosing'].includes(state.value)) return
         state.value = 'submitting'
         // Stop waiting on a lost HTTP response; do not claim that a server-side
         // account transaction was undone or that a Google popup was closed.
@@ -127,6 +137,7 @@ onBeforeUnmount(() => {
 .auth-language select { font: inherit; color: var(--text); background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.65rem; }
 .card-title { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 700; }
 .auth-subtitle, .auth-note { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.7; }
+.google-title { margin: 1rem 0 0; font-size: 1rem; }
 .google-button { margin: 1.5rem 0; min-height: 44px; }
 .google-button[aria-hidden="true"] { display: none; }
 .auth-alert, .auth-error { padding: 0.75rem; border-radius: 8px; background: rgba(239,68,68,0.1); color: var(--status-warn, #f87171); font-size: 0.85rem; line-height: 1.6; }

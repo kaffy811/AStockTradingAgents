@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +25,7 @@ from app.services.market_data_provenance import (
     MarketDataProvenanceError, format_quote_snapshot, quote_freshness, source_identifier,
     validate_chat_quote, validate_market_data,
 )
-from app.services.news_data_service import news_data_service
+from app.services.chat_company_news import company_news_publication
 from app.services.security_entity_resolver import security_entity_resolver, ts_code_for
 from app.services.stock_data_service import stock_data_service
 
@@ -248,40 +249,28 @@ class GetLatestNewsTool(BaseTool):
         return "get_latest_news_tool"
 
     async def run(self, db: AsyncSession, **kwargs: Any) -> ToolResult:
-        market: str    = kwargs.get("market", "CN").upper()
-        symbol: str    = kwargs.get("symbol", "").strip()
-        hours_back: int = int(kwargs.get("hours_back", 72))
-        limit: int      = int(kwargs.get("limit", 6))
+        market = str(kwargs.get("market", "CN")).upper()
+        symbol = str(kwargs.get("symbol", "")).strip()
+        hours_back = max(1, min(168, int(kwargs.get("hours_back", 72))))
+        limit = max(1, min(8, int(kwargs.get("limit", 6))))
+        ts_code = kwargs.get("ts_code") or ts_code_for(market, symbol)
+        if market != "CN" or not re.fullmatch(r"[0-9]{6}", symbol) or not isinstance(ts_code, str) or (
+            not re.fullmatch(rf"{symbol}\.(SH|SZ|BJ)", ts_code)
+        ):
+            return ToolResult(ok=False, tool_name=self.name, summary="缺少可核对的 A 股证券代码",
+                              error="COMPANY_NEWS_SUBJECT_UNRESOLVED")
 
-        if not symbol:
-            return ToolResult(ok=False, tool_name=self.name, summary="缺少股票代码", error="symbol is empty")
-
-        try:
-            result = await asyncio.to_thread(news_data_service.get_stock_news, market, symbol, hours_back=hours_back, limit=limit)
-        except Exception as exc:
-            log.warning("get_latest_news_tool: failed [%s/%s]: %s", market, symbol, exc)
-            return ToolResult(ok=False, tool_name=self.name, summary="新闻数据暂不可用", error=str(exc))
-
-        items = result.get("items", [])
-        count = result.get("count", len(items))
-        summary_txt = f"获取近{hours_back}小时新闻 {count} 条"
-
-        # Strip raw content — only pass title + summary + url (no full text as system instruction)
-        safe_items = [
-            {
-                "title":        it.get("title", ""),
-                "summary":      (it.get("summary") or "")[:200],
-                "source":       it.get("source", ""),
-                "publish_time": it.get("publish_time", ""),
-                "url":          it.get("url", ""),
-            }
-            for it in items[:limit]
+        records, fulfillment, reason = await company_news_publication(
+            db, ts_code=ts_code, company_name=symbol, cutoff=datetime.now(timezone.utc),
+            window=timedelta(hours=hours_back),
+        )
+        items = [
+            {**record, "publish_time": record["published_at"], "url": record["source_url"], "summary": record["title"]}
+            for record in records[:limit]
         ]
-
         return ToolResult(
-            ok=True,
-            tool_name=self.name,
-            summary=summary_txt,
-            data={"market": market, "symbol": symbol, "items": safe_items, "count": count},
-            source=result.get("data_quality", {}).get("provider") or "news_data_service",
+            ok=reason != "COMPANY_NEWS_QUERY_FAILED", tool_name=self.name,
+            summary=f"读取 {len(items)} 条可核验的已收录官方公告",
+            error=reason if reason == "COMPANY_NEWS_QUERY_FAILED" else None, source="CNINFO",
+            data={"market": market, "symbol": symbol, "items": items, "count": len(items), "fulfillment": fulfillment},
         )

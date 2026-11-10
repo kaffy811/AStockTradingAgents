@@ -78,6 +78,7 @@ class TestStockAnomalySkillEvents:
 
         skill = StockAnomalySkill()
         ctx = _make_context()
+        ctx.metadata["primary_entity"] = {"market": "CN", "symbol": "688146", "ts_code": "688146.SH"}
         events = await _collect_events(skill, "688146 异动", ctx)
 
         completed = next((e[1] for e in events if e[0] == "skill_completed"), None)

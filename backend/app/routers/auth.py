@@ -1,4 +1,4 @@
-"""Google-only admission. Legacy password/invite endpoints are permanently retired."""
+"""Google and opt-in email sign-in. Legacy password/invite endpoints are retired."""
 from datetime import datetime, timezone
 import logging
 import secrets
@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from fastapi import HTTPException
 from jose import JWTError
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,13 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db, get_redis
 from app.core.security import create_access_token, create_refresh_token, decode_token
-from app.dependencies import get_current_user
+from app.dependencies import bearer_scheme, get_current_user
 from app.models.user import RefreshRequest, TokenResponse, User, UserPublic
 from app.services.auth_rate_limit import (
     auth_error, client_ip as _get_client_ip, disabled_auth_method, enforce_auth_limit,
 )
 from app.services.google_accounts import resolve_google_account
 from app.services.google_identity import verify_google_token
+from app.services import email_login
 
 
 class SafeAuthRoute(APIRoute):
@@ -69,9 +70,99 @@ async def request_email_verification():
     disabled_auth_method()
 
 
-def _tokens(user: User) -> TokenResponse:
-    return TokenResponse(access_token=create_access_token(str(user.id)),
+def _tokens(user: User, *, recent_google: bool = False) -> TokenResponse:
+    bind_until = int(datetime.now(timezone.utc).timestamp()) + 600 if recent_google else None
+    return TokenResponse(access_token=create_access_token(str(user.id), email_bind_until=bind_until),
                          refresh_token=create_refresh_token(str(user.id)))
+
+
+class EmailChallengeRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    email: EmailStr = Field(max_length=254, repr=False)
+
+
+class EmailCodeRequest(EmailChallengeRequest):
+    challenge_id: str = Field(pattern=r'^[A-Za-z0-9_-]{32}$', repr=False)
+    code: str = Field(pattern=r'^[0-9]{6}$', repr=False)
+
+
+def _require_email_login() -> None:
+    if not settings.email_login_enabled:
+        raise auth_error(404, 'EMAIL_LOGIN_DISABLED', '邮箱登录暂未开放。')
+
+
+def _recent_google(credentials) -> bool:
+    try:
+        claims = decode_token(credentials.credentials)
+        deadline = claims.get('email_bind_until', 0)
+        return claims.get('type') == 'access' and deadline > datetime.now(timezone.utc).timestamp()
+    except (JWTError, TypeError):
+        return False
+
+
+def _require_email_binding(user, credentials) -> None:
+    _require_email_login()
+    email_login.require_ordinary_active(user)
+    if not _recent_google(credentials):
+        raise auth_error(403, 'EMAIL_BINDING_REAUTH_REQUIRED', '请重新使用 Google 登录后，在 10 分钟内验证绑定邮箱。')
+
+
+@router.get('/email/config')
+async def email_login_config(response: Response):
+    response.headers['Cache-Control'] = 'no-store'
+    return {'enabled': settings.email_login_enabled}
+
+
+@router.post('/email/challenge', status_code=202)
+async def request_email_login(body: EmailChallengeRequest, request: Request, response: Response):
+    _require_email_login()
+    response.headers['Cache-Control'] = 'no-store'
+    challenge = await email_login.send_challenge(body.email.lower(), _get_client_ip(request))
+    return {'challenge_id': challenge, 'retry_after': email_login.RESEND_SECONDS}
+
+
+@router.post('/email/verify', response_model=TokenResponse)
+async def verify_email_login(body: EmailCodeRequest, request: Request, response: Response,
+                             db: AsyncSession = Depends(get_db)):
+    _require_email_login()
+    email = body.email.lower()
+    await email_login.consume_challenge(email, body.challenge_id, body.code, _get_client_ip(request))
+    user = await email_login.resolve_email_account(db, email)
+    response.headers['Cache-Control'] = 'no-store'
+    return _tokens(user)
+
+
+@router.get('/email/binding')
+async def email_binding_status(response: Response, user=Depends(get_current_user),
+                               credentials=Depends(bearer_scheme), db: AsyncSession = Depends(get_db)):
+    response.headers['Cache-Control'] = 'no-store'
+    if not settings.email_login_enabled or user.is_admin:
+        return {'enabled': False}
+    account = await db.get(User, user.id)
+    if account is None or not account.is_active or account.is_admin or not account.google_sub:
+        return {'enabled': False}
+    return {'enabled': True, 'bound': bool(account.email_login_address), 'can_bind': _recent_google(credentials)}
+
+
+@router.post('/email/binding/challenge', status_code=202)
+async def request_email_binding(body: EmailChallengeRequest, request: Request, response: Response,
+                                user=Depends(get_current_user), credentials=Depends(bearer_scheme)):
+    _require_email_binding(user, credentials)
+    response.headers['Cache-Control'] = 'no-store'
+    challenge = await email_login.send_challenge(body.email.lower(), _get_client_ip(request), user.id)
+    return {'challenge_id': challenge, 'retry_after': email_login.RESEND_SECONDS}
+
+
+@router.post('/email/binding/verify')
+async def verify_email_binding(body: EmailCodeRequest, request: Request, response: Response,
+                               user=Depends(get_current_user), credentials=Depends(bearer_scheme),
+                               db: AsyncSession = Depends(get_db)):
+    _require_email_binding(user, credentials)
+    email = body.email.lower()
+    await email_login.consume_challenge(email, body.challenge_id, body.code, _get_client_ip(request), user.id)
+    await email_login.bind_email(db, user.id, email)
+    response.headers['Cache-Control'] = 'no-store'
+    return {'bound': True}
 
 
 @router.post('/refresh', response_model=TokenResponse)
@@ -147,4 +238,4 @@ async def google_login(request: Request, body: GoogleLoginRequest, response: Res
     user = await resolve_google_account(db, claims, _get_client_ip(request))
     response.delete_cookie(_NONCE_COOKIE, path=_NONCE_PATH)
     response.headers['Cache-Control'] = 'no-store'
-    return _tokens(user)
+    return _tokens(user, recent_google=settings.email_login_enabled and not user.is_admin)

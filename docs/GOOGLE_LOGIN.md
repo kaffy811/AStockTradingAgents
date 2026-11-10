@@ -1,6 +1,8 @@
-# Google-only 账户机制
+# Google 登录与默认准入机制
 
-当前唯一准入方式为 Google Identity Services ID token。新用户验证成功后自动创建普通账户并登录，无邀请码、密码或额外注册步骤。现有 Google 绑定按稳定 `sub` 登录；邮箱变更不切换账户、不更新用户 UUID。新账户明确设置 `is_admin=false`，Google claims 或客户端字段不能授予管理员权限。
+默认只开放 Google 登录。部署方可为指定邮箱新增独立的验证码登录，详见 [邮箱登录配置](EMAIL_LOGIN.md)。以下说明保留 Google 登录和旧入口停用的约束。
+
+Google 登录使用 Google Identity Services ID token。新用户验证成功后自动创建普通账户并登录，无邀请码、密码或额外注册步骤。现有 Google 绑定按稳定 `sub` 登录；邮箱变更不切换账户、不更新用户 UUID。新账户明确设置 `is_admin=false`，Google claims 或客户端字段不能授予管理员权限。
 
 相同邮箱只用于阻止冲突，绝不用于自动关联。旧账户（包括管理员）未绑定 Google 时，普通登录返回 `409 ACCOUNT_MIGRATION_REQUIRED`，联系管理员处理；不再接受原密码完成绑定。迁移方案见 [旧账户迁移审阅方案](GOOGLE_ACCOUNT_MIGRATION.md)。已有绑定、历史报告、自选股、权限及旧密码/邀请码数据均保留。
 

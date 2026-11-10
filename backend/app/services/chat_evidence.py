@@ -59,6 +59,16 @@ def verify_message_evidence(message: ChatMessage, snapshot: ChatEvidenceSnapshot
 
 
 def build_evidence_payload(metadata: dict) -> dict[str, Any] | None:
+    if publication := metadata.get("checked_publication"):
+        records = publication["records"]
+        if (
+            publication["kind"] != metadata.get("route")
+            or publication["kind"] not in {"company_news", "industry_hot_stocks"}
+            or not 1 <= len(records) <= 20
+            or publication["source_count"] != len(records)
+        ):
+            raise ValueError("CHAT_EVIDENCE_PUBLICATION_INVALID")
+        return _bounded_payload({"version": 2, **publication})
     validation = metadata.get("numeric_validation") or {}
     skill = metadata.get("skill_data") or {}
     if metadata.get("route") == "stock_eod_research" and validation.get("valid") is True:
@@ -99,7 +109,11 @@ def build_evidence_payload(metadata: dict) -> dict[str, Any] | None:
                 if isinstance(row, dict)
             ],
         }
-    if len(json.dumps(payload, ensure_ascii=False).encode("utf-8")) > 48 * 1024:
+    return _bounded_payload(payload)
+
+
+def _bounded_payload(payload: dict) -> dict:
+    if len(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")) > 48 * 1024:
         raise ValueError("CHAT_EVIDENCE_SIZE_EXCEEDED")
     return payload
 

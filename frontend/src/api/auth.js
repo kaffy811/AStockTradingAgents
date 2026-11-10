@@ -25,6 +25,11 @@ async function authFetch(path, options = {}) {
         AUTH_RATE_LIMITED: 'Too many sign-in attempts. Please wait and try again.',
         GOOGLE_TOKEN_INVALID: 'Google verification failed. Please try signing in again.',
         ACCOUNT_DISABLED: 'This account is disabled. Contact the administrator.',
+        EMAIL_CODE_INVALID: 'The code is incorrect, expired or already used. Check it and try again.',
+        EMAIL_USE_GOOGLE: 'Use Google quick sign-in for Gmail and Googlemail addresses.',
+        EMAIL_BINDING_REAUTH_REQUIRED: 'Sign in with Google again and verify your email within 10 minutes.',
+        EMAIL_BINDING_UNAVAILABLE: 'This account cannot change its sign-in email. Contact the administrator.',
+        EMAIL_ACCOUNT_UNAVAILABLE: 'This account cannot use email sign-in. Contact the administrator.',
       }
       err.message = messages[err.errorCode] || 'Sign-in is temporarily unavailable. Please try again.'
     }
@@ -47,6 +52,30 @@ export function googleLoginApi(credential, options = {}) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ credential }),
   })
+}
+
+export function emailLoginConfigApi(signal) {
+  return authFetch('/email/config', { cache: 'no-store', signal })
+}
+
+export function emailBindingStatusApi(token, signal) {
+  return authFetch('/email/binding', { cache: 'no-store', signal, headers: { Authorization: `Bearer ${token}` } })
+}
+
+function emailPost(path, body, { signal, token } = {}) {
+  return authFetch(path, {
+    method: 'POST', cache: 'no-store', signal,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  })
+}
+
+export function requestEmailCodeApi(email, options = {}) {
+  return emailPost(options.token ? '/email/binding/challenge' : '/email/challenge', { email }, options)
+}
+
+export function verifyEmailCodeApi(email, challengeId, code, options = {}) {
+  return emailPost(options.token ? '/email/binding/verify' : '/email/verify', { email, challenge_id: challengeId, code }, options)
 }
 
 export function refreshApi(refreshToken, options = {}) {

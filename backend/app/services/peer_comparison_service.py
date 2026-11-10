@@ -342,7 +342,12 @@ class PeerComparisonService:
         symbol = symbol.strip()
 
         # ── Step 1: 发现同行 ─────────────────────────────────────────────────
-        discovery = await dynamic_peer_discovery_service.discover_peers(db, market, symbol)
+        try:
+            discovery = await dynamic_peer_discovery_service.discover_peers(db, market, symbol)
+        finally:
+            # Callers use this session for read-only discovery. The returned
+            # dict needs no open transaction while financial providers run.
+            await db.rollback()
 
         # ── Step 2: 提取 peer_specs ──────────────────────────────────────────
         peer_specs: list[tuple[str, str]] = [

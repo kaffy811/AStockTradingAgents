@@ -232,12 +232,9 @@ async def test_undated_quotes_preserve_cache_status_but_cannot_publish_numbers(m
 @pytest.mark.asyncio
 @pytest.mark.parametrize("observed", [None, "2024-07-01T07:00:00Z"])
 async def test_stale_quote_in_real_anomaly_route_has_safe_label_or_no_price(monkeypatch, resolver, observed) -> None:
-    from app.agents.chat_rag.base import RAGResult
 
     quote = {"symbol": "600519", "price": 123.45, "currency": "CNY", "as_of": observed}
     monkeypatch.setattr(stock_data_service, "get_quote", lambda *_, **_kwargs: QuoteResult(quote, "sina", cached=True, stale=True))
-    monkeypatch.setattr("app.agents.chat_skills.stock_anomaly_skill.retrieve_context",
-                        AsyncMock(return_value=RAGResult(ok=True, query="行情")))
     async def tools(tool_name: str, db, **kwargs):
         if tool_name == "get_quote_tool":
             return await GetQuoteTool().run(db, **kwargs)

@@ -3,6 +3,8 @@ from typing import Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
 
+GOOGLE_MAIL_DOMAINS = frozenset({'gmail.com', 'googlemail.com'})
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -361,10 +363,18 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 30
 
     # Email verification (Phase MVP-R1.3 / MVP-R1.3-sec)
-    # EMAIL_PROVIDER: fake (default) | resend | sendgrid
+    # Email login is an opt-in, allowlisted admission path.
+    email_login_enabled: bool = False
+    email_login_allowlist: str = ""
+    email_login_global_send_hourly_limit: int = Field(default=60, gt=0, le=10000)
+    # EMAIL_PROVIDER: fake (legacy default) | resend | sendgrid | smtp
     email_provider: str = "fake"
     email_from: str = "noreply@tradingagents.ai"
     email_api_key: str | None = None
+    email_smtp_host: str = ""
+    email_smtp_port: int = Field(default=465, gt=0, le=65535)
+    email_smtp_username: str = ""
+    email_smtp_password: str = ""
     email_verification_ttl_seconds: int = 600   # 10 minutes
     # Legacy password registration is retired; retained for rollback/tools.
     email_verification_required: bool = False

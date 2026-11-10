@@ -89,7 +89,7 @@ async def test_reader_visuals_are_saved_with_report_and_skipped_sections_stay_ou
     registry = AsyncMock()
     registry.is_cancel_requested.return_value=False
     ref=SimpleNamespace(run_id='test',market='CN',symbol='000001',analysis_scope='comprehensive',output_language='zh-CN')
-    await runner._do_run(ref,registry,MagicMock())
+    await runner._do_run(ref,registry,MagicMock(rollback=AsyncMock()))
     result=save.call_args.args[1]
     assert result['metadata']['reader_mode']=='beginner'
     assert result['metadata']['visuals']==visuals

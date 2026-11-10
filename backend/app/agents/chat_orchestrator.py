@@ -23,7 +23,7 @@ import re
 import unicodedata
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -353,8 +353,7 @@ def _match_industry(msg: str) -> bool:
 
 def _match_anomaly(msg: str) -> bool:
     return bool(
-        re.search(r"中船特气|688146", msg)
-        or (re.search(r"为什么|原因|涨|跌|异动", msg) and re.search(r"股票|股", msg))
+        (re.search(r"为什么|原因|涨|跌|异动", msg) and re.search(r"股票|股", msg))
     )
 
 
@@ -362,8 +361,10 @@ def _match_quote(msg: str) -> bool:
     return bool(re.search(r"现在多少|当前价|股价|最新价|报价", msg))
 
 
-def _match_news(msg: str) -> bool:
-    return bool(re.search(r"新闻|消息|公告|资讯", msg))
+def _match_company_news(msg: str) -> bool:
+    return bool(re.search(r"新闻|消息|资讯", msg)) and not re.search(
+        r"催化|影响|风险|为什么|异动原因|解读|对比", msg,
+    )
 
 
 def _match_recent_report(msg: str) -> bool:
@@ -880,10 +881,12 @@ async def _handle_anomaly(msg: str, db: AsyncSession, user_id: uuid.UUID) -> Orc
     result = await StockAnomalySkill().run(
         msg, SkillContext(db=db, user_id=str(user_id), tool_registry=_registry),
     )
+    skill_data = result.data or {}
     return OrchestratorResult(
         answer=result.answer, tool_events=result.tool_events, cards=result.cards,
-        metadata={"skill_name": result.skill_name, "skill_data": result.data or {},
-                  "status": (result.data or {}).get("status") or ("completed" if result.ok else "failed")},
+        metadata={"skill_name": result.skill_name, "skill_data": skill_data,
+                  "fulfillment": skill_data.get("fulfillment"),
+                  "status": skill_data.get("status") or ("completed" if result.ok else "failed")},
     )
 
 async def _handle_industry(msg: str, db: AsyncSession, user_id: uuid.UUID) -> OrchestratorResult:
@@ -968,46 +971,143 @@ async def _handle_quote(msg: str, db: AsyncSession, user_id: uuid.UUID) -> Orche
     return OrchestratorResult(answer=answer, tool_events=events, cards=cards)
 
 
-async def _handle_news(msg: str, db: AsyncSession, user_id: uuid.UUID) -> OrchestratorResult:
-    hint = _extract_stock_hint(msg)
-    events: list = []
-    cards:  list = []
+async def _handle_news(
+    msg: str, db: AsyncSession, user_id: uuid.UUID, *, resolved_result: dict | None = None,
+) -> OrchestratorResult:
+    from app.services.chat_company_news import WINDOW_DAYS, company_news_publication, markdown_label
 
-    if not hint:
+    cutoff = datetime.now(timezone.utc)
+    try:
+        resolved = resolved_result if resolved_result is not None else await asyncio.wait_for(
+            security_entity_resolver.resolve(db, msg, market_hint="CN", min_confidence=0.72), timeout=6,
+        )
+    except Exception as exc:
+        log.warning("company_news_resolution_failed error_class=%s", type(exc).__name__)
         return OrchestratorResult(
-            answer="请告诉我您想查询哪只股票的新闻，例如：688146 最新新闻？" + _DISCLAIMER,
+            answer="证券主数据查询暂不可用，未发布个股消息。" + _DISCLAIMER,
+            metadata={"route": "company_news", "fulfillment": "unavailable", "reason_code": "COMPANY_NEWS_QUERY_FAILED"},
+        )
+    entities = resolved.get("entities") or []
+    requested = {match["symbol"] for match in _EXPLICIT_CN_SECURITY_RE.finditer(msg)}
+    entity = entities[0] if len(entities) == 1 and not resolved.get("ambiguity") else None
+    if entity is None or entity.market != "CN" or not re.fullmatch(r"[0-9]{6}\.(SH|SZ|BJ)", entity.ts_code or "") or (
+        requested and requested != {entity.symbol}
+    ):
+        return OrchestratorResult(
+            answer="请提供一个可确认的 A 股公司名称或完整证券代码，再查询该公司的消息。" + _DISCLAIMER,
+            metadata={
+                "route": "company_news", "status": "clarification_required", "fulfillment": "unavailable",
+                "reason_code": "COMPANY_NEWS_SUBJECT_UNRESOLVED",
+            },
         )
 
-    resolve = await _registry.call("resolve_stock_tool", db,
-                                   query=hint.get("query", ""),
-                                   market=hint.get("market", "CN"))
-    events.append(_result_tool_event(resolve))
-    stock = resolve.data if resolve.ok else {
-        "market": hint.get("market", "CN"),
-        "symbol": hint.get("symbol", ""),
-        "name":   hint.get("name", ""),
+    name = getattr(entity, "short_name", None) or entity.symbol
+    records, fulfillment, reason = await company_news_publication(
+        db, ts_code=entity.ts_code, company_name=name, cutoff=cutoff,
+    )
+    window_start = cutoff - timedelta(days=WINDOW_DAYS)
+    subject = {"market": "CN", "symbol": entity.symbol, "ts_code": entity.ts_code, "name": name}
+    scope = {**subject, "window_start": window_start.isoformat(), "analysis_as_of": cutoff.isoformat()}
+    metadata = {
+        **scope, "canonical_subject": subject, "route": "company_news",
+        "fulfillment": fulfillment, "reason_code": reason,
     }
+    coverage = (
+        f"查询窗口（UTC）{window_start.isoformat(timespec='seconds')} 至 {cutoff.isoformat(timespec='seconds')}。"
+        "范围为已收录的巨潮资讯官方公告。日期级记录按北京时间核验至当日结束，并校验入库时点。"
+    )
+    title = f"### {markdown_label(name)}（{entity.ts_code}）个股消息"
+    if not records:
+        note = ("官方公告查询暂不可用，未发布消息。" if reason == "COMPANY_NEWS_QUERY_FAILED"
+                else "窗口内没有符合证券、来源和可得时间要求的已收录公告。")
+        return OrchestratorResult(answer=f"{title}\n\n{note}\n\n{coverage}" + _DISCLAIMER, metadata=metadata)
+    lines = "\n".join(
+        f"- {markdown_label(record['title'])}（{record['published_at']}"
+        f"{'，日期级' if record['time_precision'] == 'date' else ''}）"
+        f" · [巨潮资讯原文](<{record['source_url']}>)"
+        for record in records
+    )
+    partial = "部分候选记录未通过校验或收录不完整。\n\n" if fulfillment == "partial" else ""
+    metadata["checked_publication"] = {
+        "kind": "company_news", "scope": scope, "records": records,
+        "source_count": len(records), "fulfillment": fulfillment,
+    }
+    return OrchestratorResult(
+        answer=f"{title}\n\n**已核验官方公告 {len(records)} 条**\n\n{lines}\n\n{partial}{coverage}" + _DISCLAIMER,
+        metadata=metadata,
+    )
 
-    news = await _registry.call("get_latest_news_tool", db,
-                                 market=stock["market"], symbol=stock["symbol"],
-                                 hours_back=72, limit=8)
-    events.append(_result_tool_event(news))
 
-    if news.ok and news.data and news.data.get("items"):
-        items = news.data["items"]
-        rows  = "\n".join(
-            f"- **{it['title']}**（{it.get('source', '')} · {it.get('publish_time', '')[:10]}）"
-            for it in items[:6] if it.get("title")
+def _industry_ranking_label(query: str) -> str | None:
+    ranking = r"热门股|热股|股票热度排行|股票热度排名"
+    if not re.search(ranking, query) or re.search(
+        r"新闻|消息|资讯|公告|受益|投资|买入|卖出", query,
+    ):
+        return None
+    match = re.search(r"([\u4e00-\u9fffA-Za-z0-9·&-]{1,24})\s*(?:行业|板块)", query)
+    if re.search(r"行业|板块", query):
+        return _strip_ranking_query_prefix(match[1]) if match else ""
+    direct = re.fullmatch(rf"\s*([\u4e00-\u9fffA-Za-z0-9·&-]{{0,24}}?)\s*(?:{ranking})(?:排行|排名|榜)?[？?。]?\s*", query)
+    return _strip_ranking_query_prefix(direct[1]) if direct else None
+
+
+def _strip_ranking_query_prefix(label: str) -> str:
+    return re.sub(r"^(?:(?:请问|请查|查一下|帮我看看|最近|近期|当前|目前|最新))+", "", label)
+
+
+async def _handle_industry_ranking(label: str, db: AsyncSession) -> OrchestratorResult:
+    from app.services.chat_company_news import markdown_label
+    from app.services.chat_industry_ranking import MAX_AGE_DAYS, industry_ranking_publication
+
+    route = "industry_hot_stocks"
+    cutoff = datetime.now(timezone.utc)
+    if not label:
+        return OrchestratorResult(
+            answer="请提供一个明确的行业名称或申万分类代码，再查询热门股。" + _DISCLAIMER,
+            metadata={"route": route, "status": "clarification_required", "fulfillment": "unavailable"},
         )
-        answer = (
-            f"**{stock.get('name', stock['symbol'])}** 近72小时新闻（{news.data['count']} 条）：\n\n"
-            + rows
+    try:
+        scope, records, reason = await industry_ranking_publication(db, label, cutoff)
+    except Exception as exc:
+        log.warning("industry_ranking_lookup_failed error_class=%s", type(exc).__name__)
+        scope, records, reason = None, [], "INDUSTRY_RANKING_QUERY_FAILED"
+    metadata = {"route": route, "fulfillment": "unavailable", "reason_code": reason}
+    display_label = markdown_label(label)
+    if not records or scope is None:
+        notes = {
+            "INDUSTRY_RANKING_NOT_COVERED": f"「{display_label}」分类暂未覆盖，无法提供其热门股排行。",
+            "INDUSTRY_RANKING_CLASSIFICATION_AMBIGUOUS": "有多个同名行业分类，请提供准确的申万分类代码。",
+            "INDUSTRY_RANKING_SNAPSHOT_MISSING": f"「{display_label}」暂无已收录排行快照。",
+            "INDUSTRY_RANKING_SNAPSHOT_STALE": f"「{display_label}」最近的排行快照已过期。",
+            "INDUSTRY_RANKING_SNAPSHOT_FUTURE": "榜单交易日晚于本轮查询时点，无法发布。",
+            "INDUSTRY_RANKING_QUERY_FAILED": "排行查询暂不可用，请稍后再试。",
+        }
+        return OrchestratorResult(
+            answer=notes.get(reason, "排行快照缺少可核对的来源、时点或成分版本，未发布榜单。") + _DISCLAIMER,
+            metadata=metadata,
+        )
+    fulfillment = "partial" if scope["eligible_count"] < scope["constituent_count"] else "fulfilled"
+    metadata.update(fulfillment=fulfillment, checked_publication={
+        "kind": route, "scope": scope, "records": records, "source_count": len(records), "fulfillment": fulfillment,
+    })
+    lines = "\n".join(
+        f"{row['rank']}. {markdown_label(row['name'])}（{row['symbol']}） · 热度 {row['score']:.4f}"
+        for row in records
+    )
+    return OrchestratorResult(
+        answer=(
+            f"### {markdown_label(scope['industry_name'])}热门股排行\n\n"
+            f"申万第 {scope['industry_level']} 级 · {scope['industry_code']}。"
+            f"交易日 {scope['trade_date']}，供应商观察截至 {scope['observed_at']}。\n\n"
+            f"{lines}\n\n"
+            f"展示 {len(records)} 条，计分覆盖 {scope['eligible_count']}/{scope['constituent_count']} 只成分股。"
+            f"来源 {scope['source']}，评分版本 {scope['score_version']}。"
+            "评分采用行业内归一化后的 0.7 × 成交额 + 0.3 × 涨跌幅绝对值。"
+            f"仅展示最近 {MAX_AGE_DAYS} 个自然日内的合格快照。"
             + _DISCLAIMER
-        )
-    else:
-        answer = "暂无近期新闻，请稍后再试。" + _DISCLAIMER
-
-    return OrchestratorResult(answer=answer, tool_events=events, cards=cards)
+        ),
+        metadata=metadata,
+    )
 
 
 def _unavailable_official_news_result(
@@ -1749,7 +1849,6 @@ _ACTION_INTENTS: list[tuple[Callable[[str], bool], Callable]] = [
 _DIRECT_INTENTS: list[tuple[Callable[[str], bool], Callable]] = [
     (_match_recent_report,  _handle_recent_report),
     (_match_watchlist_view, _handle_watchlist_view),
-    (_match_news,           _handle_news),
     (_match_quote,          _handle_quote),
     (_match_industry,       _handle_industry),
     (_match_anomaly,        _handle_anomaly),
@@ -1923,6 +2022,12 @@ async def _dispatch_message(
             content, db, user_id, **({"resolved_result": qualified_resolution} if qualified_codes else {}),
         )
 
+    if (ranking_label := _industry_ranking_label(content)) is not None and not any(
+        matcher(msg) for matcher, _ in _ACTION_INTENTS
+    ):
+        await _select_route("industry_hot_stocks", "INDUSTRY_RANKING_QUERY")
+        return await _handle_industry_ranking(ranking_label, db)
+
     if _UNAPPROVED_NEWS_SCOPE_RE.search(content) or _UNAPPROVED_THEME_SCOPE_RE.search(content):
         await _select_route("industry_news", "NO_APPROVED_INDUSTRY_NEWS_SOURCE", handler="source_governance_unavailable")
         return _unavailable_official_news_result(
@@ -1935,6 +2040,11 @@ async def _dispatch_message(
         route = "official_report_analysis" if _OFFICIAL_REPORT_ANALYSIS_RE.search(content) else "official_company_events"
         await _select_route(route, "OFFICIAL_DISCLOSURE_QUERY", handler="_handle_official_company_research")
         return await _handle_official_company_research(content, db, user_id)
+
+    company_news_query = _match_company_news(content) and not any(matcher(msg) for matcher, _ in _ACTION_INTENTS)
+    if company_news_query and not (report_metric_query or _uses_previous_subject):
+        await _select_route("company_news", "COMPANY_NEWS_QUERY", handler="_handle_news")
+        return await _handle_news(content, db, user_id, resolved_result=qualified_resolution)
 
     if _is_stock_eod_request and not _uses_previous_subject and not check_time_followup:
         await _select_route("stock_eod_research", "EOD_QUERY", handler="_handle_stock_eod_research")
@@ -2104,6 +2214,14 @@ async def _dispatch_message(
             return await _handle_official_company_research(_effective_content, db, user_id)
         await _select_route("stock_eod_research", "EOD_CONTEXT_SUBJECT", handler="_handle_stock_eod_research")
         return await _handle_stock_eod_research(_effective_content, db, user_id)
+    if _uses_previous_subject and company_news_query and not report_metric_query:
+        await _select_route("company_news", "COMPANY_NEWS_CONTEXT_SUBJECT", handler="_handle_news")
+        if not _entity_payload.get("primary_entity") or turn_context["ambiguity"]:
+            return OrchestratorResult(
+                answer="无法唯一确认要查询消息的证券，请明确公司名称或代码。" + _DISCLAIMER,
+                metadata={"route": "company_news", "status": "clarification_required", "fulfillment": "unavailable"},
+            )
+        return await _handle_news(_effective_content, db, user_id)
     effective_report_metric_query = is_report_metric_query(_effective_content)
     pdf_locator = not (report_metric_query or effective_report_metric_query) and _is_official_report_pdf_locator(
         content, _effective_content,
@@ -2361,6 +2479,7 @@ async def _dispatch_message(
                 "tools_used":        [e["name"] for e in skill_result.tool_events],
                 "safety_flags":      skill_result.safety_flags,
                 "skill_data":        skill_data,
+                "fulfillment":       skill_data.get("fulfillment"),
                 "status":            skill_data.get("status") or ("completed" if skill_result.ok else "failed"),
                 # C9: spec metadata injected by SkillRegistry
                 **skill_result.metadata,

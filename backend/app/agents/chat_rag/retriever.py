@@ -20,7 +20,7 @@ import uuid
 from app.agents.chat_rag.base import RAGDocument, RAGResult
 from app.agents.chat_skills.base import SkillContext
 from app.agents.chat_events import safe_emit
-from app.services.security_entity_resolver import security_entity_resolver
+from app.services.security_entity_resolver import security_entity_resolver, ts_code_for
 
 log = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ _MAX_INDUSTRY = 2
 _MAX_TOTAL = 8
 
 # Stock hint extraction (mirrors orchestrator pattern)
-_SYMBOL_RE = re.compile(r"(?<!\d)(\d{5,6})(?!\d)")
+_SYMBOL_RE = re.compile(r"(?<!\d)(\d{5,6})(?!\d)(?:\.(SH|SZ|BJ|HK)\b)?", re.I)
 _INDUSTRY_WORDS = re.compile(r"行业|板块|热点|半导体|电子|新能源|医药|消费")
 
 
@@ -41,7 +41,10 @@ def _extract_hint(query: str) -> dict | None:
     m = _SYMBOL_RE.search(query)
     if m:
         sym = m.group(1)
-        return {"market": "CN", "symbol": sym, "name": sym, "query": sym}
+        suffix = (m.group(2) or "").upper()
+        market = "HK" if suffix == "HK" else "CN"
+        code = f"{sym}.{suffix}" if suffix else ts_code_for(market, sym)
+        return {"market": market, "symbol": sym, "ts_code": code, "name": sym, "query": sym}
     return None
 
 
@@ -87,14 +90,19 @@ async def retrieve_context(query: str, context: SkillContext) -> RAGResult:
 
         # ── 1. News retrieval ─────────────────────────────────────────────────
         if hint and not is_report_query:
+            code = hint.get("ts_code") or ts_code_for(hint["market"], hint["symbol"])
             news_result = await context.tool_registry.call(
                 "get_latest_news_tool", context.db,
                 event_callback=context.event_callback,
                 market=hint["market"], symbol=hint["symbol"],
+                ts_code=code,
                 hours_back=168, limit=_MAX_NEWS,
             )
             if news_result.ok and news_result.data and news_result.data.get("items"):
                 for i, item in enumerate(news_result.data["items"][:_MAX_NEWS]):
+                    if (item.get("market") != hint["market"] or item.get("ts_code") != code
+                            or item.get("source_type") != "official_disclosure" or not item.get("evidence_id")):
+                        continue
                     docs.append(RAGDocument(
                         doc_id=f"news_{i}",
                         source_type="news",
@@ -102,8 +110,8 @@ async def retrieve_context(query: str, context: SkillContext) -> RAGResult:
                         summary=item.get("summary", item.get("title", ""))[:200],
                         source=item.get("source", "内部新闻数据"),
                         published_at=item.get("publish_time", ""),
-                        market=hint["market"],
-                        symbol=hint["symbol"],
+                        market=item["market"],
+                        symbol=item["ts_code"].partition(".")[0],
                         external_content=True,
                         internal_content=False,
                         confidence=0.7,
@@ -119,13 +127,9 @@ async def retrieve_context(query: str, context: SkillContext) -> RAGResult:
             if report_result.ok and report_result.data and report_result.data.get("items"):
                 items = report_result.data["items"]
                 if hint:
-                    # Prioritize reports for the same stock
                     items = [
                         it for it in items
-                        if it.get("symbol") == hint.get("symbol")
-                    ] + [
-                        it for it in items
-                        if it.get("symbol") != hint.get("symbol")
+                        if it.get("symbol") == hint.get("symbol") and it.get("market") == hint.get("market")
                     ]
                 for i, item in enumerate(items[:_MAX_REPORTS]):
                     if len(docs) >= _MAX_TOTAL:
