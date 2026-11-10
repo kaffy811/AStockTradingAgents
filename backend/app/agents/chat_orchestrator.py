@@ -1389,6 +1389,9 @@ async def _handle_stock_eod_research(
         or ts_code_for(market, symbol, str(getattr(entity, "exchange", "") or ""))
     )
     company_name = str(getattr(entity, "short_name", "") or getattr(entity, "full_name", "") or symbol)
+    if db is not None:
+        # Security and memory reads are complete. The gateway acquires a connection for its own short read.
+        await db.rollback()
     request_code = {"ts_code": canonical_ts_code} if qualified_cn_codes(msg) or settings.tushare_shared_daily_enabled else {}
     snapshot = await tushare_eod_gateway.get_company_snapshot(market, symbol, **request_code)
     if (

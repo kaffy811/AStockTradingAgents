@@ -232,6 +232,7 @@ class ChatTurnService:
             async with request_deadline(_EXECUTION_SECONDS), self.sessions() as db:
                 if claim.view.deadline_at <= await self._now(db):
                     raise TimeoutError("CHAT_TURN_DEADLINE_EXCEEDED")
+                await db.rollback()  # The lease clock read is complete; return its connection before routing.
                 result = await orchestrate(
                     content=body.content, db=db, user_id=claim.user_id, output_language=body.output_language,
                     session_id=claim.session_id, event_callback=progress, defer_memory_write=True,
