@@ -93,6 +93,13 @@ export function getChatTurn(sessionId, clientTurnId, signal) {
   return baseFetch(`/chat/sessions/${sessionId}/turns/${clientTurnId}`, { cache: 'no-store', signal })
 }
 
+export function getChatMessageEvidence(sessionId, messageId, signal) {
+  return baseFetch(
+    `/chat/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/evidence`,
+    { cache: 'no-store', signal },
+  )
+}
+
 // ── Confirm ────────────────────────────────────────────────────────────────────
 
 /**

@@ -130,6 +130,13 @@
                 <span></span><span></span><span></span>
               </div>
 
+              <ChatEvidencePanel
+                v-if="!msg.isStreaming && msg.evidenceAvailable && sessionId && msg.persistedMessageId"
+                :key="`${sessionId}:${msg.persistedMessageId}`"
+                :session-id="sessionId"
+                :message-id="msg.persistedMessageId"
+              />
+
               <!-- Confirmation card -->
               <ChatConfirmationCard
                 v-if="msg.confirmation"
@@ -224,6 +231,7 @@ import { useI18n } from '../../utils/i18n.js'
 import ChatThinkingMiniPanel from './ChatThinkingMiniPanel.vue'
 import ChatReasoningPanel    from './ChatReasoningPanel.vue'
 import ChatResultCard        from './ChatResultCard.vue'
+import ChatEvidencePanel     from './ChatEvidencePanel.vue'
 import ChatClarificationCard from './ChatClarificationCard.vue'
 import ChatResearchStatusCard from './ChatResearchStatusCard.vue'
 import ChatConfirmationCard  from './ChatConfirmationCard.vue'
@@ -245,6 +253,7 @@ const props = defineProps({
   allowTurnResend: { type: Boolean, default: false },
   // C32.3: id of the message currently being highlighted by ConversationMarkers
   highlightedId: { type: String, default: null },
+  sessionId:    { type: String,  default: null },
 })
 
 const emit = defineEmits(['confirm', 'cancel', 'refresh-confirmation', 'action', 'edit-user', 'retry-ai', 'resend-turn', 'regenerate-ai', 'select-candidate'])

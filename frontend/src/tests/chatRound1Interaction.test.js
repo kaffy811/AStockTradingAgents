@@ -283,3 +283,82 @@ describe('round 2 chat recovery', () => {
     }
   })
 })
+
+describe('committed answer evidence', () => {
+  const messageId = 'persisted-evidence-answer'
+  const answer = '已保存行情'
+  const metadata = { evidence_available: true }
+  const snapshot = {
+    message_id: messageId,
+    payload: {
+      facts: [{
+        metric: 'close', canonical_value: '1290.88', display_value: '1,290.88',
+        display_unit: '元', as_of: '2026-09-09', source: 'tushare',
+      }],
+    },
+  }
+  const terminal = frame('agent_completed', {
+    assistant_message_id: messageId, status: 'completed', metadata,
+  })
+  const evidencePath = `/sessions/${sessionId}/messages/${messageId}/evidence`
+
+  it.each(['stream', 'missing terminal', 'history'])('opens one evidence request for %s', async origin => {
+    const fetcher = vi.fn(async (url, options) => {
+      if (url.endsWith(evidencePath)) return json(snapshot)
+      if (url.endsWith('/messages/stream')) {
+        const { client_turn_id } = JSON.parse(options.body)
+        const body = frame('turn_state', { client_turn_id, status: 'completed' }) +
+          frame('answer_completed', { answer, status: 'completed' }) +
+          frame('message_persisted', { assistant_message_id: messageId })
+        return stream(body + (origin === 'stream' ? terminal : ''))
+      }
+      if (url.includes('/turns/')) {
+        return json({
+          client_turn_id: url.split('/').at(-1), status: 'completed',
+          result: { message_id: 'user', assistant_message_id: messageId, answer, metadata },
+        })
+      }
+      if (url.endsWith(`/sessions/${sessionId}`)) {
+        const messages = origin === 'history'
+          ? [{ message_id: messageId, role: 'assistant', content: answer, metadata }]
+          : []
+        return json({ ...session, messages, turn_protocol: 1 })
+      }
+      return json({ items: [] })
+    })
+    mountChat(fetcher)
+    if (origin !== 'history') await send('600519行情')
+    await vi.waitFor(() => expect(el.querySelector('.chat-evidence-toggle')?.textContent).toBe('查看证据'))
+    expect(fetcher.mock.calls.filter(([url]) => url.endsWith(evidencePath))).toHaveLength(0)
+    const toggle = el.querySelector('.chat-evidence-toggle')
+    toggle.click()
+    toggle.click()
+    toggle.click()
+    await vi.waitFor(() => expect(el.querySelector('.chat-evidence tbody tr')?.textContent).toContain('1,290.88'))
+    expect(el.querySelector('.chat-evidence tbody tr').textContent).toContain('2026-09-09')
+    expect(el.querySelector('.chat-evidence tbody tr').textContent).toContain('tushare')
+    toggle.click()
+    toggle.click()
+    const reads = fetcher.mock.calls.filter(([url]) => url.endsWith(evidencePath))
+    expect(reads).toHaveLength(1)
+    expect(reads[0][1].cache).toBe('no-store')
+    expect(fetcher.mock.calls.filter(([url]) => url.includes('/turns/'))).toHaveLength(origin === 'missing terminal' ? 1 : 0)
+  })
+
+  it.each([404, 503])('keeps the answer and hides evidence on HTTP %s', async status => {
+    const fetcher = vi.fn(async url => {
+      if (url.endsWith(evidencePath)) return json({ detail: 'private error' }, status)
+      if (url.endsWith(`/sessions/${sessionId}`)) {
+        return json({ ...session, messages: [{ message_id: messageId, role: 'assistant', content: answer, metadata }] })
+      }
+      return json({ items: [] })
+    })
+    mountChat(fetcher)
+    await vi.waitFor(() => expect(el.querySelector('.chat-evidence-toggle')).not.toBeNull())
+    el.querySelector('.chat-evidence-toggle').click()
+    await vi.waitFor(() => expect(el.textContent).toContain(status === 404 ? '证据暂不可用' : '无法读取或核验证据'))
+    expect(el.textContent).toContain(answer)
+    expect(el.textContent).not.toContain('private error')
+    expect(el.querySelector('.chat-evidence table')).toBeNull()
+  })
+})

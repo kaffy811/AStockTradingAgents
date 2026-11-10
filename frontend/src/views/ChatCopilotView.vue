@@ -60,6 +60,7 @@
             <ChatMessageList
               ref="chatListRef"
               :messages="messages"
+              :session-id="sessionId"
               :isSending="isBusy"
               :allowTurnResend="allowTurnResend"
               :highlightedId="markersRef?.highlightedId ?? null"
@@ -284,6 +285,7 @@ function pushAssistantMsg(overrides = {}) {
     agentTrace:      [],
     resultCard:      null,
     confirmation:    null,
+    evidenceAvailable: null,
     isStreaming:     true,
     error:           null,
     // Section IV: stream debug counters (dev / diagnostic use)
@@ -362,6 +364,8 @@ function _restoreMessages(sessionDetail) {
         id:              String(m.message_id),
         role:            'assistant',
         content:         m.content,
+        persistedMessageId: String(m.message_id),
+        evidenceAvailable: m.metadata?.evidence_available === true,
         toolTrace:       m.tool_events ?? [],
         resultCard:      (m.cards ?? [])[0] ?? null,
         confirmation:    conf,
@@ -664,7 +668,8 @@ async function _sendApi(text, existing = null) {
     if (live?.isStreaming) {
       interruptStream(request, 'interrupted', t('chat_stream_interrupted'))
       await recoverTurn(request.messageId)
-    } else if (turnProtocol.value && live?.turnState === 'completed' && !live.persistedMessageId) {
+    } else if (turnProtocol.value && live?.turnState === 'completed' &&
+        (!live.persistedMessageId || live.evidenceAvailable === null)) {
       finishStream(request)
       await recoverTurn(request.messageId)
     }
@@ -817,6 +822,7 @@ async function _sendApiStream(text, request) {
           applyChatUiEvent(liveMsg, terminal)
           liveMsg.status = answerStatus(terminal.status)
           if (terminal.messageId) liveMsg.persistedMessageId = terminal.messageId
+          liveMsg.evidenceAvailable = payload.metadata?.evidence_available === true
           if (liveMsg.turnState === 'completed' || !turnProtocol.value) {
             liveMsg.turnState = 'completed'
             savePendingTurn(request.sessionId, request.clientTurnId)
@@ -1165,6 +1171,7 @@ function showRecoveredTurn(message, view, session) {
   Object.assign(message, {
     content: result.answer, answerContent: result.answer, error: null, finalAnswer: null,
     status: answerStatus(result.status), persistedMessageId: String(result.assistant_message_id),
+    evidenceAvailable: result.metadata?.evidence_available === true,
     toolTrace: result.tool_events ?? [], resultCard: (result.cards ?? [])[0] ?? null,
     confirmation: result.confirmation ?? null, clarification: clarificationFromMetadata(result.metadata),
     research: null, ..._researchFields(result.metadata),
