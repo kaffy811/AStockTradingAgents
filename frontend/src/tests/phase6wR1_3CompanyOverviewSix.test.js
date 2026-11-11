@@ -95,7 +95,7 @@ describe('CompanyOverviewCards — degradation (null/missing fields)', () => {
   it('BaoStock kline fallback shows 最近收盘价 label and safe note', () => {
     expect(overviewCardsRaw).toContain('最近收盘价')
     expect(overviewCardsRaw).toContain('baostock_kline_fallback')
-    expect(overviewCardsRaw).toContain('行情与估值来自 BaoStock K线')
+    expect(overviewCardsRaw).toContain('行情与估值为日频数据')
   })
 })
 

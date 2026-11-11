@@ -123,13 +123,16 @@
               </div>
 
               <!-- Text content (markdown rendered) -->
-              <div v-if="msg.content" class="msg-text-md" v-html="renderMarkdown(stripStandardDisclaimer(msg.content))"></div>
+              <div v-if="msg.content" class="msg-text-md" v-html="renderMarkdown(stripStandardDisclaimer(publicResearchText(msg.content)))"></div>
 
               <!-- Typing indicator when no content yet -->
               <div v-else-if="msg.isStreaming && !SHOW_THINKING_MINI" class="msg-typing">
                 <span></span><span></span><span></span>
               </div>
 
+              <a v-if="!msg.isStreaming && originalReportLink(msg.content)" :href="originalReportLink(msg.content)" target="_blank" rel="noopener noreferrer">
+                {{ t('chat_evidence_report_document') }}
+              </a>
               <ChatEvidencePanel
                 v-if="!msg.isStreaming && msg.evidenceAvailable && sessionId && msg.persistedMessageId"
                 :key="`${sessionId}:${msg.persistedMessageId}`"
@@ -176,13 +179,6 @@
                 :dq="msg.dataQuality ?? msg.finalAnswer?.data_quality"
               />
 
-              <!-- C29.1.6: Source list — debug only -->
-              <ChatSourceList
-                v-if="SHOW_SOURCES"
-                :sources="msg.finalAnswer?.sources?.length
-                  ? msg.finalAnswer.sources
-                  : (msg.skillSources ?? [])"
-              />
 
             </div>
           </div>
@@ -192,7 +188,7 @@
             <button
               v-if="msg.content"
               class="msg-action-btn"
-              @click="onCopy(msg.id, msg.content)"
+              @click="onCopy(msg.id, publicResearchText(msg.content))"
               :title="t('chat_copy')"
             >
               <span v-if="copiedId === msg.id">{{ t('chat_copied') }}</span>
@@ -228,6 +224,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useI18n } from '../../utils/i18n.js'
+import { originalReportLink, publicResearchText } from '../../utils/publicResearchText.js'
 import ChatThinkingMiniPanel from './ChatThinkingMiniPanel.vue'
 import ChatReasoningPanel    from './ChatReasoningPanel.vue'
 import ChatResultCard        from './ChatResultCard.vue'
@@ -236,13 +233,11 @@ import ChatClarificationCard from './ChatClarificationCard.vue'
 import ChatResearchStatusCard from './ChatResearchStatusCard.vue'
 import ChatConfirmationCard  from './ChatConfirmationCard.vue'
 import DataQualityCard       from './DataQualityCard.vue'
-import ChatSourceList        from './ChatSourceList.vue'
 
 // C29.1 display flags
 import {
   SHOW_THINKING_MINI,
   SHOW_DATA_QUALITY,
-  SHOW_SOURCES,
   SHOW_REASONING_PANEL,
   SHOW_STREAM_DEBUG,
 } from '../../config/chatUiFlags.js'

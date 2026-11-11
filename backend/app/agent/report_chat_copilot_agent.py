@@ -379,7 +379,7 @@ def _is_pdf_question(question: str) -> bool:
 
 def _is_indexed_report(report_context: dict[str, Any]) -> bool:
     rag_status = str(report_context.get("rag_status") or "").lower()
-    return bool(report_context.get("parsed")) and rag_status in {"indexed", "embedded", "ready", "chunked"}
+    return bool(report_context.get("parsed")) and rag_status in {"indexed", "partial", "embedded", "ready", "chunked"}
 
 
 def _limit_evidence_chunks(chunks: list[dict], max_chars: int = _MAX_EVIDENCE_CHARS) -> list[dict]:
@@ -547,8 +547,11 @@ async def _query_indexed_report_db_evidence(
         select(ReportRagDocument)
         .where(
             ReportRagDocument.report_id == report_id,
+            ReportRagDocument.market == (report_context.get("market") or "CN"),
+            ReportRagDocument.symbol == ts_code.split(".", 1)[0],
             ReportRagDocument.active_index == 1,
             ReportRagDocument.deleted_at.is_(None),
+            ReportRagDocument.status.in_(("indexed", "partial")),
         )
         .order_by(ReportRagDocument.index_generation.desc())
     )
@@ -1383,7 +1386,7 @@ class ReportChatCopilotAgent:
                         ),
                         timeout=_RAG_QUERY_TIMEOUT_SECONDS,
                     )
-                else:
+                if not rag_result.get("chunks"):
                     from app.services.report_rag_service import ReportRagService
                     rag_result = await asyncio.wait_for(
                         ReportRagService().query(
@@ -1550,15 +1553,18 @@ class ReportChatCopilotAgent:
             llm_start = time.perf_counter()
             raw_text = ""
             provider_diagnostics = {}
+            from dataclasses import asdict
+            from app.llm.report_fact_selector import ReportModelCall, report_model_config, select_report_fact_draft
+
+            model_call = ReportModelCall()
             try:
                 from app.core.config import settings
-                from app.llm.deepseek_client import DeepSeekClient
 
-                if not settings.ai_enabled or not settings.ai_api_key:
+                if not settings.ai_enabled:
                     raise RuntimeError("report synthesis unavailable")
-                perf_meta["llm_model"] = settings.deepseek_model
+                _, perf_meta["llm_model"] = report_model_config()
                 response = await asyncio.wait_for(
-                    DeepSeekClient().achat_flash(messages, temperature=0.3, model=settings.deepseek_model),
+                    select_report_fact_draft(messages, call=model_call),
                     timeout=remaining_seconds(_LLM_SYNTHESIS_TIMEOUT_SECONDS),
                 )
                 raw_text = _extract_response_text(response)
@@ -1584,7 +1590,7 @@ class ReportChatCopilotAgent:
                     "S6", status="failed" if error_code else "completed", error_code=error_code,
                     payload={"raw_output_present": bool(raw_text), "raw_output_absent": not raw_text,
                              "output_hash": _hash_payload(raw_text),
-                             "duration_ms": timings["llm_total_ms"], **provider_diagnostics},
+                             "duration_ms": timings["llm_total_ms"], "model_call": asdict(model_call), **provider_diagnostics},
                 )
         elif trace_recorder is not None:
             await trace_recorder.skip("S6", "FINAL_ANSWER_CACHE_HIT" if cache_hit else "NO_VERIFIED_REPORT_FACTS")

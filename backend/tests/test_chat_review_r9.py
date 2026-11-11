@@ -73,7 +73,7 @@ def _write_pdf(path: Path, pages: list[list[str]]) -> None:
 
 @pytest.fixture
 def original_pipeline(monkeypatch, tmp_path):
-    from app.llm.deepseek_client import DeepSeekClient
+    from app.llm import report_fact_selector
 
     doc = _doc()
     doc.pdf_url = _URL
@@ -94,7 +94,7 @@ def original_pipeline(monkeypatch, tmp_path):
 
     model = AsyncMock(side_effect=choose)
     rag = AsyncMock(return_value={"chunks": [_chunk(doc, _INJECTED, page_start=2)], "provider": "fixture"})
-    monkeypatch.setattr(DeepSeekClient, "achat_flash", model)
+    monkeypatch.setattr(report_fact_selector, "select_report_fact_draft", model)
     monkeypatch.setattr(ReportRagService, "query", rag)
     monkeypatch.setattr(copilot, "_cache_get_json", AsyncMock(return_value=None))
     monkeypatch.setattr(copilot, "_cache_set_json", AsyncMock())

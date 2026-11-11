@@ -45,7 +45,7 @@ Supabase PostgreSQL
 - Docker Engine ≥ 24
 - Docker Compose v2（`docker compose` 命令，不是旧版 `docker-compose`）
 - Supabase 项目已创建，获取 Transaction Pooler 连接字符串（端口 6543）
-- DeepSeek API Key
+- Gemini API Key（启用文本模型时）
 
 ---
 
@@ -73,7 +73,7 @@ cp .env.example .env
 
 ### 2. 填写 `.env`
 
-用编辑器打开 `.env`，至少填写以下三项（其余可保留默认值）：
+用编辑器打开项目根目录的 `.env`，填写数据库连接、JWT 密钥和 Gemini API Key。
 
 ```dotenv
 # Supabase Transaction Pooler URL（端口 6543）
@@ -83,8 +83,9 @@ DATABASE_URL=postgresql+asyncpg://user:password@host:6543/postgres
 # 生成命令：python3 -c "import secrets; print(secrets.token_hex(32))"
 SECRET_KEY=your-64-char-random-secret
 
-# DeepSeek API Key
-DEEPSEEK_API_KEY=sk-your-key
+LLM_PROVIDER=gemini
+GEMINI_MODEL=gemini-3.8-flash
+GEMINI_API_KEY=<从 Google AI Studio 获取的密钥>
 ```
 
 > **注意：** `CORS_ORIGINS` 必须是 JSON 数组格式，不能是逗号分隔字符串（见常见问题 5）。
@@ -307,17 +308,58 @@ uv run alembic history --verbose
 |------|------|--------|------|
 | `DATABASE_URL` | ✅ 必需 | — | Supabase Transaction Pooler URL，`postgresql+asyncpg://...` |
 | `SECRET_KEY` | ✅ 必需 | — | JWT 密钥，≥16 字符，推荐 64 字符随机串 |
-| `DEEPSEEK_API_KEY` | ✅ 必需 | — | LLM 分析必须 |
+| `GEMINI_API_KEY` | 使用 Gemini 时必需 | — | 仅填后端私有运行配置 |
 | `REDIS_URL` | 推荐 | `redis://localhost:6379` | Docker 内覆盖为 `redis://redis:6379` |
 | `APP_ENV` | 推荐 | `development` | 设为 `production` |
 | `DEBUG` | 推荐 | `true` | 设为 `false` 关闭 SQLAlchemy echo |
 | `ENABLE_CREATE_ALL` | 推荐 | `true` | 生产设为 `false`，用 Alembic 管理 schema |
 | `CORS_ORIGINS` | 推荐 | `["*"]` | JSON 数组格式，生产设为具体域名 |
-| `LLM_PROVIDER` | 可选 | `deepseek` | — |
-| `DEEPSEEK_BASE_URL` | 可选 | `https://api.deepseek.com` | — |
-| `OPENAI_API_KEY` | 可选 | — | 不用 OpenAI 时留空 |
+| `LLM_PROVIDER` | 可选 | `gemini` | 通用聊天与综合分析的文本模型提供商 |
+| `GEMINI_MODEL` | 可选 | `gemini-3.8-flash` | Google AI Studio 项目可用的 Gemini 文本模型 ID |
+| `AI_PROVIDER` | 可选 | `system` | 基本面分析默认跟随 `LLM_PROVIDER` |
+| `OPENAI_API_KEY` | 按功能 | — | 问财报选择 `openai` 时使用 |
+| `REPORT_CHAT_MODEL_PROVIDER` | 可选 | `system` | 问财报事实选择器默认跟随 `LLM_PROVIDER`，也可显式选择 `gemini`、`openai` 或 `deepseek` |
+| `REPORT_CHAT_MODEL` | 选择 OpenAI 时必需 | — | 问财报可覆盖模型 ID。Gemini 留空时使用 `GEMINI_MODEL` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | 可选 | `60` | — |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | 可选 | `30` | — |
+
+### Gemini 系统模型与 API Key
+
+在 Google AI Studio 创建仅用于 Gemini API 的密钥，并选择项目可用的模型。密钥保存在后端运行配置。 [创建 Gemini API Key](https://aistudio.google.com/apikey) · [Google 密钥指南](https://ai.google.dev/gemini-api/docs/api-key) · [兼容接口与模型](https://ai.google.dev/gemini-api/docs/openai)
+
+- 用 Docker Compose 在本机运行，编辑仓库根目录 `.env`。
+- 在 `backend/` 中直接启动，编辑 `backend/.env`。
+- 使用隔离或生产发布门禁，编辑发布清单 `config_file` 指向的后端私有文件。
+
+把现有的模型提供商配置更新为下列内容。保存后重新启动对应的后端，容器部署时使用包含 Gemini 客户端的新镜像。
+
+```dotenv
+LLM_PROVIDER=gemini
+GEMINI_MODEL=gemini-3.8-flash
+GEMINI_API_KEY=<你的 Gemini API Key>
+AI_ENABLED=true
+AI_PROVIDER=system
+REPORT_CHAT_MODEL_PROVIDER=system
+REPORT_CHAT_MODEL=
+```
+
+通用聊天、综合分析、基本面分析和问财报的文本模型调用由 Gemini 承担。行情、财报索引和嵌入沿用各自的数据与配置。应用内的模型请求没有启用 Google Search 工具。财报事实选择请求只提交当前核验事实，正文和引用由应用生成。 [通用模型工厂](../backend/app/llm/factory.py) · [财报事实选择器](../backend/app/llm/report_fact_selector.py)
+
+### 问财报接入 Gemini
+
+按上节设置系统模型后，启用财报检索功能。
+
+```dotenv
+ENABLE_REPORT_PDF=true
+ENABLE_REPORT_RAG=true
+COMPANY_V2_RAG_REPOSITORY_BACKEND=database
+```
+
+1. **先让原件和索引可读。** 将后端的 `/tmp/report_pdfs` 和 `/tmp/company_v2_report_pdfs` 挂载到持久存储，保留原件登记路径并检查容器重建后的访问权限。核对 PostgreSQL 中的 `report_chunks` 和 `company_v2_report_rag_chunks`，保持现有嵌入模型与索引维度一致。为 `002428` 的 `2026-09-30` 三季报登记官方 PDF、解析并建索引，确认页面状态为已索引。 [三季报原件](https://static.cninfo.com.cn/finalpage/2026-10-21/1225612953.PDF#page=2)
+2. **用真实 Gemini 账号验一次冷请求。** 使用测试账号固定 `report_id`，在请求中传 `force_refresh=true`。确认 Gemini 项目记录了该次调用，响应没有 `REPORT_LLM_TIMEOUT` 或 `REPORT_LLM_SYNTHESIS_FAILED`。核对累计基本 EPS **0.269 元/股**和单季 **0.156 元/股**各自回到正确原表位置。单季经营现金流在原文为空，应继续显示缺失。模型超时时应保留可核验事实并标记部分结果。 [请求字段](../backend/app/routers/report_chat.py) · [本地隔离验收记录](../HKNA/update_report/update_215.md)
+3. **再按清单发布。** 在候选就绪接口确认 `report_rag_enabled=true`，为 `report_fixture` 填实际报告 ID、证券和有原件证据的问题。通过真实 Google 登录和证据回读后再切流。Gemini 配置独立于报价、网页搜索和嵌入，实时行情仍由现有行情接口提供。
+
+`/api/v1/llm/test` 与 `/api/v1/llm/test-pro` 只接受管理员调用。两个入口共用 Redis 计数，每账号每分钟 2 次，全局每分钟 10 次。诊断文字最多 512 字符，Redis 无法确认配额时返回 503。
 
 ---
 
@@ -342,12 +384,15 @@ uv run alembic history --verbose
 | `credential_hook`, `smoke_user_id` | 读取 `SMOKE_ORIGIN`、`SMOKE_GOOGLE_NONCE`、`SMOKE_GOOGLE_CLIENT_ID`。使用批准的独立非管理员账号取得绑定 nonce 的 Google ID token，仅通过 stdout 交给控制器。控制器持候选代理发出的 cookie 完成真实登录。 |
 | `smoke_watchlist_symbol` | 盘晓 `y3z4a5b6c7d8` 候选必须提供。填写验收账号前四只 A 股自选中的一个六位代码，例如 `000001`。该标的须返回正价格、已知报价来源以及可核验的报价和采集时点。 |
 | `proxy_hook` | 参数依次为 `switch` 或 `rollback`、清单绝对路径。实现代理上游的原子切换。`rollback` 可重复执行。失败退出非零。 |
-| `report_fixture` | 启用财报 RAG 时提供 `symbol`、`report_id`、`question`，使用已登记且可定位证据的正式财报。 |
+| `gemini_model` | Gemini 候选及生产清单必填，值与容器内的 `GEMINI_MODEL` 和有效财报模型一致，例如 `gemini-3.8-flash`。 |
+| `report_fixture` | Gemini 候选必填 `symbol`、`report_id`、`question` 和 `period_end`（`YYYY-MM-DD`）。选择隔离库里已索引的正式财报，问题限定为这份报告的一个可定位事实。 |
 | `previous_assets`, `candidate_assets` | 盘晓 `y3z4a5b6c7d8` 候选必须提供。每组填写入口 JS、Chat 懒加载 JS 和至少一个 CSS 的 `/assets/文件名` 到 SHA-256 映射。摘要取自对应的固定前端镜像。 |
 
 可选字段为 `previous_backend_service`（默认 `candidate-api`，也支持 `backend`）、`migration_timeout`（默认 120 秒）、`observe_seconds`（默认 15 秒）。发布执行用户需拥有 `/var/lock/tradingagents-release.lock` 与权限为 `0700` 的持久目录 `/var/lib/tradingagents-release`。使用同一发布控制机和状态目录续跑。多个控制机共用目标时，发布系统需提供共同互斥和同一持久状态。
 
 门禁按顺序验证旧镜像仍接流及动态英文关闭、核对候选镜像和数据库当前版本、运行一次迁移、核对迁移后的版本和关键结构、启动私有候选、检查严格就绪并通过真实认证及业务冒烟。切流前用旧镜像回读候选刚提交的轮次和证据。切流后复核公共入口，异常时通过代理回切并验证同一轮次和快照。迁移后的数据保留在原库。
+
+Gemini 候选用普通验收账号确认两个诊断入口均返回 403。然后只发送一次指定财报的冷请求，设置 `force_refresh=true` 和 `use_memory=false`。控制器检查报告 ID、报告期、事实 ID 和数值校验结果，再在固定候选容器中查询该次请求的 PostgreSQL 审计。审计须同时匹配本轮随机挑战值、提交、镜像摘要、Gemini 请求及上游模型 ID，以及一次尝试、一次成功。财报 RAG 或配额关闭、缓存命中、调用记录缺失、错误模型或审计持久化失败均会阻断切流。公开就绪探测不发模型请求。
 
 旧镜像也必须提供可核对的 release ID 和原文模式，且能回读当前轮次与证据。缺少这些能力的运行版本无法作为本门禁的回滚目标。常规探活 `/api/v1/health` 用于诊断，候选门禁使用 `/api/v1/health/ready` 的严格状态。
 
@@ -355,7 +400,7 @@ uv run alembic history --verbose
 
 切流前把两个固定前端镜像的完整 `/usr/share/nginx/html/assets/` 目录发布到同一只读资源目录。对同名资源比较摘要，摘要不同时阻断发布。私有候选、旧版和公共入口的代理都用该目录解析 `/assets/`，资源不存在时返回 404。HTML 仍由相应版本处理并设置 `Cache-Control: no-cache`。切流、回切和观察期都保留两套资源，门禁会核对清单内的探针摘要。浏览器验收需从切换前已经打开的自选页进入 AI 助理，同时测试新开的标签页。
 
-在隔离环境中为 Compose 提供与发布清单一致的 `RELEASE_*` 变量。以下命令使用同一固定后端镜像。`--status` 只读检查最近采集，`--dry-run` 校验巨潮数据并跳过入库。
+在隔离环境中为 Compose 提供与发布清单一致的 `RELEASE_*` 变量，`RELEASE_COMMIT` 填完整提交 SHA。以下命令使用同一固定后端镜像。`--status` 只读检查最近采集，`--dry-run` 校验巨潮数据并跳过入库。
 
 ```bash
 docker compose -f docker-compose.release.yml --profile data-jobs run --rm --no-deps daily-sync --status 7

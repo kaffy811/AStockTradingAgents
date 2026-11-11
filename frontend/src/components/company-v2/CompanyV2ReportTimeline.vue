@@ -171,7 +171,7 @@
 
     <!-- 数据免责提示 -->
     <p class="cv2-rt-disclaimer">
-      报告文件来源：巨潮资讯（CNINFO）官方公告。PDF URL 仅供参考，以 CNINFO 实际披露为准。本页面不构成投资建议。
+      财务数据以正式披露文件为准。本页面不构成投资建议。
     </p>
   </div>
 </template>

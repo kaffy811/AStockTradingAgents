@@ -18,7 +18,7 @@ import subprocess
 import sys
 from tempfile import NamedTemporaryFile
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler, Request, build_opener
 from uuid import UUID, uuid4
@@ -81,6 +81,7 @@ class Manifest:
     previous_assets: dict[str, str] | None = None
     candidate_assets: dict[str, str] | None = None
     smoke_watchlist_symbol: str | None = None
+    gemini_model: str | None = None
 
     def validate(self) -> None:
         require(self.app_env in {"production", "staging"}, "INVALID_ENVIRONMENT")
@@ -129,13 +130,22 @@ class Manifest:
         if self.previous_assets and self.candidate_assets:
             require(all(self.previous_assets[path] == self.candidate_assets[path]
                         for path in self.previous_assets.keys() & self.candidate_assets.keys()), "RELEASE_ASSET_DIGEST_CONFLICT")
+        if self.app_env == "production" or self.gemini_model is not None:
+            require(isinstance(self.gemini_model, str) and re.fullmatch(r"gemini-[a-z0-9._-]{1,80}", self.gemini_model)
+                    and isinstance(self.report_fixture, dict), "GEMINI_SMOKE_FIXTURE_REQUIRED")
         if self.report_fixture is not None:
             fixture = self.report_fixture
-            require(isinstance(fixture, dict) and set(fixture) == {"symbol", "report_id", "question"}
+            fields = {"symbol", "report_id", "question"} | ({"period_end"} if self.gemini_model else set())
+            require(isinstance(fixture, dict) and set(fixture) == fields
                     and isinstance(fixture["symbol"], str) and re.fullmatch(r"[0-9]{6}\.(SH|SZ|BJ)", fixture["symbol"])
                     and type(fixture["report_id"]) is int and 1 <= fixture["report_id"] <= 2_147_483_647
                     and isinstance(fixture["question"], str) and 1 <= len(fixture["question"].strip()) <= 160,
                     "INVALID_REPORT_SMOKE_FIXTURE")
+            if self.gemini_model:
+                try:
+                    _market_date(fixture["period_end"])
+                except (TypeError, ValueError):
+                    raise GateError("INVALID_REPORT_SMOKE_FIXTURE") from None
 
 
 @dataclass(frozen=True)
@@ -224,18 +234,29 @@ class Probe:
 
     def request(
         self, origin: str, path: str, *, body: dict | None = None, token: str | None = None,
-        timeout: int = 10, stateless: bool = False,
+        timeout: int = 10, stateless: bool = False, smoke_nonce: str | None = None,
+        expected_status: int | None = None,
     ) -> dict:
         headers = {"Accept": "application/json", "Cache-Control": "no-cache"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
+        if smoke_nonce:
+            headers["X-Release-Smoke-Nonce"] = smoke_nonce
         if body is not None:
             headers["Content-Type"] = "application/json"
         req = Request(f"{origin}/api/v1{path}", data=json.dumps(body).encode() if body is not None else None, headers=headers)
         try:
             client = build_opener(ProxyHandler({}), NoRedirect()) if stateless else self.client
-            with client.open(req, timeout=timeout) as response:
-                require(response.status in {200, 201} and response.headers.get_content_type() == "application/json",
+            try:
+                response = client.open(req, timeout=timeout)
+            except HTTPError as exc:
+                if exc.code != expected_status:
+                    exc.close()
+                    raise
+                response = exc
+            with response:
+                accepted = {200, 201} if expected_status is None else {expected_status}
+                require(response.status in accepted and response.headers.get_content_type() == "application/json",
                         "UNEXPECTED_SMOKE_RESPONSE")
                 body_bytes = response.read(1024 * 1024 + 1)
                 require(len(body_bytes) <= 1024 * 1024, "SMOKE_RESPONSE_TOO_LARGE")
@@ -277,6 +298,8 @@ class SmokeResult:
     assistant_id: str
     answer_sha256: str
     payload_sha256: str
+    report_request_id: str | None = None
+    report_nonce: str | None = None
 
 
 def auth_smoke(probe: Probe, manifest: Manifest) -> SmokeResult:
@@ -296,6 +319,10 @@ def auth_smoke(probe: Probe, manifest: Manifest) -> SmokeResult:
     account = probe.request(origin, "/auth/me", token=token)
     require(account.get("id") == manifest.smoke_user_id and account.get("is_active") is True
             and account.get("is_admin") is False, "UNEXPECTED_SMOKE_ACCOUNT")
+    if manifest.gemini_model:
+        for path in ("/llm/test", "/llm/test-pro"):
+            denied = probe.request(origin, path, token=token, body={"message": "release authorization check"}, expected_status=403)
+            require(denied.get("detail") == "Admin access required", "DIAGNOSTIC_AUTHORIZATION_UNVERIFIED")
     translation_smoke(probe, origin, token)
     session = probe.request(origin, "/chat/sessions", body={"title": f"Release smoke {manifest.release_id}"}, token=token)
     session_id = str(UUID(session["session_id"]))
@@ -317,21 +344,43 @@ def auth_smoke(probe: Probe, manifest: Manifest) -> SmokeResult:
     replay_smoke(probe, origin, smoke)
     if manifest.expected_head == PANXIAO_HEAD:
         panxiao_smoke(probe, origin, smoke, watchlist_symbol=manifest.smoke_watchlist_symbol)
-    if probe.request(origin, "/health/ready").get("report_rag_enabled") is True:
+    report_enabled = probe.request(origin, "/health/ready").get("report_rag_enabled") is True
+    if manifest.gemini_model:
+        require(report_enabled, "GEMINI_REPORT_RAG_REQUIRED")
+    if report_enabled:
         fixture = manifest.report_fixture
         require(fixture, "REPORT_SMOKE_FIXTURE_REQUIRED")
+        nonce = uuid4().hex if manifest.gemini_model else None
+        probe_options = {"smoke_nonce": nonce} if nonce else {}
         report = probe.request(
             origin, f"/stock/{fixture['symbol']}/report-chat", token=token, timeout=65,
-            body={"report_id": fixture["report_id"], "question": fixture["question"], "use_memory": False},
+            body={"report_id": fixture["report_id"], "question": fixture["question"], "use_memory": False,
+                  "force_refresh": True}, **probe_options,
         )
+        facts = report.get("report_facts") or []
         require(
             report.get("answer") and not report.get("error_code") and any(
                 isinstance(fact, dict) and fact.get("ts_code") == fixture["symbol"] and fact.get("evidence")
                 and all(isinstance(row, dict) and row.get("report_id") == fixture["report_id"]
                         for row in fact["evidence"])
-                for fact in (report.get("report_facts") or [])
+                for fact in facts
             ), "REPORT_SMOKE_EVIDENCE_REQUIRED",
         )
+        if nonce:
+            request_id = report.get("request_id")
+            validation = report.get("numeric_validation")
+            require(isinstance(request_id, str) and re.fullmatch(r"[a-f0-9]{32}", request_id)
+                    and isinstance(validation, dict) and validation.get("valid") is True
+                    and isinstance(facts, list) and all(
+                        isinstance(fact, dict) and fact.get("ts_code") == fixture["symbol"]
+                        and fact.get("period_end") == fixture["period_end"]
+                        and isinstance(fact.get("fact_id"), str) and SHA256.fullmatch(fact["fact_id"])
+                        and isinstance(fact.get("evidence"), list) and fact["evidence"]
+                        and all(isinstance(row, dict) and row.get("report_id") == fixture["report_id"]
+                                and row.get("period_end") == fixture["period_end"] for row in fact["evidence"])
+                        for fact in facts
+                    ) and report.get("claim_ids") == [fact["fact_id"] for fact in facts], "GEMINI_REPORT_EVIDENCE_UNVERIFIED")
+            smoke = replace(smoke, report_request_id=request_id, report_nonce=nonce)
     return smoke
 
 
@@ -455,6 +504,7 @@ class Release:
             "RELEASE_APP_ENV": manifest.app_env,
             "RELEASE_ID": manifest.release_id,
             "RELEASE_BACKEND_IMAGE": manifest.backend_image,
+            "RELEASE_COMMIT": manifest.commit,
             "RELEASE_FRONTEND_IMAGE": manifest.frontend_image,
             "RELEASE_CONFIG_FILE": manifest.config_file,
             "RELEASE_PRIVATE_PORT": str(manifest.private_port),
@@ -499,6 +549,32 @@ class Release:
 
     def fingerprint(self, hashes: dict[str, str], environment: dict[str, str]) -> str:
         return sha256(json.dumps([asdict(self.m), hashes, environment], sort_keys=True).encode()).hexdigest()
+
+    def check_model_configuration(self, environment: dict[str, str]) -> None:
+        provider = environment.get("LLM_PROVIDER", "gemini").lower()
+        if self.m.app_env == "production" or provider == "gemini" or self.m.gemini_model:
+            require(self.m.gemini_model and self.m.report_fixture, "GEMINI_SMOKE_FIXTURE_REQUIRED")
+            model = environment.get("GEMINI_MODEL", "gemini-3.8-flash")
+            require(provider == "gemini" and model == self.m.gemini_model
+                    and environment.get("REPORT_CHAT_MODEL_PROVIDER", "system") in {"system", "gemini"}
+                    and (environment.get("REPORT_CHAT_MODEL") or model) == model
+                    and environment.get("GEMINI_API_KEY", "").strip()
+                    and environment.get("ENABLE_REPORT_CHAT_RATE_LIMIT", "true").lower() in {"true", "1", "yes", "on"}
+                    and environment.get("ENABLE_REPORT_RAG", "false").lower() in {"true", "1", "yes", "on"},
+                    "GEMINI_RUNTIME_CONFIG_MISMATCH")
+
+    def verify_model_receipt(self, smoke: SmokeResult) -> None:
+        m = self.m
+        if not m.gemini_model:
+            return
+        require(smoke.report_request_id and smoke.report_nonce and m.report_fixture, "GEMINI_COLD_CALL_RECEIPT_MISSING")
+        result = self.command([
+            "exec", "-T", "candidate-api", "/app/.venv/bin/python", "-m", "app.core.release_model_probe",
+            "--request-id", smoke.report_request_id, "--nonce", smoke.report_nonce,
+            "--report-id", str(m.report_fixture["report_id"]), "--model", m.gemini_model,
+            "--commit", m.commit, "--image", m.backend_image, "--release-id", m.release_id,
+        ], "GEMINI_COLD_CALL_UNVERIFIED", 12)
+        require(result == "GEMINI_COLD_CALL_VERIFIED", "GEMINI_COLD_CALL_UNVERIFIED")
 
     def check_candidate_project(
         self, *, resume: bool, hashes: dict[str, str], environment: dict[str, str],
@@ -604,6 +680,8 @@ class Release:
         if resume:
             require(state.release_id == m.release_id and state.fingerprint == fingerprint,
                     "RELEASE_RESUME_MANIFEST_MISMATCH")
+        self.check_model_configuration(environment)
+        if resume:
             traffic = self.public_release()
             require(traffic == "previous", f"RELEASE_TRAFFIC_RECONCILIATION_REQUIRED public={traffic}")
 
@@ -658,6 +736,7 @@ class Release:
         self.check_assets(m.candidate_url)
         self.check_assets(m.previous_url)
         smoke = auth_smoke(self.probe, m)
+        self.verify_model_receipt(smoke)
         # Prove the rollback target can read newly committed data after the migration.
         self.probe.identity(m.previous_url, m.previous_id)
         replay_smoke(self.probe, m.previous_url, smoke)

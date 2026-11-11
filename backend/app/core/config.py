@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     auth_refresh_user_per_minute: int = Field(default=20, gt=0, le=10000)
 
     # LLM
-    llm_provider: str = "deepseek"
+    llm_provider: str = "gemini"
     deepseek_api_key: str | None = None
     deepseek_analysis_max_tokens: int = Field(default=4096, ge=128, le=16384)
     deepseek_base_url: str = "https://api.deepseek.com"
@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     deepseek_reasoner_model: str = "deepseek-flash"  # C32: R1-series reasoning model
     deepseek_model: str = "deepseek-flash"
     openai_api_key: str | None = None
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_max_completion_tokens: int = Field(default=8192, ge=128, le=32768)
+    report_chat_model_provider: Literal["system", "deepseek", "openai", "gemini"] = "system"
+    report_chat_model: str | None = None
     # C32: When True, FinancialAgent uses deepseek-reasoner for streaming responses.
     # The model produces reasoning_content (思维链) which the frontend displays in
     # the collapsible raw-chain drawer.  Set ENABLE_DEEPSEEK_REASONER=false in .env to disable.
@@ -280,21 +285,23 @@ class Settings(BaseSettings):
     enable_multi_agent_orchestrator: bool = False
 
     # AI Fundamental Analysis Agent (Phase 3)
-    # ai_provider: which LLM provider to use for fundamental analysis
-    #   "deepseek" (default) — uses DEEPSEEK_API_KEY
-    #   "openai"             — uses OPENAI_API_KEY (future)
+    # Fundamental analysis follows the system model unless explicitly overridden.
     # ai_enabled: master switch; set to false to always return partial=true
-    ai_provider: str = "deepseek"
+    ai_provider: str = "system"
     ai_enabled: bool = True
+
+    def llm_api_key_for(self, provider: str) -> str | None:
+        if provider in {"gemini", "deepseek", "openai"}:
+            return getattr(self, f"{provider}_api_key")
+        return None
 
     @property
     def ai_api_key(self) -> str | None:
-        """Unified API key lookup based on ai_provider."""
-        if self.ai_provider == "deepseek":
-            return self.deepseek_api_key
-        if self.ai_provider == "openai":
-            return self.openai_api_key
-        return None
+        return self.llm_api_key_for(self.effective_ai_provider)
+
+    @property
+    def effective_ai_provider(self) -> str:
+        return self.llm_provider.lower() if self.ai_provider.lower() == "system" else self.ai_provider.lower()
 
     # Phase 6K: Report Chat Cache
     report_chat_cache_ttl_seconds: int = 1800        # 30 min default

@@ -106,10 +106,10 @@ describe('five acceptance response shapes', () => {
 describe('component wiring', () => {
   const read = (relative) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8')
 
-  it('shows only the verified-source empty state when provenance is absent', () => {
+  it('shows data coverage and timing without provider names', () => {
     const source = read('../components/chat/ChatResearchStatusCard.vue')
-    expect(source).toContain('v-if="research.sources.length"')
-    expect(source).toContain('未获得可验证来源')
+    expect(source).toContain('v-if="research.asOf || research.coverage || research.limitations.length"')
+    expect(source).not.toContain('source.name')
     expect(source).toContain('v-if="showRetry && research.retryable"')
   })
 

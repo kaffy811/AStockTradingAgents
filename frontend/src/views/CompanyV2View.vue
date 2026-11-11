@@ -27,7 +27,6 @@
         <p v-else-if="priceLabel" class="cv2-price-label">
           <span class="cv2-price-value">{{ latestPrice }}</span>
           <span v-if="!priceIsRealtime" class="cv2-non-realtime">（非实时）</span>
-          <span class="cv2-price-source">{{ priceLabel }}</span>
         </p>
         <!-- Phase 6T-E: 真实历史范围语义（不夸大为"上市以来"） -->
         <p v-if="historyRangeLabel" class="cv2-history-range" data-testid="history-range-label">
@@ -98,7 +97,7 @@
           <div v-for="fact in eodFacts" :key="fact.key" class="cv2-eod-item">
             <span>{{ fact.label }}</span>
             <strong>{{ fact.value }}<small v-if="fact.unit"> {{ fact.unit }}</small></strong>
-            <small>截至 {{ fact.asOf }} · Tushare</small>
+            <small>截至 {{ fact.asOf }}</small>
           </div>
         </div>
         <p v-else-if="!loading" class="cv2-module-notice" data-testid="eod-unavailable">
@@ -184,7 +183,7 @@
     </section>
 
     <footer class="cv2-disclaimer">
-      数据来源：公开数据源聚合、CNINFO 公告文件及系统计算。行情可能存在延迟，财务数据最终以交易所及巨潮资讯披露文件为准。本页面不构成投资建议。
+      行情可能存在延迟，财务数据以正式披露文件为准。本页面不构成投资建议。
     </footer>
     <div data-testid="company-v2-bottom-sentinel" class="cv2-bottom-sentinel" />
   </main>
@@ -605,7 +604,6 @@ onUnmounted(() => {
 }
 .cv2-price-value { font-size: 22px; font-weight: 700; color: #111827; }
 .cv2-non-realtime { font-size: 11px; color: #f59e0b; background: #fef3c7; padding: 1px 5px; border-radius: 3px; }
-.cv2-price-source { font-size: 11px; color: #9ca3af; }
 .cv2-history-window { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #6b7280; }
 .cv2-history-window select { padding: 5px; border: 1px solid #e5e7eb; border-radius: 6px; background: white; color: #374151; }
 .cv2-hero-right { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; max-width: 100%; }

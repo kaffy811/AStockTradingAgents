@@ -48,7 +48,7 @@ class NormalizedProviderError(RuntimeError):
     def __init__(self, record: ProviderErrorRecord) -> None:
         self.record = record
         safe_summary = (
-            "DeepSeek returned an empty response or invalid payload"
+            "LLM provider returned an empty response or invalid payload"
             if record.category == "provider_payload"
             else "LLM provider request failed"
         )

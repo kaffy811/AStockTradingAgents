@@ -70,10 +70,12 @@ describe('company page progressive loading', () => {
     api.getCompanyV2Eod.mockResolvedValue({})
     localStorage.setItem('ta_token', 'test-token')
     localStorage.setItem('rcp_session_600186', 'existing-report-session')
-    const fetchReport = vi.fn().mockResolvedValue({
+    const fetchReport = vi.fn().mockImplementation(async (url) => ({
       ok: true,
-      json: async () => ({ answer: '已核验的财报事实', source_chunks: [] }),
-    })
+      json: async () => url.endsWith('/status')
+        ? { status: 'ready', period_end: '2025-06-30' }
+        : { answer: '已核验的财报事实', source_chunks: [] },
+    }))
     vi.stubGlobal('fetch', fetchReport)
     const el = mount({ embedded: true })
     const chat = el.querySelector('.company-v2-page .cv2-report-chat')
@@ -84,7 +86,9 @@ describe('company page progressive loading', () => {
     await nextTick()
     chat.querySelector('.rcp-send-btn').click()
     await flush()
-    const [url, request] = fetchReport.mock.calls[0]
+    expect(fetchReport.mock.calls[0][0]).toBe('/api/v1/stock/600186/report-chat/status')
+    expect(chat.textContent).toContain('最新财报已建立索引')
+    const [url, request] = fetchReport.mock.calls.find(([, options]) => options.method === 'POST')
     expect(url).toBe('/api/v1/stock/600186/report-chat')
     expect(request.headers.Authorization).toBe('Bearer test-token')
     expect(JSON.parse(request.body)).toMatchObject({

@@ -1,5 +1,21 @@
 <template>
   <div class="rcp-root">
+    <div class="rcp-meta-row" aria-live="polite">
+      <span>{{ t(`rcp_index_${indexStatus}`) }}</span>
+      <span v-if="indexPeriod">· {{ indexPeriod }}</span>
+      <button
+        v-if="['empty', 'missing_original', 'not_indexed'].includes(indexStatus)"
+        type="button"
+        class="rcp-clear-btn"
+        @click="$emit('action', indexStatus === 'not_indexed' ? 'build_index' : 'discover_reports')"
+      >{{ t('rcp_index_view_reports') }}</button>
+      <button
+        v-if="!['loading', 'ready', 'unsupported'].includes(indexStatus)"
+        type="button"
+        class="rcp-clear-btn"
+        @click="loadIndexStatus"
+      >{{ t('chat_retry') }}</button>
+    </div>
     <!-- Conversation history -->
     <div v-if="history.length" class="rcp-history">
       <div
@@ -97,6 +113,9 @@
       <template v-else>
         <!-- Answer text -->
         <div class="rcp-answer">{{ cleanAnswer(result.answer) }}</div>
+        <a v-if="result.originalUrl" :href="result.originalUrl" target="_blank" rel="noopener noreferrer">
+          {{ t('chat_evidence_report_document') }}
+        </a>
 
         <!-- Confidence + RAG status + cache + memory badges -->
         <div class="rcp-meta-row">
@@ -120,12 +139,12 @@
 
         <!-- Data limitations -->
         <div v-if="result.data_limitations?.length" class="rcp-limitations">
-          <span v-for="(l, i) in result.data_limitations" :key="i" class="rcp-limit-item">{{ l }}</span>
+          <span v-for="(l, i) in result.data_limitations" :key="i" class="rcp-limit-item">{{ publicResearchText(l) }}</span>
         </div>
 
         <!-- Source evidence: collapsed in normal mode, internals only in debug mode -->
         <details v-if="result.source_chunks?.length" class="rcp-chunks">
-          <summary class="rcp-chunks-title">查看数据来源</summary>
+          <summary class="rcp-chunks-title">{{ t('chat_evidence_show') }}</summary>
           <div
             v-for="(chunk, i) in result.source_chunks"
             :key="chunk.chunk_id || i"
@@ -189,31 +208,19 @@
 
     <!-- Empty state (no query yet) — shows RAG index status from diagnostics -->
     <div v-else class="rcp-empty">
-      <template v-if="ragIndexStatus === 'ready'">
+      <template v-if="indexStatus === 'ready'">
         <span class="rcp-empty-icon">💬</span>
         <p class="rcp-empty-text">{{ t('rcp_empty_state') }}</p>
-      </template>
-      <template v-else-if="ragIndexStatus === 'not_indexed'">
-        <span class="rcp-empty-icon">📑</span>
-        <p class="rcp-empty-text">{{ t('rcp_rag_not_indexed') }}</p>
-      </template>
-      <template v-else-if="ragIndexStatus === 'empty'">
-        <span class="rcp-empty-icon">📭</span>
-        <p class="rcp-empty-text">{{ t('rcp_rag_empty') }}</p>
-      </template>
-      <template v-else>
-        <!-- unknown / loading -->
-        <span class="rcp-empty-icon">📄</span>
-        <p class="rcp-empty-text">{{ t('rcp_rag_unknown') }}</p>
       </template>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from '../../utils/i18n.js'
 import { useAuthStore } from '../../stores/auth.js'
+import { originalReportLink, publicResearchText } from '../../utils/publicResearchText.js'
 
 const { t } = useI18n()
 const authStore = useAuthStore()
@@ -241,6 +248,48 @@ const isDebugMode    = import.meta.env.VITE_COMPANY_V2_DEBUG === 'true'
 
 // Conversation history for display (not the server-side Redis memory)
 const history = ref([])
+const indexStatus = ref('loading')
+const indexPeriod = ref('')
+let indexRequest
+
+async function loadIndexStatus() {
+  indexRequest?.abort()
+  indexRequest = null
+  indexPeriod.value = ''
+  if (props.market !== 'CN') {
+    indexStatus.value = 'unsupported'
+    return
+  }
+  const controller = new AbortController()
+  indexRequest = controller
+  indexStatus.value = 'loading'
+  const timeout = setTimeout(() => controller.abort(), 6000)
+  try {
+    const resp = await fetch(`/api/v1/stock/${encodeURIComponent(props.stockCode)}/report-chat/status`, {
+      signal: controller.signal,
+      headers: authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {},
+    })
+    if (!resp.ok) throw new Error('Report index status unavailable')
+    const payload = await resp.json()
+    if (indexRequest !== controller) return
+    indexStatus.value = ['ready', 'empty', 'missing_original', 'not_indexed', 'unsupported'].includes(payload.status)
+      ? payload.status
+      : 'unavailable'
+    indexPeriod.value = payload.period_end || ''
+  } catch {
+    if (indexRequest === controller) indexStatus.value = 'unavailable'
+  } finally {
+    clearTimeout(timeout)
+    if (indexRequest === controller) indexRequest = null
+  }
+}
+
+watch(() => [props.market, props.stockCode, authStore.token], loadIndexStatus, { immediate: true })
+onBeforeUnmount(() => {
+  const pending = indexRequest
+  indexRequest = null
+  pending?.abort()
+})
 
 // Stable session ID persisted in localStorage per stock
 const sessionId = computed(() => {
@@ -283,7 +332,7 @@ function useSuggestion(s) {
 }
 
 function cleanAnswer(text) {
-  return String(text ?? '')
+  return publicResearchText(text)
     .replace(/\n*\s*_?仅供研究参考，不构成投资建议。?_?\s*/g, '\n')
     .replace(/source_chunks|review_audit|structuredfinancialdata/gi, '')
     .replace(/chunk\s*\d+/gi, '')
@@ -340,9 +389,8 @@ async function submit() {
     }
 
     if (!resp.ok) {
-      const txt = await resp.text()
       result.value = {
-        answer: `请求失败（${resp.status}）：${txt.slice(0, 200)}`,
+        answer: t('rcp_unavailable'),
         source_chunks: [],
         review_audit: {},
         rag_status: 'unavailable',
@@ -359,6 +407,7 @@ async function submit() {
     result.value = {
       ...data,
       answer: cleanAnswer(data.answer),
+      originalUrl: originalReportLink(data.answer),
     }
 
     // Append to local conversation display history (only non-rejected answers)
@@ -381,13 +430,13 @@ async function submit() {
 
   } catch (err) {
     result.value = {
-      answer: `网络错误：${err.message}`,
+      answer: t('rcp_unavailable'),
       source_chunks: [],
       review_audit: {},
       rag_status: 'unavailable',
       confidence: 'low',
       data_limitations: [],
-      errors: [err.message],
+      errors: [t('rcp_unavailable')],
       partial: true,
       disclaimer: t('rcp_disclaimer'),
     }

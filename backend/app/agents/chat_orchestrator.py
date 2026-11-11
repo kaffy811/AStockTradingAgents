@@ -2005,6 +2005,21 @@ async def _dispatch_message(
     # The handler still validates the identifier against security master data;
     # an unknown six-digit token fails closed and never reaches an LLM/tool path.
     content = unicodedata.normalize("NFKC", content)
+    if re.search(r"业绩.{0,8}(超(?:出|过)?|低于|不及)(?:市场|一致)?预期|earnings (?:beat|miss|surprise)", content, re.I):
+        await _select_route("earnings_surprise", "PRE_DISCLOSURE_CONSENSUS_UNAVAILABLE")
+        return OrchestratorResult(
+            answer=(
+                "目前没有可核验的披露前一致预期，无法可靠判断哪些公司的业绩超预期。"
+                "同比增长回答的是「比去年好多少」，超预期比较的是「实际值与披露前预期值」。\n\n"
+                "给我公司名称或代码，我可以查近期业绩公告。你也可以指定报告期和指标查实际披露值，"
+                "再与手头的披露前预期值对照。"
+                + _DISCLAIMER
+            ),
+            metadata={
+                "route": "earnings_surprise", "fulfillment": "unavailable",
+                "reason_code": "PRE_DISCLOSURE_CONSENSUS_UNAVAILABLE",
+            },
+        )
     shadow_mode = (settings.agent_executor_mode or "legacy").strip().lower() == "pi_compatible_shadow"
     qualified_codes = qualified_cn_codes(content)
     qualified_resolution = None

@@ -18,7 +18,7 @@
       <template v-else-if="state === 'ready' && publication">
         <p>{{ t(publication.kind === 'company_news' ? 'chat_evidence_disclosures' : 'chat_evidence_ranking') }} · {{ publication.records.length }}</p>
         <div v-if="publication.kind === 'industry_hot_stocks' && publication.scope?.ranking_kind === 'close'">
-          <p>{{ t('chat_evidence_close_ranking') }} · {{ publication.scope.trade_date }} · {{ publication.scope.source }}</p>
+          <p>{{ t('chat_evidence_close_ranking') }} · {{ publication.scope.trade_date }}</p>
           <p>{{ t('chat_evidence_coverage') }} {{ publication.scope.eligible_count }}/{{ publication.scope.constituent_count }} ({{ publication.scope.coverage_pct }}%)</p>
           <p>{{ t('chat_evidence_constituent_version') }} <code class="chat-evidence-version">{{ publication.scope.constituent_version }}</code></p>
         </div>
@@ -28,14 +28,13 @@
               <th scope="col">{{ t('chat_evidence_title') }}</th>
               <th scope="col">{{ t('chat_evidence_date') }}</th>
               <th scope="col">{{ t('chat_evidence_available_at') }}</th>
-              <th scope="col">{{ t('chat_evidence_source') }}</th>
+              <th scope="col">{{ t('chat_evidence_report_document') }}</th>
             </tr>
             <tr v-else>
               <th scope="col">{{ t('chat_evidence_rank') }}</th>
               <th scope="col">{{ t('chat_evidence_security') }}</th>
               <th scope="col">{{ t('chat_evidence_score') }}</th>
               <th scope="col">{{ t('chat_evidence_date') }}</th>
-              <th scope="col">{{ t('chat_evidence_source') }}</th>
             </tr>
           </thead>
           <tbody v-if="publication.kind === 'company_news'">
@@ -44,8 +43,8 @@
               <td>{{ record.published_at }}<span v-if="record.time_precision === 'date'"> · {{ t('chat_evidence_date_precision') }}</span></td>
               <td v-text="record.available_at"></td>
               <td>
-                <a v-if="officialLink(record.source_url)" :href="officialLink(record.source_url)" target="_blank" rel="noopener noreferrer">CNINFO</a>
-                <span v-else>CNINFO</span>
+                <a v-if="officialLink(record.source_url)" :href="officialLink(record.source_url)" target="_blank" rel="noopener noreferrer">{{ t('chat_evidence_report_document') }}</a>
+                <span v-else>—</span>
               </td>
             </tr>
           </tbody>
@@ -55,7 +54,6 @@
               <td>{{ record.name }}（{{ record.symbol }}）</td>
               <td v-text="Number(record.score).toFixed(4)"></td>
               <td v-text="record.trade_date"></td>
-              <td v-text="record.source"></td>
             </tr>
           </tbody>
         </table>
@@ -68,7 +66,7 @@
             <th scope="col">{{ t('chat_evidence_value') }}</th>
             <th scope="col">{{ t('chat_evidence_unit') }}</th>
             <th scope="col">{{ t('chat_evidence_date') }}</th>
-            <th scope="col">{{ t('chat_evidence_source') }}</th>
+            <th scope="col">{{ t('chat_evidence_report_document') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -77,7 +75,7 @@
             <td v-text="fact.display_value ?? fact.canonical_value ?? fact.value ?? '—'"></td>
             <td v-text="(fact.display_value != null ? fact.display_unit ?? fact.unit : fact.unit) || '—'"></td>
             <td v-text="fact.report_period || fact.period_end || fact.as_of || fact.period || fact.available_at || '—'"></td>
-            <td v-text="sourceLabel(fact)"></td>
+            <td v-text="reportReference(fact)"></td>
           </tr>
         </tbody>
       </table>
@@ -121,9 +119,9 @@ function metricLabel(metric) {
   return label === key ? metric : label
 }
 
-function sourceLabel(fact) {
+function reportReference(fact) {
   if (!Array.isArray(fact.evidence) || !fact.evidence.length) {
-    return fact.source || fact.provider || '—'
+    return '—'
   }
   const references = fact.evidence.filter(row => row?.report_id != null).map(row =>
     row.page_start == null

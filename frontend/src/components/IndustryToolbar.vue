@@ -33,19 +33,6 @@
         </select>
       </div>
 
-      <!-- 数据源筛选 -->
-      <div class="itb-group">
-        <label class="itb-label">{{ t('ind_tb_source') }}</label>
-        <select
-          class="itb-select"
-          :value="filters.dataSourceFilter"
-          @change="patchFilter('dataSourceFilter', $event.target.value)"
-        >
-          <option value="all">{{ t('rpt_flt_all') }}</option>
-          <option v-for="src in dataSources" :key="src" :value="src">{{ src }}</option>
-        </select>
-      </div>
-
       <!-- 排序 -->
       <div class="itb-group">
         <label class="itb-label">{{ t('wl_tb_sort') }}</label>
@@ -85,9 +72,8 @@ const { t } = useI18n()
 const props = defineProps({
   industries:  { type: Array,   default: () => [] },
   selectedCode:{ type: String,  default: '' },
-  filters:     { type: Object,  default: () => ({ changeFilter: 'all', dataSourceFilter: 'all' }) },
+  filters:     { type: Object,  default: () => ({ changeFilter: 'all' }) },
   sortKey:     { type: String,  default: 'rank' },
-  dataSources: { type: Array,   default: () => [] },
   loading:     { type: Boolean, default: false },
   hotLoading:  { type: Boolean, default: false },
 })

@@ -9,6 +9,8 @@ services:
       ENABLE_CREATE_ALL: "false"
       DYNAMIC_ENGLISH_MODE: "off"
       DEPLOYMENT_RELEASE_ID: ${RELEASE_ID:?release ID required}
+      GIT_SHA: ${RELEASE_COMMIT:?release commit required}
+      IMAGE_DIGEST: ${RELEASE_BACKEND_IMAGE:?pinned backend image required}
     networks:
       default:
         aliases: [backend]

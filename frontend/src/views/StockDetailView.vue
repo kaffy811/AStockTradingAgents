@@ -19,7 +19,6 @@
         :quote-change-class="quoteChangeClass"
         :quote-error="quoteError"
         :quote-timing="quotePresentation"
-        :quote-provider="profile?.quote?.provider || quote?.provider || ''"
         :technical-insight="technicalInsight"
         :news-items="newsItems"
         :latest-report="latestReport"

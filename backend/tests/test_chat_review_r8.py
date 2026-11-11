@@ -56,7 +56,7 @@ def _chunk(doc: ReportDocument, content: str = _H1, **changes) -> dict:
 
 @pytest.fixture
 def pipeline(monkeypatch):
-    from app.llm.deepseek_client import DeepSeekClient
+    from app.llm import report_fact_selector
 
     half = _doc()
     originals = {half.id: _H1}
@@ -73,7 +73,7 @@ def pipeline(monkeypatch):
 
     model = AsyncMock(side_effect=choose)
     rag = AsyncMock(return_value={"chunks": [_chunk(half)], "provider": "fixture", "errors": []})
-    monkeypatch.setattr(DeepSeekClient, "achat_flash", model)
+    monkeypatch.setattr(report_fact_selector, "select_report_fact_draft", model)
     monkeypatch.setattr(ReportRagService, "query", rag)
     monkeypatch.setattr(copilot, "_cache_get_json", AsyncMock(return_value=None))
     monkeypatch.setattr(copilot, "_cache_set_json", AsyncMock())

@@ -33,7 +33,7 @@ _VALUE = re.compile(rf"(?P<value>{_NUMBER})\s*(?P<unit>{_UNIT})?")
 _SCOPE_HEADER = re.compile(r"(?:(20\d{2})\s*年\s*)?([147]|10)\s*(?:月\s*)?[-—–至－]\s*(3|6|9|12)\s*月(?:份)?\s*(?:合并口径)?")
 _QUARTER = re.compile(r"(?<![A-Za-z])Q([1-4])(?![A-Za-z0-9])|(?:第\s*)?([一二三四1-4])\s*季度", re.I)
 _QUARTER_NAMES = {"一": 1, "二": 2, "三": 3, "四": 4, "1": 1, "2": 2, "3": 3, "4": 4}
-_REPORT_NOUN = re.compile(r"半年度报告|半年报|中报|Q[1-4]\s*(?:财报|报告)", re.I)
+_REPORT_NOUN = re.compile(r"半年度报告|半年报|中报|(?:第?[一三13]季度报告|[一三13]季报)|Q[1-4]\s*(?:财报|报告)", re.I)
 _SINGLE_RANGES = re.compile(r"(?<!\d)(1\s*[-—–至－]\s*3|4\s*[-—–至－]\s*6|7\s*[-—–至－]\s*9|10\s*[-—–至－]\s*12)\s*月")
 _CUMULATIVE_REQUEST = re.compile(r"累计|年初至")
 _FLOW_METRICS = frozenset({"operating_cashflow", "revenue", "operating_profit", "total_profit", "parent_net_profit", "deducted_parent_net_profit"})
@@ -89,6 +89,14 @@ _FINANCIAL_TABLE_BOUNDARY = re.compile(
 )
 _ISSUER_SUMMARY = "公司主要会计数据和财务指标"
 _ISSUER_SCOPE = "issuer_disclosed"
+_QUARTER_SUMMARY_HEADER = re.compile(
+    r"本报告期\s{2,}本报告期比上年同(?:期增减)?\s{2,}年初至报告期末\s{2,}年初至报告期末比上(?:年同期增减)?"
+)
+_QUARTER_SUMMARY_ROW = re.compile(
+    rf"(?P<label>.+?)\s{{2,}}(?P<quarter>{_NUMBER}%?|[—–-])\s+"
+    rf"(?:{_NUMBER}%|[—–-])\s+(?P<cumulative>{_NUMBER}%?|[—–-])\s+(?:{_NUMBER}%|[—–-])"
+)
+_SUMMARY_FOREIGN_UNIT = re.compile(r"港(?:币|元)|美元|欧元|日元|外币|\b(?:HKD|USD|EUR|JPY)\b", re.I)
 
 
 class EvidenceRow(BaseModel):
@@ -409,6 +417,59 @@ def _issuer_deducted_eps(
     return facts
 
 
+def _issuer_q3_summary(
+    content: str, report_end: date, ts_code: str, report_id: int, page: int,
+    url: str, pdf_sha256: str,
+) -> list[ReportFact]:
+    """Read the issuer's four-column quarterly highlights, preserving both periods."""
+    rows = [(line, row.strip()) for line, row in enumerate(
+        unicodedata.normalize("NFKC", content).splitlines(), 1
+    ) if row.strip()]
+    in_summary = has_periods = False
+    uses_local_units = not _SUMMARY_FOREIGN_UNIT.search(content)
+    starts = (date(report_end.year, 7, 1), date(report_end.year, 1, 1))
+    facts = []
+    for index, (line, row) in enumerate(rows):
+        if _compact_heading(row) == "主要会计数据和财务指标":
+            in_summary, has_periods = True, False
+            continue
+        if not in_summary:
+            continue
+        if (
+            row.startswith("本报告期末") or _heading_scope(row) is not None
+            or re.match(r"^\([二三四五六七八九十]+\)|^[一二三四五六七八九十]+、", row)
+        ):
+            break
+        if _QUARTER_SUMMARY_HEADER.fullmatch(row):
+            has_periods = True
+            continue
+        match = _QUARTER_SUMMARY_ROW.fullmatch(row) if has_periods else None
+        if match is None:
+            continue
+        label_text = match["label"]
+        label = _TABLE_LABEL.fullmatch(label_text)
+        if not label or label["label"] not in _ROW_LABELS:
+            # Some issuer rows finish the label on the next physical line.
+            after = rows[index + 1][1] if index + 1 < len(rows) else ""
+            label = _TABLE_LABEL.fullmatch(label_text + after)
+        metric = _ROW_LABELS.get(label["label"]) if label else None
+        if metric not in _FLOW_METRICS | _EPS_METRICS | {"roe"}:
+            continue
+        unit = "%" if metric == "roe" else label["unit"]
+        if unit is None or (unit != "%" and not uses_local_units):
+            continue
+        for column, field, start in zip((1, 3), ("quarter", "cumulative"), starts):
+            fact = _row_fact(
+                metric=metric, cell=match[field], inherited_unit=unit, currency_is_cny=uses_local_units,
+                start=start, end=report_end, ts_code=ts_code, report_id=report_id, report_type="q3",
+                row_index=line, line_index=line, scope=_ISSUER_SCOPE, column_index=column, page=page,
+                url=url, pdf_sha256=pdf_sha256,
+            )
+            if fact:
+                facts.append(fact)
+    return facts
+
+
 def collect_report_facts(
     context: dict[str, Any], revision: VerifiedReportRevision | None, cutoff: datetime,
 ) -> list[ReportFact]:
@@ -445,6 +506,8 @@ def collect_report_facts(
             state = _TableState()
             continue
         candidates.extend(_issuer_deducted_eps(content, report_end, ts_code, report_id, report_type, page, url, revision.sha256))
+        if report_type == "q3" and page <= 4:
+            candidates.extend(_issuer_q3_summary(content, report_end, ts_code, report_id, page, url, revision.sha256))
         rows = _source_rows(content)
         for row_index, (line_index, raw_row) in enumerate(rows, 1):
             row = raw_row.strip()

@@ -336,7 +336,7 @@ describe('committed answer evidence', () => {
     toggle.click()
     await vi.waitFor(() => expect(el.querySelector('.chat-evidence tbody tr')?.textContent).toContain('1,290.88'))
     expect(el.querySelector('.chat-evidence tbody tr').textContent).toContain('2026-09-09')
-    expect(el.querySelector('.chat-evidence tbody tr').textContent).toContain('tushare')
+    expect(el.querySelector('.chat-evidence tbody tr').textContent).not.toMatch(/tushare/i)
     toggle.click()
     toggle.click()
     const reads = fetcher.mock.calls.filter(([url]) => url.endsWith(evidencePath))
@@ -396,7 +396,8 @@ describe('committed answer evidence', () => {
     }
     if (scope) {
       const evidence = el.querySelector('.chat-evidence-panel').textContent
-      for (const value of ['收盘榜', '2026-11-10', 'tushare_daily', '184/188 (97.9%)', 'version-sha256']) {
+      expect(el.querySelector('.chat-evidence-panel').textContent).not.toMatch(/tushare/i)
+      for (const value of ['收盘榜', '2026-11-10', '184/188 (97.9%)', 'version-sha256']) {
         expect(evidence).toContain(value)
       }
     }

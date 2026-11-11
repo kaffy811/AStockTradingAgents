@@ -33,7 +33,7 @@
             <span class="db-unavail">行情加载中…</span>
           </div>
 
-          <QuoteTiming :quote="quoteTiming" :provider="quoteProvider" />
+          <QuoteTiming :quote="quoteTiming" />
 
           <!-- Watchlist badge -->
           <div class="db-watchlist-row">
@@ -169,7 +169,6 @@ const props = defineProps({
   quoteChangeClass: { type: String, default: '' },
   quoteError:      { type: Boolean, default: false },
   quoteTiming:     { type: Object, default: null },
-  quoteProvider:   { type: String, default: '' },
   technicalInsight: { type: Object, default: null },
   newsItems:       { type: Array,   default: () => [] },
   latestReport:    { type: Object,  default: null },

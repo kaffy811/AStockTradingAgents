@@ -24,7 +24,7 @@ from app.services.report_pdf_storage import report_pdf_roots
 from app.services.report_period import canonical_report_type
 
 log = logging.getLogger(__name__)
-EXTRACTION_VERSION = f"pypdf-{pypdf_version}-layout-cell-v2"
+EXTRACTION_VERSION = f"pypdf-{pypdf_version}-layout-cell-v3"
 _MAX_PDF_BYTES = 80 * 1024 * 1024
 _MAX_PAGES = 16
 _COVER_TYPES = {

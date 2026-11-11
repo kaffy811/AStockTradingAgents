@@ -103,7 +103,7 @@ async def _report_answer(
     monkeypatch, samples: dict, question: str, draft: str | None, *,
     injected: bool = False, empty: bool = False, timeout: bool = False, expect_model: bool = True,
 ) -> dict:
-    from app.llm.deepseek_client import DeepSeekClient
+    from app.llm import report_fact_selector
 
     ref = samples["verification"]["official_financial_crosscheck"]["h1"]
     report = ReportDocument(
@@ -144,7 +144,7 @@ async def _report_answer(
         return json.dumps({"answer": draft, "data_limitations": [draft], "source_chunks": [{"content": draft}]})
 
     model = AsyncMock(side_effect=complete)
-    monkeypatch.setattr(DeepSeekClient, "achat_flash", model)
+    monkeypatch.setattr(report_fact_selector, "select_report_fact_draft", model)
     monkeypatch.setattr(copilot, "_cache_set_json", AsyncMock())
     result = await copilot.ReportChatCopilotAgent().chat(
         market="CN", symbol="600519", question=question, db=ReportRows(report), force_refresh=True, use_memory=False,

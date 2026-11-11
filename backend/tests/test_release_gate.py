@@ -149,7 +149,8 @@ def candidate(tmp_path):
     )
     release = gate.Release(manifest, tmp_path / "manifest.json", state_dir=tmp_path / "state")
     release.service_hashes = Mock(return_value={"candidate-api": "a" * 64, "frontend": "b" * 64})
-    release.runtime_environment = Mock(return_value={"DATABASE_URL": "fixture-db", "DEPLOYMENT_RELEASE_ID": "candidate"})
+    release.runtime_environment = Mock(return_value={"DATABASE_URL": "fixture-db", "DEPLOYMENT_RELEASE_ID": "candidate",
+                                                     "LLM_PROVIDER": "deepseek"})
     return release
 
 
@@ -303,16 +304,20 @@ def test_cutover_and_rollback_check_public_independently(monkeypatch, candidate,
     assert events.index(("evidence", m.previous_url, m.previous_id)) < events.index("PROXY_SWITCH_FAILED")
 
 
-@pytest.mark.parametrize("wrong_report", [False, True])
-def test_auth_smoke_checks_exact_account_round_trip_and_report_evidence(monkeypatch, candidate, wrong_report):
+@pytest.mark.parametrize("fault", [None, "wrong_report", "wrong_period", "rag_disabled", "diagnostic_open"])
+def test_auth_smoke_checks_exact_account_round_trip_and_report_evidence(monkeypatch, candidate, fault):
     from dataclasses import replace
 
-    m = replace(candidate.m, report_fixture={"symbol": "600519.SH", "report_id": 42, "question": "2025年半年报ROE"})
+    m = replace(candidate.m, gemini_model="gemini-3.8-flash", report_fixture={
+        "symbol": "600519.SH", "report_id": 42, "question": "2025年半年报ROE", "period_end": "2025-06-30",
+    })
     sid, aid = str(uuid4()), str(uuid4())
     key = None
+    report_nonce = None
+    request_id = uuid4().hex
 
     def call(origin, path, *, body=None, token=None, **kwargs):
-        nonlocal key
+        nonlocal key, report_nonce
         assert origin == m.candidate_url
         if path == "/auth/google/config":
             return {"enabled": True, "client_id": "fixture", "nonce": "challenge"}
@@ -320,10 +325,13 @@ def test_auth_smoke_checks_exact_account_round_trip_and_report_evidence(monkeypa
             assert body == {"credential": "signed.google.token"}
             return {"access_token": "verified"}
         if path == "/health/ready":
-            return {"report_rag_enabled": True}
+            return {"report_rag_enabled": fault != "rag_disabled"}
         assert token == "verified"
         if path == "/auth/me":
             return {"id": m.smoke_user_id, "is_active": True, "is_admin": False}
+        if path in {"/llm/test", "/llm/test-pro"}:
+            assert kwargs["expected_status"] == 403
+            return {} if fault == "diagnostic_open" else {"detail": "Admin access required"}
         if path == "/localization/english":
             return {"translations": [None], "results": [
                 {"status": "failed", "text": None, "error_code": "TRANSLATION_DISABLED", "retryable": False},
@@ -340,9 +348,15 @@ def test_auth_smoke_checks_exact_account_round_trip_and_report_evidence(monkeypa
             return {"message_id": aid, "answer_sha256": "a" * 64, "payload_sha256": "b" * 64,
                     "payload": {"scope": {"symbol": "600519"}, "facts": [{"value": "1.00"}]}}
         assert path == "/stock/600519.SH/report-chat" and body["report_id"] == 42
-        return {"answer": "ROE", "report_facts": [{"ts_code": "600519.SH", "evidence": [
-            {"report_id": 43 if wrong_report else 42},
-        ]}]}
+        assert body["force_refresh"] is True and body["use_memory"] is False
+        assert gate.re.fullmatch(r"[a-f0-9]{32}", kwargs["smoke_nonce"])
+        report_nonce = kwargs["smoke_nonce"]
+        return {"answer": "ROE", "request_id": request_id, "claim_ids": ["a" * 64],
+                "numeric_validation": {"valid": True}, "report_facts": [{
+                    "fact_id": "a" * 64, "ts_code": "600519.SH",
+                    "period_end": "2025-03-31" if fault == "wrong_period" else "2025-06-30",
+                    "evidence": [{"report_id": 43 if fault == "wrong_report" else 42, "period_end": "2025-06-30"}],
+                }]}
 
     def credential(args, *, env, **kwargs):
         assert args == [m.credential_hook]
@@ -351,11 +365,35 @@ def test_auth_smoke_checks_exact_account_round_trip_and_report_evidence(monkeypa
 
     candidate.probe.request = Mock(side_effect=call)
     monkeypatch.setattr(gate, "run", credential)
-    if wrong_report:
-        with pytest.raises(gate.GateError, match="REPORT_SMOKE_EVIDENCE_REQUIRED"):
+    expected = {"wrong_report": "REPORT_SMOKE_EVIDENCE_REQUIRED", "wrong_period": "GEMINI_REPORT_EVIDENCE_UNVERIFIED",
+                "rag_disabled": "GEMINI_REPORT_RAG_REQUIRED", "diagnostic_open": "DIAGNOSTIC_AUTHORIZATION_UNVERIFIED"}
+    if fault:
+        with pytest.raises(gate.GateError, match=expected[fault]):
             gate.auth_smoke(candidate.probe, m)
     else:
-        assert gate.auth_smoke(candidate.probe, m).assistant_id == aid
+        smoke = gate.auth_smoke(candidate.probe, m)
+        assert (smoke.assistant_id, smoke.report_request_id, smoke.report_nonce) == (aid, request_id, report_nonce)
+
+
+def test_gemini_release_requires_config_and_exact_receipt(candidate):
+    from dataclasses import replace
+
+    with pytest.raises(gate.GateError, match="GEMINI_SMOKE_FIXTURE_REQUIRED"):
+        candidate.check_model_configuration({"LLM_PROVIDER": "gemini"})
+    candidate.m = replace(candidate.m, gemini_model="gemini-3.8-flash", report_fixture={"report_id": 42})
+    with pytest.raises(gate.GateError, match="GEMINI_RUNTIME_CONFIG_MISMATCH"):
+        candidate.check_model_configuration({"LLM_PROVIDER": "gemini", "ENABLE_REPORT_RAG": "false"})
+    env = {"LLM_PROVIDER": "gemini", "GEMINI_API_KEY": "fixture", "ENABLE_REPORT_RAG": "true"}
+    with pytest.raises(gate.GateError, match="GEMINI_RUNTIME_CONFIG_MISMATCH"):
+        candidate.check_model_configuration({**env, "ENABLE_REPORT_CHAT_RATE_LIMIT": "false"})
+    candidate.check_model_configuration(env)
+    smoke = gate.SmokeResult("token", "session", "key", "answer", "hash", "payload", uuid4().hex, uuid4().hex)
+    candidate.command = Mock(return_value="GEMINI_COLD_CALL_UNVERIFIED")
+    with pytest.raises(gate.GateError, match="GEMINI_COLD_CALL_UNVERIFIED"):
+        candidate.verify_model_receipt(smoke)
+    command = candidate.command.call_args.args[0]
+    assert command[:3] == ["exec", "-T", "candidate-api"]
+    assert all(arg in command for arg in (candidate.m.commit, candidate.m.backend_image, smoke.report_nonce, smoke.report_request_id))
 
 
 @pytest.mark.parametrize("failure", ["candidate_start", "authentication", "migration_reply_lost"])

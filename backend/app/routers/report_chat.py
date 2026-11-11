@@ -35,6 +35,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import uuid
+from datetime import datetime, timezone
 
 from app.core.database import get_db
 from app.core.runtime_reliability import AuthPrincipal
@@ -243,6 +244,30 @@ def _rate_limit_headers(rl_result) -> dict:
 
 # ── Endpoint ──────────────────────────────────────────────────────────────────
 
+@report_chat_router.get("/stock/{code}/report-chat/status")
+async def report_chat_status(
+    code: str,
+    db: AsyncSession = Depends(get_db),
+    user: AuthPrincipal = Depends(get_current_user),
+) -> JSONResponse:
+    """Read the latest report's index state without generating an answer."""
+    from app.services.report_chat_status import get_report_chat_status
+
+    try:
+        market, symbol = _parse_code(code)
+    except ValueError:
+        return JSONResponse({"status": "unsupported"}, status_code=422)
+    if market != "CN":
+        return JSONResponse({"status": "unsupported"})
+    try:
+        async with asyncio.timeout(3):
+            result = await get_report_chat_status(db, symbol, datetime.now(timezone.utc))
+    except Exception as exc:
+        log.warning("report_chat_status_unavailable error_class=%s", type(exc).__name__)
+        return JSONResponse({"status": "unavailable"}, status_code=503)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
 @report_chat_router.post(
     "/stock/{code}/report-chat",
     summary="问财报 — 基于公开财报的 Q&A",
@@ -274,7 +299,8 @@ async def report_chat(
 
     session_id = scoped_report_session(str(user.id), body.session_id)
 
-    request_id = str(uuid.uuid4())[:8]
+    request_id = uuid.uuid4().hex
+    smoke_nonce = request.headers.get("X-Release-Smoke-Nonce", "")
     from app.services.report_analysis_trace_service import (
         ReportAnalysisTraceRecorder,
         final_response_audit_payload,
@@ -287,6 +313,7 @@ async def report_chat(
     await trace.start("S0", {
         "request_id": request_id, "question": body.question, "force_refresh": body.force_refresh,
         "report_id": body.report_id, "years": body.years, "top_k": body.top_k,
+        "release_smoke_nonce": smoke_nonce if re.fullmatch(r"[a-f0-9]{32}", smoke_nonce) else None,
     })
     await trace.finish("S0", payload={"request_accepted": True})
 

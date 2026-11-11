@@ -151,7 +151,7 @@
       </p>
       <p class="cv2-fusion-citation-excerpt">{{ selectedCitation.official_excerpt }}</p>
       <a v-if="selectedCitation.source_trace_json?.official?.source_url" :href="selectedCitation.source_trace_json.official.source_url" target="_blank" rel="noopener noreferrer">
-        CNINFO PDF
+        查看原文
       </a>
       <details class="cv2-fusion-trace">
         <summary>Source Trace</summary>
