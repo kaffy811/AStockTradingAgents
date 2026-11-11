@@ -8,12 +8,16 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
 from pypdf import PdfWriter
 from pypdf.generic import (
     ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject, TextStringObject,
 )
 
 from app.agent import report_chat_cache, report_chat_copilot_agent as copilot
+from app.core.database import get_db
+from app.routers.report_discovery import router as report_discovery_router
 from app.services.report_fact_publication import CONTRACT, collect_report_facts, select_report_facts
 from app.services.report_rag_service import ReportRagService
 from app.services.verified_report_revision import EXTRACTION_VERSION, load_verified_report
@@ -167,6 +171,43 @@ async def test_cached_claim_id_is_invalidated_when_same_url_gets_new_revision(or
     assert fact["value"] == "13119061032.33" and fact["fact_id"] != old["fact_id"]
     assert not result["cache_meta"]["hit"] and "888.88" not in json.dumps(result, ensure_ascii=False)
     assert fixture.model.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_pdf_evidence_replays_original_bytes_after_same_url_revision(original_pipeline, tmp_path) -> None:
+    fixture = original_pipeline
+    older = (await _chat(fixture))["report_facts"][0]["evidence"][0]
+    old_bytes = fixture.path.read_bytes()
+    fixture.install([*_CASHFLOW[:-1], "| 经营活动现金流量净额 | 13119061032.33 | 36621833812.63 |"])
+    newer = (await _chat(fixture))["report_facts"][0]["evidence"][0]
+    new_bytes = fixture.path.read_bytes()
+    assert older["pdf_url"] == newer["pdf_url"] and older["pdf_sha256"] != newer["pdf_sha256"]
+
+    application = FastAPI()
+    application.include_router(report_discovery_router)
+    application.dependency_overrides[get_db] = lambda: ReportRows(fixture.doc)
+    report_id = fixture.doc.id
+    archive = tmp_path / ".report-evidence" / str(report_id)
+    legacy = tmp_path / f"report_{report_id}_{older['pdf_sha256'][:16]}.pdf"
+    fixture.path.unlink()
+    async with AsyncClient(transport=ASGITransport(app=application), base_url="http://test") as client:
+        path = f"/api/v1/stocks/CN/600519/reports/{report_id}/pdf"
+        for evidence, original in ((older, old_bytes), (newer, new_bytes)):
+            response = await client.get(f"{path}/{evidence['pdf_sha256']}.pdf")
+            assert response.status_code == 200 and response.content == original
+            assert response.headers["content-type"] == "application/pdf"
+            assert response.headers["x-content-type-options"] == "nosniff"
+            assert "location" not in response.headers
+        wrong_stock = await client.get(f"{path.replace('600519', '002428')}/{older['pdf_sha256']}.pdf")
+        assert wrong_stock.status_code == 404
+        old_archive = archive / f"{older['pdf_sha256']}.pdf"
+        old_archive.write_bytes(new_bytes)
+        missing = await client.get(f"{path}/{older['pdf_sha256']}.pdf", follow_redirects=False)
+        assert missing.status_code == 404 and missing.headers["cache-control"] == "no-store"
+        assert "location" not in missing.headers
+        legacy.write_bytes(old_bytes)
+        recovered = await client.get(f"{path}/{older['pdf_sha256']}.pdf")
+        assert recovered.status_code == 200 and recovered.content == old_bytes
 
 
 @pytest.mark.asyncio

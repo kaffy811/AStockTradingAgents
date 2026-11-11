@@ -75,7 +75,17 @@
             <td v-text="fact.display_value ?? fact.canonical_value ?? fact.value ?? '—'"></td>
             <td v-text="(fact.display_value != null ? fact.display_unit ?? fact.unit : fact.unit) || '—'"></td>
             <td v-text="fact.report_period || fact.period_end || fact.as_of || fact.period || fact.available_at || '—'"></td>
-            <td v-text="reportReference(fact)"></td>
+            <td>
+              <ul v-if="fact.evidence?.some(row => evidenceLink(fact, row))" class="chat-evidence-report-links">
+                <li v-for="row in fact.evidence" :key="row.evidence_id">
+                  <a v-if="evidenceLink(fact, row)" :href="evidenceLink(fact, row)" target="_blank" rel="noopener noreferrer">
+                    {{ t('chat_evidence_report_page', { id: row.report_id, page: row.page_start }) }}
+                  </a>
+                  <span v-else>{{ t('chat_evidence_unavailable') }}</span>
+                </li>
+              </ul>
+              <span v-else>{{ reportReference(fact) }}</span>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -87,6 +97,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { getChatMessageEvidence } from '../../api/chat.js'
 import { useI18n } from '../../utils/i18n.js'
+import { reportEvidenceLink } from '../../utils/publicResearchText.js'
 
 const props = defineProps({
   sessionId: { type: String, required: true },
@@ -129,6 +140,10 @@ function reportReference(fact) {
       : t('chat_evidence_report_page', { id: row.report_id, page: row.page_start }),
   )
   return [...new Set(references)].join(' / ') || t('chat_evidence_official_report')
+}
+
+function evidenceLink(fact, row) {
+  return reportEvidenceLink(row, fact.ts_code)
 }
 
 function toggle() {
@@ -197,6 +212,7 @@ onBeforeUnmount(() => {
 }
 .chat-evidence-panel p { margin: 4px 0; color: var(--muted); }
 .chat-evidence-version { overflow-wrap: anywhere; }
+.chat-evidence-report-links { list-style: none; margin: 0; padding: 0; }
 .chat-evidence-panel table { width: 100%; border-collapse: collapse; }
 .chat-evidence-panel th,
 .chat-evidence-panel td {

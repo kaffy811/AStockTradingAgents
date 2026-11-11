@@ -23,7 +23,7 @@ import unicodedata
 from datetime import datetime, timezone
 from typing import Any
 
-from app.agent.report_context import latest_memory_report_id, resolve_report_selection
+from app.agent.report_context import resolve_report_selection
 
 from app.core.request_deadline import remaining_seconds, request_deadline
 from app.services.research_availability import (
@@ -32,8 +32,8 @@ from app.services.research_availability import (
 )
 
 from app.services.report_fact_publication import (
-    CONTRACT, collect_report_facts, official_report_url, publish_report_answer, requested_metrics,
-    requested_quarter, select_report_facts,
+    CONTRACT, EvidenceRow, collect_report_facts, conflicting_fact_periods, official_report_url,
+    publish_report_answer, requested_metrics, requested_quarter, select_report_facts, select_undisclosed_cashflow_cell,
 )
 from app.services.report_period import parse_report_period
 from app.services.verified_report_revision import load_verified_report, report_page_locators
@@ -1018,7 +1018,7 @@ class ReportChatCopilotAgent:
             read_cache, write_cache, _empty_cache_meta,
         )
         from app.agent.report_chat_session_memory import (
-            load_memory, append_turn, memory_meta_dict,
+            load_latest_report_id, load_memory, append_turn, memory_meta_dict,
         )
 
         errors: list[str] = []
@@ -1077,6 +1077,12 @@ class ReportChatCopilotAgent:
 
 
         period = parse_report_period(request_question, years=years, report_types=report_types, report_id=report_id)
+        if conflicting_fact_periods(request_question):
+            code = "REPORT_PERIOD_CONFLICT"
+            return {**_make_error_result(errors=[code], partial=True),
+                    "answer": "问题包含多个财务期间或口径，请分别询问单季和累计。",
+                    "data_limitations": [], "report_facts": [], "claim_ids": [],
+                    "status": "clarification_required", "error_code": code}
 
         # ── 0b. Detect prompt injection ───────────────────────────────────────
         injection_detected = _detect_prompt_injection(question)
@@ -1149,17 +1155,6 @@ class ReportChatCopilotAgent:
                     "status": "rejected", "error_code": "SECURITY_CODE_UNCONFIRMED"}
         ts_code = ts_code or _ts_code_for(market, symbol)
 
-        # ── 3. Load session memory before report selection/cache ─────────────
-        memory_turns: list[dict] = []
-        memory_context_used = False
-
-        if use_memory and session_id:
-            try:
-                memory_turns = await load_memory(session_id, ts_code)
-            except Exception as e:
-                log.debug("Session memory load failed: %s", e)
-                memory_turns = []
-
         # ── 4. Resolve report selection ──────────────────────────────────────
         if trace_recorder is not None:
             await trace_recorder.start("S1", {
@@ -1167,7 +1162,11 @@ class ReportChatCopilotAgent:
                 "report_types": report_types, "years": years,
             })
         await _emit_report_stage(event_callback, phase="report_selection", title="正在定位报告")
-        memory_report_id = latest_memory_report_id(memory_turns)
+        memory_report_id = None
+        if use_memory and session_id and not (
+            period.conflict or period.report_id or period.year or period.allowed_years or period.report_type
+        ):
+            memory_report_id = await load_latest_report_id(session_id, ts_code)
         selection_key = _selection_cache_key(
             ts_code=ts_code,
             normalized_question=normalized_question,
@@ -1203,7 +1202,7 @@ class ReportChatCopilotAgent:
                         report_id=report_id,
                         report_types=report_types,
                         years=years,
-                        memory_turns=memory_turns,
+                        **({"memory_report_id": memory_report_id} if memory_report_id is not None else {}),
                         **({"ts_code": ts_code} if confirmed_ts_code is not None else {}),
                     ),
                     timeout=_REPORT_SELECTION_TIMEOUT_SECONDS,
@@ -1240,7 +1239,7 @@ class ReportChatCopilotAgent:
                 "errors": ["report_selection_failed"],
                 "partial": True,
                 "cache_meta": _empty_cache_meta(),
-                "memory_meta": memory_meta_dict(session_id, len(memory_turns), False),
+                "memory_meta": memory_meta_dict(session_id, 0, False),
                 "safety_meta": safety_meta,
             }
 
@@ -1248,7 +1247,14 @@ class ReportChatCopilotAgent:
             if trace_recorder is not None:
                 await trace_recorder.finish("S1", status="failed", error_code=str(selection.selection_reason),
                                             output_data=selection.metadata())
+            selection_error = {
+                "explicit_period_conflict": "REPORT_PERIOD_CONFLICT",
+                "explicit_report_period_mismatch": "REPORT_PERIOD_CONFLICT",
+                "explicit_report_id_mismatch": "REPORT_SECURITY_CONFLICT",
+                "explicit_report_id_not_found": "REPORT_SELECTION_NOT_FOUND",
+            }.get(selection.selection_reason)
             return {
+                **({"error_code": selection_error} if selection_error else {}),
                 "answer": selection.error or "无法确定本次要使用的财报。",
                 "source_chunks": [],
                 "review_audit": {},
@@ -1261,7 +1267,7 @@ class ReportChatCopilotAgent:
                 "partial": True,
                 "cache_meta": _empty_cache_meta(),
                 "memory_meta": {
-                    **memory_meta_dict(session_id, len(memory_turns), False),
+                    **memory_meta_dict(session_id, 0, False),
                     "report_context": selection.metadata(),
                 },
                 "safety_meta": safety_meta,
@@ -1280,6 +1286,7 @@ class ReportChatCopilotAgent:
                         "answer": "该报告尚未到可验证披露时间，本次未引用其内容。",
                         "status": "rejected", "error_code": code}
 
+        memory_turns = await load_memory(session_id, ts_code, selected_report_id) if use_memory and session_id else []
         perf_meta["report_id"] = selected_report_id
         perf_meta["report_year"] = selection.report_year
         perf_meta["report_context"] = report_context
@@ -1474,7 +1481,8 @@ class ReportChatCopilotAgent:
         # Report analysis has one publication path. Neither model prose nor
         # retrieved text can populate response fields, caches or memory.
         revision = await load_verified_report(db, report_context, chunks)
-        candidates = collect_report_facts(report_context, revision, analysis_as_of)
+        undisclosed: list[EvidenceRow] = []
+        candidates = collect_report_facts(report_context, revision, analysis_as_of, undisclosed=undisclosed)
         facts = select_report_facts(request_question, report_context, candidates)
         if (
             requested_quarter(request_question) == 2
@@ -1595,11 +1603,15 @@ class ReportChatCopilotAgent:
         elif trace_recorder is not None:
             await trace_recorder.skip("S6", "FINAL_ANSWER_CACHE_HIT" if cache_hit else "NO_VERIFIED_REPORT_FACTS")
 
+        undisclosed_cell = None if facts else select_undisclosed_cashflow_cell(request_question, undisclosed, candidates)
         if not facts:
-            error_code = "NO_VERIFIED_REPORT_FACTS" if chunks else "NO_REPORT_EVIDENCE"
+            error_code = ("REPORT_CELL_NOT_DISCLOSED" if undisclosed_cell else
+                          "NO_VERIFIED_REPORT_FACTS" if chunks else "NO_REPORT_EVIDENCE")
         if not reason and (errors or rag_result.get("partial")):
             reason = "报告检索仅覆盖部分资料。"
-        publication = publish_report_answer(facts, draft=draft, reason=reason, expected_metrics=metrics)
+        publication = publish_report_answer(
+            facts, draft=draft, reason=reason, expected_metrics=metrics, undisclosed_cell=undisclosed_cell,
+        )
         validation = publication["numeric_validation"]
         if not validation["valid"] and error_code is None:
             error_code = "REPORT_CLAIMS_UNVERIFIED"
@@ -1643,7 +1655,7 @@ class ReportChatCopilotAgent:
                 )
         if use_memory and session_id and not result["partial"]:
             await append_turn(
-                session_id=session_id, ts_code=ts_code, question=normalized_question,
+                session_id=session_id, ts_code=ts_code, report_id=selected_report_id, question=normalized_question,
                 answer=result["answer"], metadata={"report_context": report_context},
             )
         return result

@@ -79,18 +79,6 @@ def parse_explicit_report_type(text: str, report_types: list[str] | None = None)
     return parse_report_period(text, report_types=report_types).report_type
 
 
-def latest_memory_report_id(memory_turns: list[dict] | None) -> int | None:
-    for turn in reversed(memory_turns or []):
-        meta = turn.get("report_context") or turn.get("metadata") or {}
-        report_id = meta.get("report_id") if isinstance(meta, dict) else None
-        try:
-            if report_id is not None:
-                return int(report_id)
-        except (TypeError, ValueError):
-            continue
-    return None
-
-
 def _ts_code_for(market: str, symbol: str) -> str:
     if "." in symbol:
         return symbol.upper()
@@ -177,6 +165,16 @@ def _scalars_to_formal_doc(scalars: Any, period: ReportPeriod, ts_code: str) -> 
                  and _is_formal_doc_for_question(doc, period)), None)
 
 
+async def list_report_selections(db: Any, *, market: str, symbol: str) -> list[ReportSelection]:
+    period = parse_report_period("")
+    result = await db.scalars(_formal_stmt(_ts_code_for(market, symbol)).order_by(
+        ReportDocument.period_end.desc().nullslast(), ReportDocument.disclosure_date.desc().nullslast(),
+        ReportDocument.id.desc(),
+    ).limit(50))
+    return [_from_doc(doc, market=market, symbol=symbol, reason="available_reports")
+            for doc in result if _is_formal_doc_for_question(doc, period)]
+
+
 async def resolve_report_selection(
     *,
     db: Any,
@@ -188,7 +186,7 @@ async def resolve_report_selection(
     report_id: int | None = None,
     report_types: list[str] | None = None,
     years: list[int] | None = None,
-    memory_turns: list[dict] | None = None,
+    memory_report_id: int | None = None,
 ) -> ReportSelection:
     if not symbol:
         return _empty_selection(
@@ -210,7 +208,6 @@ async def resolve_report_selection(
     market = market.upper()
     ts_code = ts_code or _ts_code_for(market, symbol)
     period = parse_report_period(question, years=years, report_types=report_types, report_id=report_id)
-    memory_report_id = latest_memory_report_id(memory_turns)
     if period.conflict:
         return _empty_selection(
             market=market, symbol=symbol, stock_name=stock_name,
@@ -275,7 +272,7 @@ async def resolve_report_selection(
     if memory_report_id is not None:
         result = await db.execute(select(ReportDocument).where(ReportDocument.id == int(memory_report_id)))
         doc = result.scalars().first()
-        if doc is not None and doc.ts_code == ts_code:
+        if doc is not None and doc.ts_code == ts_code and _is_formal_doc_for_question(doc, period):
             return _from_doc(doc, market=market, symbol=symbol, stock_name=stock_name, reason="session_report_id")
 
     stmt = _formal_stmt(ts_code).order_by(

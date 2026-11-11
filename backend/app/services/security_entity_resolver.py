@@ -327,6 +327,23 @@ class SecurityEntityResolver:
     _ALIAS_MIN_CANDIDATES = 2
     _ALIAS_MAX_MATCHES = 8
 
+    async def resolve_cn_name_mentions(self, db: AsyncSession | None, text: str) -> set[str] | None:
+        """Return exact A-share name mentions, preserving distinct securities sharing a name."""
+        rows = await self._load_index(db, "CN")
+        if not rows:
+            return None
+        normalized = normalize_security_text(text)
+        matches = self._continuous_name_matches(self._compile_index(rows)["name_trie"], normalized, all_positions=True)
+        names = [
+            (row["ts_code"], start, start + length) for row, length, start in matches
+            if length >= 2 and not normalized[start:start + length].isdigit()
+            and normalized[start:start + length] not in self._ALIAS_STOPWORDS
+        ]
+        return {
+            code for code, start, end in names
+            if not any(left <= start and end <= right and right - left > end - start for _, left, right in names)
+        }
+
     async def resolve_short_alias_candidates(
         self,
         db: AsyncSession | None,
@@ -807,9 +824,11 @@ class SecurityEntityResolver:
         self._compiled_indexes[checksum] = compiled
         return compiled
 
-    def _continuous_name_matches(self, trie: dict[str, Any], normalized_text: str) -> list[tuple[dict[str, Any], int, int]]:
+    def _continuous_name_matches(
+        self, trie: dict[str, Any], normalized_text: str, *, all_positions: bool = False,
+    ) -> list[tuple[dict[str, Any], int, int]]:
         matches: list[tuple[dict[str, Any], int, int]] = []
-        seen: set[tuple[str, str]] = set()
+        seen: set[tuple[str, str, int]] = set()
         if not normalized_text or not trie:
             return matches
         for start in range(len(normalized_text)):
@@ -824,7 +843,7 @@ class SecurityEntityResolver:
                     best_rows = node["_rows"]
                     best_len = pos - start + 1
             for row in best_rows:
-                key = (row.get("market", ""), row.get("symbol", ""))
+                key = (row.get("market", ""), row.get("symbol", ""), start if all_positions else 0)
                 if key in seen:
                     continue
                 seen.add(key)

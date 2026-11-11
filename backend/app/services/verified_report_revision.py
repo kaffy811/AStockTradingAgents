@@ -2,16 +2,11 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import hmac
 import io
 import logging
-import os
 import re
-import stat
 import unicodedata
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -20,12 +15,11 @@ from sqlalchemy import select
 
 from app.core.request_deadline import remaining_seconds
 from app.models.report_document import ReportDocument
-from app.services.report_pdf_storage import report_pdf_roots
+from app.services.report_pdf_storage import archive_verified_pdf, read_verified_pdf
 from app.services.report_period import canonical_report_type
 
 log = logging.getLogger(__name__)
 EXTRACTION_VERSION = f"pypdf-{pypdf_version}-layout-cell-v3"
-_MAX_PDF_BYTES = 80 * 1024 * 1024
 _MAX_PAGES = 16
 _COVER_TYPES = {
     "annual": r"年度报告",
@@ -78,19 +72,8 @@ def _read_pdf_revision(
     path: str, expected_hash: str, report_id: int, ts_code: str, year: int,
     report_type: str, source_url: str, page_numbers: list[int],
 ) -> VerifiedReportRevision | None:
-    path_obj = Path(path).resolve(strict=True)
-    if path_obj.suffix.lower() != ".pdf" or not any(path_obj.is_relative_to(root) for root in report_pdf_roots()):
-        return None
-    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
-    with os.fdopen(fd, "rb") as source:
-        info = os.fstat(source.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_PDF_BYTES:
-            return None
-        content = source.read(_MAX_PDF_BYTES + 1)
-    if (
-        len(content) > _MAX_PDF_BYTES or not content.startswith(b"%PDF-")
-        or not hmac.compare_digest(hashlib.sha256(content).hexdigest(), expected_hash)
-    ):
+    content = read_verified_pdf(path, expected_hash)
+    if content is None:
         return None
 
     reader = PdfReader(io.BytesIO(content))
@@ -109,6 +92,7 @@ def _read_pdf_revision(
         (number, cover if number == 1 else reader.pages[number - 1].extract_text(extraction_mode="layout") or "")
         for number in page_numbers if number <= len(reader.pages)
     )
+    archive_verified_pdf(path, report_id, expected_hash, content)
     return VerifiedReportRevision(report_id, ts_code, expected_hash, source_url, pages)
 
 

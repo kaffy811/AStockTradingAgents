@@ -29,7 +29,7 @@ import re
 import hashlib
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -249,8 +249,10 @@ async def report_chat_status(
     code: str,
     db: AsyncSession = Depends(get_db),
     user: AuthPrincipal = Depends(get_current_user),
+    report_id: int | None = Query(None, ge=1),
+    include_reports: bool = False,
 ) -> JSONResponse:
-    """Read the latest report's index state without generating an answer."""
+    """Read index readiness for the requested or latest report without generating an answer."""
     from app.services.report_chat_status import get_report_chat_status
 
     try:
@@ -261,7 +263,9 @@ async def report_chat_status(
         return JSONResponse({"status": "unsupported"})
     try:
         async with asyncio.timeout(3):
-            result = await get_report_chat_status(db, symbol, datetime.now(timezone.utc))
+            result = await get_report_chat_status(
+                db, symbol, datetime.now(timezone.utc), report_id=report_id, include_reports=include_reports,
+            )
     except Exception as exc:
         log.warning("report_chat_status_unavailable error_class=%s", type(exc).__name__)
         return JSONResponse({"status": "unavailable"}, status_code=503)
@@ -319,11 +323,12 @@ async def report_chat(
 
     # ── 1. Parse stock code ───────────────────────────────────────────────────
     security_args: dict[str, str] = {}
-    security_conflict = False
+    security_error = "SECURITY_CODE_UNCONFIRMED"
+    security_message = f"无法解析股票代码 '{code}'，请使用标准格式（如 600519、600519.SH）。"
     try:
         market, symbol = _parse_code(code)
         if market == "CN":
-            from app.services.security_entity_resolver import qualified_cn_codes, security_entity_resolver
+            from app.services.security_entity_resolver import qualified_cn_codes, security_entity_resolver, ts_code_for
 
             bare = _question_cn_references(body.question)
             qualified = qualified_cn_codes(code) | qualified_cn_codes(body.question)
@@ -331,7 +336,9 @@ async def report_chat(
                 item.split(".", 1)[0] != symbol for item in qualified
             )
             if security_conflict:
-                raise ValueError("question and report security do not match")
+                security_error = "REPORT_SECURITY_CONFLICT"
+                security_message = "问题里的证券代码与当前财报页面的证券不同，请切换到对应证券或修改问题。"
+                raise ValueError(security_error)
             if qualified:
                 if len(qualified) != 1 or not next(iter(qualified)).startswith(f"{symbol}."):
                     raise ValueError("question and report security do not match")
@@ -343,22 +350,41 @@ async def report_chat(
                 if entities.get("ambiguity") or len(matches) != 1 or {matches[0].ts_code} != qualified:
                     raise ValueError("security exchange could not be verified")
                 security_args["ts_code"] = matches[0].ts_code
+            expected_code = security_args.get("ts_code") or ts_code_for("CN", symbol)
+            try:
+                named_codes = await asyncio.wait_for(
+                    security_entity_resolver.resolve_cn_name_mentions(db, body.question), timeout=6.0,
+                )
+                if named_codes is None and db is not None:
+                    raise LookupError("security directory empty")
+            except Exception:
+                security_error = "REPORT_SECURITY_DIRECTORY_UNAVAILABLE"
+                security_message = "证券名称暂时无法核验，请稍后重试。"
+                raise
+            if named_codes and named_codes != {expected_code}:
+                security_error = "REPORT_SECURITY_CONFLICT"
+                security_message = "问题中的公司名称与当前证券不一致或指向多家证券，请确认要查询的公司。"
+                raise ValueError(security_error)
+            if not named_codes and re.search(r"股份有限公司|有限责任公司|有限公司", body.question):
+                security_error = "REPORT_SECURITY_UNCONFIRMED"
+                security_message = "无法确认问题中的公司全称，请使用证券简称或完整证券代码。"
+                raise ValueError(security_error)
     except Exception as e:
         log.warning("report_chat parse_error request_id=%s code=%r: %s", request_id, code, e)
         result = {
-            "answer": (
-                "问题里的证券代码与当前财报页面的证券不同，请切换到对应证券或修改问题。"
-                if security_conflict else f"无法解析股票代码 '{code}'，请使用标准格式（如 600519、600519.SH）。"
-            ),
+            "answer": security_message,
             "source_chunks": [],
             "review_audit": {},
             "rag_status": "unavailable",
             "confidence": "low",
             "evidence_used": [],
-            "data_limitations": [f"代码解析失败: {e}"],
+            "data_limitations": [security_message],
             "disclaimer": _CANONICAL_DISCLAIMER,
-            "error_code": "REPORT_SECURITY_CONFLICT" if security_conflict else "SECURITY_CODE_UNCONFIRMED",
-            "errors": ["代码解析失败"],
+            "error_code": security_error,
+            "errors": [security_error],
+            "status": "clarification_required" if security_error in {
+                "REPORT_SECURITY_CONFLICT", "REPORT_SECURITY_UNCONFIRMED",
+            } else "rejected",
             "partial": True,
             "request_id": request_id,
         }
@@ -368,7 +394,7 @@ async def report_chat(
         _audit_result = final_response_audit_payload(result)
         await trace.finish("S8", status="rejected", error_code=result["error_code"], output_data=_audit_result, payload={"final_status": "rejected", "final_response": _audit_result})
         await trace.finalize(result)
-        return _disclaimer_response(result, status_code=422)
+        return _disclaimer_response(result, status_code=503 if security_error == "REPORT_SECURITY_DIRECTORY_UNAVAILABLE" else 422)
 
     # ── 3. Market gate — only CN supported ───────────────────────────────────
     if market != "CN":

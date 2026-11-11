@@ -1,12 +1,12 @@
 """
 app/agent/report_chat_session_memory.py — 问财报会话记忆（Phase 6K）
 
-Storage: Redis LIST, key = cm:{session_id}:{ts_code}
+Storage: Redis LIST per authenticated session, security and report.
 TTL: REPORT_CHAT_MEMORY_TTL_SECONDS (default 3600s / 1 hour)
 Max turns: REPORT_CHAT_MEMORY_MAX_TURNS (default 5)
 
 Rules:
-- Memory is strictly isolated by ts_code — questions about stock A never leak into stock B.
+- The latest-report pointer supports unpinned follow-ups without reading other reports' turns.
 - Each turn stored as JSON: {"q": question, "a": answer_snippet, "ts": unix_timestamp}
 - Answer snippet is truncated to 300 chars to keep Redis memory bounded.
 - On retrieval, turns are ordered oldest→newest (natural list order).
@@ -27,11 +27,11 @@ _ANSWER_SNIPPET_LEN = 300
 _KEY_PREFIX = "cm"  # chat-memory
 
 
-def _mem_key(session_id: str, ts_code: str) -> str:
-    """Deterministic Redis key for this session+stock pair."""
+def _mem_key(session_id: str, ts_code: str, report_id: int | None) -> str:
     # Hash the full server-scoped identifier; never truncate an opaque ID.
     digest = hashlib.sha256(session_id.encode("utf-8")).hexdigest()
-    return f"{_KEY_PREFIX}:v2:{digest}:{ts_code.upper()}"
+    scope = report_id if report_id is not None else "latest-report"
+    return f"{_KEY_PREFIX}:v3:{digest}:{ts_code.upper()}:{scope}"
 
 
 async def _get_redis() -> Any | None:
@@ -67,9 +67,10 @@ def _parse_turn(raw: str | bytes) -> dict | None:
 async def load_memory(
     session_id: str,
     ts_code: str,
+    report_id: int,
 ) -> list[dict]:
     """
-    Return conversation history for (session_id, ts_code), oldest turn first.
+    Return conversation history for the locked report, oldest turn first.
 
     Each item: {"q": str, "a": str, "ts": int}
     Returns [] if Redis unavailable, memory disabled, or no history.
@@ -82,7 +83,7 @@ async def load_memory(
     if redis is None:
         return []
 
-    key = _mem_key(session_id, ts_code)
+    key = _mem_key(session_id, ts_code, report_id)
     try:
         raws = await redis.lrange(key, 0, -1)
         turns = [_parse_turn(r) for r in raws]
@@ -92,15 +93,33 @@ async def load_memory(
         return []
 
 
+async def load_latest_report_id(session_id: str, ts_code: str) -> int | None:
+    from app.core.config import settings
+
+    if not settings.enable_report_chat_memory or not session_id:
+        return None
+    redis = await _get_redis()
+    if redis is None:
+        return None
+    try:
+        value = await redis.get(_mem_key(session_id, ts_code, None))
+        report_id = int(value) if value is not None else 0
+        return report_id if 1 <= report_id <= 2_147_483_647 else None
+    except Exception as exc:
+        log.debug("Report memory pointer unavailable error_class=%s", type(exc).__name__)
+        return None
+
+
 async def append_turn(
     session_id: str,
     ts_code: str,
+    report_id: int,
     question: str,
     answer: str,
     metadata: dict | None = None,
 ) -> bool:
     """
-    Append a new turn to the conversation history for (session_id, ts_code).
+    Append a new turn to the conversation history for the locked report.
 
     Trims the list to REPORT_CHAT_MEMORY_MAX_TURNS after append.
     Refreshes the Redis TTL.
@@ -114,7 +133,7 @@ async def append_turn(
     if redis is None:
         return False
 
-    key = _mem_key(session_id, ts_code)
+    key = _mem_key(session_id, ts_code, report_id)
     max_turns = settings.report_chat_memory_max_turns
     ttl = settings.report_chat_memory_ttl_seconds
 
@@ -125,6 +144,7 @@ async def append_turn(
         # Keep only the last max_turns turns (trim from left if list is longer)
         pipe.ltrim(key, -max_turns, -1)
         pipe.expire(key, ttl)
+        pipe.set(_mem_key(session_id, ts_code, None), report_id, ex=ttl)
         await pipe.execute()
         return True
     except Exception as e:

@@ -12,8 +12,15 @@ REPORT_ID_REFERENCE = re.compile(
 )
 _YEAR = re.compile(r"(?<![0-9.])(20[0-9]{2})(?![0-9.])")
 _DATE = re.compile(
-    r"(?<!\d)(20\d{2})\s*[-/.年]\s*(\d+)\s*[-/.月]\s*(\d+)(?![\d月])"
+    r"(?<!\d)(20\d{2})\s*[-/.年]\s*(\d+)\s*[-/.月]\s*(\d+)(?!\d|\s*月)"
 )
+EXPLICIT_CUMULATIVE_PERIOD = re.compile(
+    r"前\s*(?P<quarters>[一二三四1-4])\s*(?:个\s*)?季(?:度)?"
+    r"|前\s*(?P<months>[三六九]|3|6|9|12)\s*个?月"
+    r"|(?<!\d)1\s*(?:月\s*)?[-—–至到]\s*(?P<end_month>3|6|9|12)\s*月"
+)
+_PERIOD_NUMBER = {"一": 1, "二": 2, "三": 3, "四": 4, "六": 6, "九": 9}
+_TYPE_BY_QUARTER = {1: "q1", 2: "semi", 3: "q3", 4: "annual"}
 _END_BY_TYPE = {"q1": "03-31", "semi": "06-30", "q3": "09-30", "annual": "12-31"}
 _TYPE_BY_END = {day: kind for kind, day in _END_BY_TYPE.items()}
 _TYPE_ALIASES = {"semi_annual": "semi", "q2": "semi"}
@@ -29,6 +36,15 @@ _TYPE_PATTERNS = (
 def canonical_report_type(value: str | None) -> str | None:
     normalized = value.strip().lower() if value else None
     return _TYPE_ALIASES.get(normalized, normalized)
+
+
+def cumulative_period_quarters(text: str) -> set[int]:
+    quarters = set()
+    for match in EXPLICIT_CUMULATIVE_PERIOD.finditer(text):
+        token = match["quarters"] or match["months"] or match["end_month"]
+        number = int(token) if token.isascii() else _PERIOD_NUMBER[token]
+        quarters.add(number if match["quarters"] else number // 3)
+    return quarters
 
 
 @dataclass(frozen=True)
@@ -77,7 +93,9 @@ def parse_report_period(
         return ReportPeriod(conflict=True)
     end = next(iter(dates), None)
 
-    text_types = {kind for kind, pattern in _TYPE_PATTERNS if pattern.search(text)}
+    cumulative_types = {_TYPE_BY_QUARTER[quarter] for quarter in cumulative_period_quarters(text)}
+    remaining_text = EXPLICIT_CUMULATIVE_PERIOD.sub(" ", text)
+    text_types = {kind for kind, pattern in _TYPE_PATTERNS if pattern.search(remaining_text)} | cumulative_types
     # An annual report's quarterly table can answer a single-quarter metric.
     # Here the quarter constrains the metric period, while 年报 identifies the document.
     if "annual" in text_types and re.search(r"单季|分季度", text) and not re.search(r"半年报|半年度报告|中报|上半年", text):

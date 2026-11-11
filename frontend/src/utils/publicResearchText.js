@@ -6,13 +6,29 @@ const pdfHosts = ['cninfo.com.cn', 'sse.com.cn', 'szse.cn', 'bse.cn']
 
 export function originalReportLink(value) {
   const match = String(value ?? '').match(/官方\s*PDF[：:]\s*(?:\*\*)?\s*(https:\/\/[^\s<>\[\]()\\]+)/i)
-  if (!match) return null
+  return match ? reportPageLink(match[1]) : null
+}
+
+export function reportPageLink(value, page) {
+  if (typeof value !== 'string' || !value) return null
   try {
-    const url = new URL(match[1])
-    if (!url.username && !url.password && !url.port && url.pathname.toLowerCase().endsWith('.pdf') &&
-        pdfHosts.some(host => url.hostname === host || url.hostname.endsWith(`.${host}`))) return url.href
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        !url.pathname.toLowerCase().endsWith('.pdf') ||
+        !pdfHosts.some(host => url.hostname === host || url.hostname.endsWith(`.${host}`))) return null
+    if (Number.isSafeInteger(page) && page > 0) url.hash = `page=${page}`
+    return url.href
   } catch { /* Old answers may contain invalid links. */ }
   return null
+}
+
+export function reportEvidenceLink(source, security) {
+  const { report_id: reportId, pdf_sha256: digest, page_start: page } = source || {}
+  if (typeof security !== 'string' || !/^[0-9]{6}(?:\.(?:SH|SZ|BJ))?$/.test(security) ||
+      !Number.isSafeInteger(reportId) || reportId < 1 || reportId > 2147483647 ||
+      typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest) ||
+      !Number.isSafeInteger(page) || page < 1 || page > 2000) return null
+  return `/api/v1/stocks/CN/${security}/reports/${reportId}/pdf/${digest}.pdf#page=${page}`
 }
 
 export function publicResearchText(value) {

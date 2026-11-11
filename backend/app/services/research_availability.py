@@ -28,7 +28,7 @@ _VALUATION_METRIC = re.compile(
     r"市盈率|市净率|市销率|估值|市值|(?<![A-Z])P/?[EBS](?:[-_ ]?TTM)?(?![A-Z])|\bvaluation\b",
     re.IGNORECASE,
 )
-_CALENDAR_DAY = re.compile(r"(?<!\d)20\d{2}(?:\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}|\d{4})(?![\d月])")
+_CALENDAR_DAY = re.compile(r"(?<!\d)20\d{2}(?:\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}|\d{4})(?!\d|\s*月)")
 _HISTORICAL_SCOPE = re.compile(
     r"(?<![0-9])20[0-9]{2}(?:\s*年|[-/.][0-9]{1,2}(?![0-9])|[0-9]{4}(?![0-9]))"
     r"|(?<![0-9A-Z_.])20[0-9]{2}(?![0-9A-Z_.])"

@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.services.report_financial_table_extractor_tool import REPORT_FIELD_LABELS
-from app.services.report_period import canonical_report_type
+from app.services.report_period import EXPLICIT_CUMULATIVE_PERIOD, canonical_report_type, cumulative_period_quarters
 from app.services.verified_report_revision import EXTRACTION_VERSION, VerifiedReportRevision
 
 CONTRACT = "report_facts_v2_original_pdf"
@@ -166,11 +166,26 @@ def _query_quarters(text: str) -> set[int]:
 def requested_quarter(question: str) -> int | None:
     text = unicodedata.normalize("NFKC", question)
     quarters = _query_quarters(text)
-    if len(quarters) != 1 or _CUMULATIVE_REQUEST.search(text):
+    if len(quarters) != 1 or _CUMULATIVE_REQUEST.search(text) or EXPLICIT_CUMULATIVE_PERIOD.search(text):
         return None
     if _REPORT_NOUN.search(text) and "单季" not in text and not _SINGLE_RANGES.search(text):
         return None
     return next(iter(quarters))
+
+
+def conflicting_fact_periods(question: str) -> bool:
+    text = unicodedata.normalize("NFKC", question)
+    cumulative_quarters = cumulative_period_quarters(text)
+    remaining = EXPLICIT_CUMULATIVE_PERIOD.sub(" ", text)
+    quarters = _query_quarters(remaining)
+    if len(cumulative_quarters | quarters) > 1:
+        return True
+    if cumulative_quarters and _query_quarters(_REPORT_NOUN.sub(" ", remaining)):
+        return True
+    return bool(
+        (cumulative_quarters or _CUMULATIVE_REQUEST.search(text))
+        and ("单季" in text or (_SINGLE_RANGES.search(remaining) and quarters != {1}))
+    )
 
 
 def requested_metrics(question: str) -> set[str]:
@@ -243,28 +258,26 @@ def _row_fact(
     *, metric: str, cell: str, inherited_unit: str | None, currency_is_cny: bool,
     start: date, end: date, ts_code: str, report_id: int, report_type: str, row_index: int, line_index: int,
     scope: Literal["consolidated", "issuer_disclosed"],
-    column_index: int, page: int, url: str, pdf_sha256: str,
+    column_index: int, page: int, url: str, pdf_sha256: str, undisclosed: list[EvidenceRow] | None = None,
 ) -> ReportFact | None:
     match = _VALUE.fullmatch(cell)
-    if not match:
+    missing = (undisclosed is not None and metric == "operating_cashflow" and column_index == 1
+               and cell in {"—", "–", "-"})
+    if not match and not missing:
         return None
-    raw_value = match["value"].replace(",", "").replace("−", "-")
-    raw_unit = match["unit"] or inherited_unit
-    if match["unit"] and inherited_unit and match["unit"] != inherited_unit:
+    raw_value = "—" if missing else match["value"].replace(",", "").replace("−", "-")
+    raw_unit = (match["unit"] if match else None) or inherited_unit
+    if match and match["unit"] and inherited_unit and match["unit"] != inherited_unit:
         return None
     if len(raw_value.lstrip("+-").replace(".", "")) > 25:
         return None
-    value = Decimal(raw_value)
     if metric in {"roe", "deducted_roe"} and raw_unit == "%":
         unit = "percent"
     elif metric in _EPS_METRICS and raw_unit == "元/股" and currency_is_cny:
         unit = "CNY_per_share"
     elif metric not in _EPS_METRICS | {"roe", "deducted_roe"} and raw_unit in _MONEY_SCALE and currency_is_cny:
         unit = "CNY"
-        value *= _MONEY_SCALE[raw_unit]
     else:
-        return None
-    if abs(value) >= Decimal("1e18"):
         return None
     evidence = EvidenceRow(
         evidence_id=_digest([ts_code, report_id, pdf_sha256, EXTRACTION_VERSION, page, row_index, column_index]),
@@ -273,6 +286,14 @@ def _row_fact(
         pdf_sha256=pdf_sha256, extraction_version=EXTRACTION_VERSION,
         page_start=page, pdf_url=url, raw_value=raw_value, raw_unit=raw_unit, period_start=start, period_end=end,
     )
+    if missing and undisclosed is not None:
+        undisclosed.append(evidence)
+        return None
+    value = Decimal(raw_value)
+    if unit == "CNY":
+        value *= _MONEY_SCALE[raw_unit]
+    if abs(value) >= Decimal("1e18"):
+        return None
     return _make_fact(
         ts_code=ts_code, metric=metric, start=None if metric in _STOCK_METRICS else start, end=end,
         basis="point_in_time" if metric in _STOCK_METRICS else "single_quarter" if start.month > 1 else "cumulative",
@@ -419,7 +440,7 @@ def _issuer_deducted_eps(
 
 def _issuer_q3_summary(
     content: str, report_end: date, ts_code: str, report_id: int, page: int,
-    url: str, pdf_sha256: str,
+    url: str, pdf_sha256: str, undisclosed: list[EvidenceRow] | None,
 ) -> list[ReportFact]:
     """Read the issuer's four-column quarterly highlights, preserving both periods."""
     rows = [(line, row.strip()) for line, row in enumerate(
@@ -463,7 +484,7 @@ def _issuer_q3_summary(
                 metric=metric, cell=match[field], inherited_unit=unit, currency_is_cny=uses_local_units,
                 start=start, end=report_end, ts_code=ts_code, report_id=report_id, report_type="q3",
                 row_index=line, line_index=line, scope=_ISSUER_SCOPE, column_index=column, page=page,
-                url=url, pdf_sha256=pdf_sha256,
+                url=url, pdf_sha256=pdf_sha256, undisclosed=undisclosed,
             )
             if fact:
                 facts.append(fact)
@@ -472,6 +493,7 @@ def _issuer_q3_summary(
 
 def collect_report_facts(
     context: dict[str, Any], revision: VerifiedReportRevision | None, cutoff: datetime,
+    *, undisclosed: list[EvidenceRow] | None = None,
 ) -> list[ReportFact]:
     """Extract locatable cells only from a hash-checked original report revision."""
     from app.services.research_availability import document_available_at
@@ -507,7 +529,7 @@ def collect_report_facts(
             continue
         candidates.extend(_issuer_deducted_eps(content, report_end, ts_code, report_id, report_type, page, url, revision.sha256))
         if report_type == "q3" and page <= 4:
-            candidates.extend(_issuer_q3_summary(content, report_end, ts_code, report_id, page, url, revision.sha256))
+            candidates.extend(_issuer_q3_summary(content, report_end, ts_code, report_id, page, url, revision.sha256, undisclosed))
         rows = _source_rows(content)
         for row_index, (line_index, raw_row) in enumerate(rows, 1):
             row = raw_row.strip()
@@ -591,14 +613,14 @@ def select_report_facts(
     if not metrics and not re.search(r"主要财务|关键数据|财务表现|财报表现|财务指标|整体表现", text):
         return []
     quarter = requested_quarter(text)
-    quarters = _query_quarters(text)
-    if len(quarters) > 1 or ("单季" in text and quarter is None) or (
-        _CUMULATIVE_REQUEST.search(text) and _SINGLE_RANGES.search(text) and quarters != {1}
-    ):
+    if conflicting_fact_periods(text) or ("单季" in text and quarter is None):
         return []
     report_end = context.get("period_end")
-    if quarters and _CUMULATIVE_REQUEST.search(text):
-        report_end = f"{context['report_year']}-{_COLUMNS[1][next(iter(quarters)) - 1]}"
+    cumulative_quarters = cumulative_period_quarters(text)
+    if not cumulative_quarters and _CUMULATIVE_REQUEST.search(text):
+        cumulative_quarters = _query_quarters(text)
+    if cumulative_quarters:
+        report_end = f"{context['report_year']}-{_COLUMNS[1][next(iter(cumulative_quarters)) - 1]}"
     grouped: dict[tuple, list[ReportFact]] = {}
     for fact in sorted(candidates, key=lambda fact: fact.scope != "consolidated"):
         scope = "issuer_eps" if fact.metric == "deducted_eps" else fact.scope
@@ -662,9 +684,39 @@ def render_fact(fact: ReportFact) -> str:
     return f"{_LABELS[fact.metric]} {format(fact.value, 'f')}{unit}"
 
 
+def select_undisclosed_cashflow_cell(
+    question: str, cells: list[EvidenceRow], candidates: list[ReportFact],
+) -> EvidenceRow | None:
+    text = unicodedata.normalize("NFKC", question)
+    if (not cells or requested_quarter(text) != 3 or requested_metrics(text) != {"operating_cashflow"}
+            or _UNSUPPORTED_METRIC.search(text) or _PARENT_SCOPE_REQUEST.search(re.sub(r"\s+", "", text))
+            or "合并" in text):
+        return None
+    cell = cells[0]
+    if any(fact.metric == cell.metric and fact.period_start == cell.period_start and fact.period_end == cell.period_end
+           for fact in candidates):
+        return None
+    return cell
+
+
+def _source_chunk(source: EvidenceRow, *, undisclosed: bool = False) -> dict[str, Any]:
+    return {
+        "chunk_id": source.evidence_id, "source_chunk_id": source.chunk_id, "report_id": source.report_id,
+        "report_type": source.report_type, "period": source.period_end.isoformat(),
+        "page_start": source.page_start, "pdf_url": source.pdf_url, "pdf_sha256": source.pdf_sha256,
+        "extraction_version": source.extraction_version, "line_index": source.line_index,
+        "row_index": source.row_index, "column_index": source.column_index,
+        "section_title": "主要会计数据和财务指标" if undisclosed else "已核验财务字段",
+        "content": (f"{_LABELS[source.metric]} {source.raw_value}{source.raw_unit}（报告期末 {source.period_end}）"
+                    if not undisclosed else f"{_LABELS[source.metric]}单季栏为「—」。"),
+        **({"cell_status": "not_disclosed"} if undisclosed else {}),
+    }
+
+
 def publish_report_answer(
     facts: list[ReportFact], *, draft: dict[str, Any] | None = None, reason: str = "",
     expected_metrics: set[str] | None = None,
+    undisclosed_cell: EvidenceRow | None = None,
 ) -> dict[str, Any]:
     """The only analysis publication path. Cache/draft fields can only select IDs."""
     catalog = {fact.fact_id: fact for fact in facts}
@@ -689,32 +741,31 @@ def publish_report_answer(
         scope = "合并" if fact.scope == "consolidated" else "公司披露"
         lines.append(f"- {row}（{fact.ts_code}，{period}，{scope}{basis}{notes}）")
         for source in fact.evidence:
-            sources[source.evidence_id] = {
-                "chunk_id": source.evidence_id, "source_chunk_id": source.chunk_id, "report_id": source.report_id,
-                "report_type": source.report_type,
-                "period": source.period_end.isoformat(), "page_start": source.page_start, "pdf_url": source.pdf_url,
-                "pdf_sha256": source.pdf_sha256, "extraction_version": source.extraction_version,
-                "line_index": source.line_index, "row_index": source.row_index, "column_index": source.column_index,
-                "section_title": "已核验财务字段", "content": (
-                    f"{_LABELS[source.metric]} {source.raw_value}{source.raw_unit}（报告期末 {source.period_end}）"
-                ),
-            }
+            sources[source.evidence_id] = _source_chunk(source)
     limitations = []
     if reason:
         limitations.append(reason)
-    if not published:
+    if undisclosed_cell is not None:
+        sources[undisclosed_cell.evidence_id] = _source_chunk(undisclosed_cell, undisclosed=True)
+        limitations.append("该报告的主要财务指标表将单季经营活动现金流量净额标为「—」，该栏未披露此口径。")
+    elif not published:
         limitations.append("缺少所问指标、期间及单位的可核验财报事实。")
     elif missing:
         limitations.append("部分所问指标缺少同口径证据。")
     if published and not valid:
         limitations.append("自动总结未通过事实校验，以下为可核验的财报事实。")
-    answer = "## 结论\n" + ("已核验的财报事实如下。" if published else "当前资料不足以回答所问财务数据。")
+    answer = "## 结论\n"
+    if published:
+        answer += "已核验的财报事实如下。"
+    elif undisclosed_cell is None:
+        answer += "当前资料不足以回答所问财务数据。"
     if limitations:
         answer += "\n\n" + "\n".join(limitations)
-    answer += "\n\n## 关键数据\n" + ("\n".join(lines) if lines else "暂无可发布的财务数值。")
+    if undisclosed_cell is None:
+        answer += "\n\n## 关键数据\n" + ("\n".join(lines) if lines else "暂无可发布的财务数值。")
     return {
         "publication_contract": CONTRACT,
-        "status": "partial_success" if published and partial else "completed" if published else "failed",
+        "status": "partial_success" if (published and partial) or undisclosed_cell else "completed" if published else "failed",
         "answer": answer, "partial": partial or not published,
         "confidence": "high" if published and not partial else "medium" if published else "low",
         "source_chunks": list(sources.values()), "evidence_used": list(sources), "data_limitations": limitations,
