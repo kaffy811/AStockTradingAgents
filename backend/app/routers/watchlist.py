@@ -36,9 +36,35 @@ from app.models.watchlist_item import (
     WatchlistEnrichedItemResponse,
     WatchlistEnrichedListResponse,
 )
-from app.services.stock_data_service import StockDataService
+from app.services.stock_data_service import QuoteResult, StockDataService
+from app.services.quote_presentation import QuotePresentation, quote_presentation
 
 _stock_data_svc = StockDataService()
+_quote_slots = asyncio.Semaphore(8)
+_quote_tasks: dict[tuple[str, str], asyncio.Task[QuoteResult | None]] = {}
+
+
+async def _load_quote(market: str, symbol: str) -> QuoteResult | None:
+    key = market, symbol
+    task = _quote_tasks.get(key)
+    if task is None:
+        async def fetch() -> QuoteResult | None:
+            try:
+                await asyncio.wait_for(_quote_slots.acquire(), timeout=4)
+                try:
+                    return await asyncio.to_thread(_stock_data_svc.get_quote, market, symbol)
+                finally:
+                    _quote_slots.release()
+            except Exception:
+                return None
+            finally:
+                _quote_tasks.pop(key, None)
+
+        task = _quote_tasks[key] = asyncio.create_task(fetch())
+    try:
+        return await asyncio.wait_for(asyncio.shield(task), timeout=8)
+    except TimeoutError:
+        return None
 
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
@@ -48,6 +74,17 @@ async def get_watchlist_enriched(
     user: User         = Depends(get_current_user),
     db:   AsyncSession = Depends(get_db),
 ) -> WatchlistEnrichedListResponse:
+    return await _watchlist_projection(user, db)
+
+
+@router.get("/home", response_model=WatchlistEnrichedListResponse)
+async def get_watchlist_home(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+) -> WatchlistEnrichedListResponse:
+    return await _watchlist_projection(user, db, home=True)
+
+
+async def _watchlist_projection(user: User, db: AsyncSession, *, home: bool = False) -> WatchlistEnrichedListResponse:
     """
     查询当前用户自选股列表，并补充行情 / 行业 / 最近报告。
 
@@ -56,22 +93,21 @@ async def get_watchlist_enriched(
     - 任何 quote 失败：quote_status="failed"，latest_price/change_pct=null
     """
     # ── Step 1: Load watchlist items ──────────────────────────────────────────
-    count_stmt = (
-        select(func.count())
-        .select_from(WatchlistItem)
-        .where(WatchlistItem.user_id == user.id)
-    )
-    total: int = (await db.execute(count_stmt)).scalar_one()
-
-    if total == 0:
-        return WatchlistEnrichedListResponse(total=0, items=[])
-
     list_stmt = (
         select(WatchlistItem)
-        .where(WatchlistItem.user_id == user.id)
+        .where(WatchlistItem.user_id == user.id, WatchlistItem.market == "CN")
         .order_by(WatchlistItem.sort_order.asc(), WatchlistItem.created_at.desc())
     )
+    if home:
+        list_stmt = list_stmt.where(WatchlistItem.market == "CN").limit(4)
+    else:
+        total = (await db.execute(select(func.count()).select_from(WatchlistItem)
+                                  .where(WatchlistItem.user_id == user.id, WatchlistItem.market == "CN"))).scalar_one()
+        if not total:
+            return WatchlistEnrichedListResponse(total=0, items=[])
     wl_rows = (await db.execute(list_stmt)).scalars().all()
+    if home:
+        total = len(wl_rows)
 
     # ── Step 2: Latest reports (lightweight, same as list endpoint) ───────────
     rn_subq = (
@@ -91,7 +127,7 @@ async def get_watchlist_enriched(
         .where(AnalysisReport.user_id == user.id)
         .subquery()
     )
-    latest_rows = (await db.execute(select(rn_subq).where(rn_subq.c.rn == 1))).mappings().all()
+    latest_rows = [] if home else (await db.execute(select(rn_subq).where(rn_subq.c.rn == 1))).mappings().all()
     latest_map: dict[tuple[str, str], WatchlistLatestReport] = {
         (row["market"], row["symbol"]): WatchlistLatestReport(
             id          = row["id"],
@@ -106,7 +142,7 @@ async def get_watchlist_enriched(
     # ── Step 3: Batch industry lookup — one DB query, no N+1 ─────────────────
     cn_symbols = [row.symbol for row in wl_rows if row.market == "CN"]
     industry_map: dict[str, dict] = {}
-    if cn_symbols:
+    if cn_symbols and not home:
         ind_stmt = (
             select(
                 StockIndustryMap.symbol,
@@ -122,17 +158,26 @@ async def get_watchlist_enriched(
         ind_rows = (await db.execute(ind_stmt)).mappings().all()
         industry_map = {row["symbol"]: dict(row) for row in ind_rows}
 
+    # Detach the fully loaded rows and release the read transaction before
+    # waiting on quotes for the entire watchlist.
+    await db.close()
+
     # ── Step 4: Parallel quote fetches ────────────────────────────────────────
     async def _fetch_quote(mkt: str, sym: str) -> dict:
         try:
-            result = await asyncio.to_thread(_stock_data_svc.get_quote, mkt, sym)
-            if result.http_status == 200 and result.data:
+            result = await _load_quote(mkt, sym)
+            timing = quote_presentation(result, mkt, sym) if result else QuotePresentation()
+            if result and timing.data_state != "unavailable":
                 d = result.data
                 return {
                     "latest_price": d.get("price"),
                     "change_pct":   d.get("change_pct"),
                     "quote_status": "ok",
-                    "quote_message": None,
+                    "quote_provider": result.provider,
+                    "quote_cached": result.cached,
+                    "quote_stale": result.stale,
+                    "quote_message": result.message,
+                    "presentation": timing,
                 }
         except Exception:
             pass
@@ -164,9 +209,13 @@ async def get_watchlist_enriched(
             change_pct    = qdata["change_pct"],
             industry_code = ind.get("industry_code"),
             industry_name = ind.get("industry_name"),
+            quote_provider = qdata.get("quote_provider"),
+            quote_cached   = qdata.get("quote_cached", False),
+            quote_stale    = qdata.get("quote_stale", False),
             quote_status  = qdata["quote_status"],
             quote_message = qdata["quote_message"],
             latest_report = latest_map.get((row.market, row.symbol)),
+            **qdata.get("presentation", QuotePresentation()).model_dump(),
         ))
 
     return WatchlistEnrichedListResponse(total=total, items=items)
@@ -220,7 +269,7 @@ async def list_watchlist_items(
     count_stmt = (
         select(func.count())
         .select_from(WatchlistItem)
-        .where(WatchlistItem.user_id == user.id)
+        .where(WatchlistItem.user_id == user.id, WatchlistItem.market == "CN")
     )
     total: int = (await db.execute(count_stmt)).scalar_one()
 
@@ -230,7 +279,7 @@ async def list_watchlist_items(
     # ── Query 1 (cont): watchlist items ───────────────────────────────────────
     list_stmt = (
         select(WatchlistItem)
-        .where(WatchlistItem.user_id == user.id)
+        .where(WatchlistItem.user_id == user.id, WatchlistItem.market == "CN")
         .order_by(WatchlistItem.sort_order.asc(), WatchlistItem.created_at.desc())
     )
     wl_rows = (await db.execute(list_stmt)).scalars().all()

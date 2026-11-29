@@ -4,18 +4,13 @@ Tencent Provider — 腾讯财经实时行情 + K线。
 Quote 接口：https://qt.gtimg.cn/q=<symbol>
 Kline 接口：https://web.ifzq.gtimg.cn/appstock/app/fqkline/get
 
-Quote 支持市场：CN A股 / HK 港股
-Kline 支持市场：CN A股 / HK 港股
 
 编码：GB18030（quote 接口，K线接口为 UTF-8）
 
 Symbol 转换规则：
   CN:  600519 → sh600519, 000001 → sz000001
-  HK:  700 → hk00700, 9988 → hk09988, 5 → hk00005
 
 已验证直连可用（proxies={'http':None,'https':None}）：
-  qt.gtimg.cn       — quote (CN/HK)
-  web.ifzq.gtimg.cn — kline (CN/HK)
 
 Quote 字段（~ 分隔，0-indexed）：
   [1] 名称  [2] 代码  [3] 当前价  [4] 昨收  [5] 今开
@@ -24,7 +19,6 @@ Quote 字段（~ 分隔，0-indexed）：
 
 Kline 字段（数组，0-indexed）：
   [0] date  [1] open  [2] close  [3] high  [4] low  [5] volume
-  HK 部分条目有 [6] dict（除权信息），自动跳过
 """
 
 from __future__ import annotations
@@ -32,6 +26,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from datetime import datetime
 from typing import Any
 
 import requests
@@ -64,17 +59,19 @@ _DIRECT = {"http": None, "https": None}
 # ── Symbol 转换 ───────────────────────────────────────────────────────────────
 
 def _to_cn_symbol(symbol: str) -> str:
-    return f"sh{symbol}" if symbol.startswith("6") else f"sz{symbol}"
+    from app.services.security_entity_resolver import infer_exchange
+    prefix = {"SSE": "sh", "SZSE": "sz", "BSE": "bj"}.get(infer_exchange("CN", symbol))
+    if prefix is None:
+        raise ValueError("Unsupported A-share exchange")
+    return f"{prefix}{symbol}"
 
 
-def _to_hk_symbol(symbol: str) -> str:
-    """700 → hk00700, 9988 → hk09988, 5 → hk00005"""
-    num_str = symbol.lstrip("0") or "0"
-    return f"hk{num_str.zfill(5)}"
 
 
 def _tencent_symbol(market: str, symbol: str) -> str:
-    return _to_cn_symbol(symbol) if market == "CN" else _to_hk_symbol(symbol)
+    if market != "CN":
+        raise ValueError("仅支持 A 股（CN）")
+    return _to_cn_symbol(symbol)
 
 
 # ── Kline adjust / period 映射 ─────────────────────────────────────────────────
@@ -151,18 +148,6 @@ def _parse_cn_amount(fields: list[str]) -> float | None:
     return None
 
 
-def _parse_hk_amount(fields: list[str]) -> float | None:
-    """
-    HK quote field[37] 是当日真实成交额，单位：港元（直接使用，无需缩放）。
-    例：'15552380252.510' → 15552380252.51
-    字段布局与 CN 不同：field[35]=price, field[36]=volume, field[37]=amount。
-    """
-    try:
-        raw = fields[37].strip()
-        v = float(raw)
-        return v if v > 0 else None
-    except (IndexError, ValueError):
-        return None
 
 
 def _parse_quote(raw: str, symbol: str, market: str) -> dict:
@@ -182,19 +167,24 @@ def _parse_quote(raw: str, symbol: str, market: str) -> dict:
 
     raw_vol = _sf(fields, 6)
     # CN: field[6] unit is 手(lot), 1手=100股 → multiply by 100 to get shares.
-    # HK: field[6] unit is shares directly (HK lot sizes vary per stock).
     volume = int(raw_vol * 100) if (raw_vol is not None and market == "CN") else (
         int(raw_vol) if raw_vol is not None else None
     )
 
     # Real 成交额:
     #   CN → field[35] composite "price/vol/amount", third segment is 元
-    #   HK → field[37] is 成交额 in HKD (港元), no scaling needed
     # field[36] is volume repeat (same as field[6]) — not used.
-    amount = _parse_cn_amount(fields) if market == "CN" else _parse_hk_amount(fields)
+    amount = _parse_cn_amount(fields)
+    raw_time = _ss(fields, 30)
+    trade_time = None
+    if raw_time:
+        try:
+            trade_time = datetime.strptime(raw_time, "%Y%m%d%H%M%S" if market == "CN" else "%Y/%m/%d %H:%M:%S").isoformat()
+        except ValueError:
+            pass
 
     return {
-        "symbol":     _ss(fields, 2) or symbol,
+        "symbol":     _ss(fields, 2),
         "name":       _ss(fields, 1),
         "price":      price,
         "prev_close": prev_close,
@@ -205,6 +195,7 @@ def _parse_quote(raw: str, symbol: str, market: str) -> dict:
         "amount":     amount,
         "change":     _sf(fields, 31),
         "change_pct": _sf(fields, 32),
+        "trade_time": trade_time,
     }
 
 
@@ -214,7 +205,6 @@ class TencentQuoteProvider(BaseStockDataProvider):
     """
     腾讯财经实时行情。
     CN A股: qt.gtimg.cn/q=sh600519
-    HK 港股: qt.gtimg.cn/q=hk00700
     直连，不走 HTTP_PROXY 环境变量代理。
     """
 
@@ -222,7 +212,7 @@ class TencentQuoteProvider(BaseStockDataProvider):
         market = market.upper()
         if market not in SUPPORTED_MARKETS:
             raise ValueError(
-                f"TencentQuoteProvider 不支持市场 '{market}'。支持 CN / HK。"
+                f"TencentQuoteProvider 不支持市场 '{market}'。支持 CN。"
             )
         if not symbol:
             raise ValueError("symbol 不能为空。")
@@ -244,7 +234,7 @@ class TencentQuoteProvider(BaseStockDataProvider):
                 f"Tencent quote 请求失败 [{market}/{symbol}]: {exc}"
             ) from exc
 
-        match = re.search(r'"([^"]*)"', text)
+        match = re.search(rf'\bv_{re.escape(t_sym)}\s*=\s*"([^"]*)"', text)
         if not match:
             raise RuntimeError(
                 f"Tencent quote 响应格式异常 [{market}/{symbol}]: {text[:120]!r}"
@@ -270,12 +260,11 @@ class TencentKlineProvider(BaseStockDataProvider):
     """
     腾讯财经历史 K 线。
     接口：web.ifzq.gtimg.cn/appstock/app/fqkline/get
-    支持 CN A股 + HK 港股，支持 qfq / hfq / 无复权。
+    支持 CN A股，支持 qfq / hfq / 无复权。
     直连，不走 HTTP_PROXY 环境变量代理。
 
     Kline 数据格式（每条为 list）：
       [0] date  [1] open  [2] close  [3] high  [4] low  [5] volume
-      HK 条目可能有 [6] dict（除权信息），自动跳过。
     """
 
     def get_quote(self, *args, **kwargs) -> dict:
@@ -294,7 +283,7 @@ class TencentKlineProvider(BaseStockDataProvider):
         market = market.upper()
         if market not in SUPPORTED_MARKETS:
             raise ValueError(
-                f"TencentKlineProvider 不支持市场 '{market}'。支持 CN / HK。"
+                f"TencentKlineProvider 不支持市场 '{market}'。支持 CN。"
             )
         if not symbol:
             raise ValueError("symbol 不能为空。")
@@ -376,7 +365,6 @@ class TencentKlineProvider(BaseStockDataProvider):
 
             # Estimate 成交额: avg_price × volume_in_shares
             # CN: volume unit = 手(lot), 1 手 = 100 股 → volume_in_shares = volume * 100
-            # HK: volume unit = 股(share) → volume_in_shares = volume
             if high is not None and low is not None and volume is not None:
                 volume_in_shares = volume * 100 if market == "CN" else volume
                 amount_estimated: float | None = round(

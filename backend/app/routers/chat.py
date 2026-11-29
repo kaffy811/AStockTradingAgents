@@ -19,18 +19,20 @@ user_id 严格从 JWT 读取，不接受请求体传入。
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import uuid
+from contextlib import aclosing
 from datetime import datetime, timezone
-
-from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.responses import JSONResponse, StreamingResponse
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.chat_confirmation import is_expired
 from app.agents.chat_orchestrator import get_skills_list, process_confirm, process_message
 import app.agents.chat_memory as _mem
-from app.core.database import get_db
+from app.core.database import AsyncSessionLocal, get_db
 from app.dependencies import get_current_user
 from app.models.chat import (
     ChatConfirmRequest,
@@ -42,11 +44,40 @@ from app.models.chat import (
     ChatSessionDetailResponse,
     ChatSessionListResponse,
     ChatSessionSearchResponse,
+    ChatTurnView,
 )
 from app.models.user import User
 from app.services import chat_service
+from app.services.chat_turn_service import ChatTurnError, ChatTurnService, TurnClaim
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/chat", tags=["chat"])
+
+
+@router.get("/data-readiness")
+async def data_readiness(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+) -> JSONResponse:
+    from app.services.chat_data_readiness import chat_data_readiness
+
+    return JSONResponse(await chat_data_readiness(db), headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/suggestions")
+async def chat_suggestions(
+    language: str = Query("zh-CN"), offset: int = Query(0, ge=0, le=10000),
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+) -> JSONResponse:
+    from app.services.chat_suggestions import get_chat_suggestions
+
+    try:
+        async with asyncio.timeout(6):
+            result = await get_chat_suggestions(db, user.id, english=language == "en-US", offset=offset)
+    except Exception:
+        log.warning("chat_suggestions_unavailable", exc_info=True)
+        return JSONResponse({"items": [], "status": "unavailable"}, status_code=503)
+    return JSONResponse(result, headers={"Cache-Control": "private, no-store"})
 
 
 # ── POST /chat/sessions ────────────────────────────────────────────────────────
@@ -135,9 +166,13 @@ async def get_chat_session(
     user: User         = Depends(get_current_user),
     db:   AsyncSession = Depends(get_db),
 ) -> ChatSessionDetailResponse:
-    session, messages = await chat_service.get_session_with_messages(
-        db, session_id, user.id
-    )
+    try:
+        session, messages = await chat_service.get_session_with_messages(db, session_id, user.id)
+    except ValueError as exc:
+        if str(exc) != "CHAT_EVIDENCE_INTEGRITY_FAILURE":
+            raise
+        log.error("chat_session_evidence_integrity_failure session_id=%s", session_id)
+        raise HTTPException(503, detail="CHAT_EVIDENCE_INTEGRITY_FAILURE") from None
     if session is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -151,129 +186,106 @@ async def get_chat_session(
     )
 
 
-# ── POST /chat/sessions/{session_id}/messages ──────────────────────────────────
+@router.get("/sessions/{session_id}/messages/{message_id}/evidence")
+async def get_chat_message_evidence(
+    session_id: uuid.UUID,
+    message_id: uuid.UUID,
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    from app.services.chat_evidence import replay_evidence
+
+    try:
+        evidence = await replay_evidence(db, session_id, message_id, user.id)
+    except ValueError:
+        log.error("chat_evidence_integrity_failure message_id=%s", message_id)
+        raise HTTPException(status_code=503, detail="CHAT_EVIDENCE_INTEGRITY_FAILURE") from None
+    if evidence is None:
+        raise HTTPException(status_code=404, detail="CHAT_EVIDENCE_NOT_FOUND")
+    response.headers["Cache-Control"] = "no-store"
+    return evidence
+
+
+# ── Chat turn lifecycle ─────────────────────────────────────────────────────────
+
+async def _register_turn(
+    service: ChatTurnService, session_id: uuid.UUID, user_id: uuid.UUID,
+    body: ChatMessageSendRequest, request: Request | None,
+) -> TurnClaim:
+    from app.agent_runtime.shadow_correlation import SHADOW_CORRELATION_HEADER, set_correlation_from_header
+
+    set_correlation_from_header(request.headers.get(SHADOW_CORRELATION_HEADER) if request is not None else None)
+    try:
+        return await service.register(session_id, user_id, body)
+    except ChatTurnError as exc:
+        raise HTTPException(exc.status, detail=exc.code) from None
+    except (TimeoutError, SQLAlchemyError, OSError) as exc:
+        log.warning("chat_turn_registration_unavailable session_id=%s error_class=%s", session_id, type(exc).__name__)
+        raise HTTPException(503, detail="CHAT_TURN_REGISTRATION_UNAVAILABLE") from None
+
+
+@router.get("/sessions/{session_id}/turns/{client_turn_id}", response_model=ChatTurnView)
+async def get_chat_turn(
+    session_id: uuid.UUID, client_turn_id: uuid.UUID, response: Response,
+    user: User = Depends(get_current_user),
+) -> ChatTurnView:
+    try:
+        view = await ChatTurnService(AsyncSessionLocal).read(session_id, user.id, client_turn_id)
+    except ChatTurnError as exc:
+        raise HTTPException(exc.status, detail=exc.code, headers={"Cache-Control": "no-store"}) from None
+    except (TimeoutError, SQLAlchemyError, OSError):
+        raise HTTPException(503, detail="CHAT_TURN_STATUS_UNAVAILABLE", headers={"Cache-Control": "no-store"}) from None
+    response.headers["Cache-Control"] = "no-store"
+    return view
+
 
 @router.post(
     "/sessions/{session_id}/messages",
     response_model=ChatMessageSendResponse,
-    summary="发送消息（Real Tool Orchestrator 同步响应）",
+    responses={202: {"model": ChatTurnView}},
 )
 async def send_chat_message(
-    session_id: uuid.UUID,
-    body: ChatMessageSendRequest,
-    user: User         = Depends(get_current_user),
-    db:   AsyncSession = Depends(get_db),
-) -> ChatMessageSendResponse:
-    # Verify session belongs to user
-    session = await chat_service.get_session(db, session_id, user.id)
-    if session is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"session '{session_id}' not found",
-        )
-
-    # 1. Save user message
-    user_msg = await chat_service.save_user_message(
-        db, session_id, user.id, body.content, body.output_language
-    )
-
-    # 2. Run orchestrator with real tools (C8: pass session_id for memory writes)
-    result = await process_message(body.content, db, user.id, body.output_language, session_id=session_id)
-
-    # 3. Save assistant message
-    asst_msg = await chat_service.save_assistant_message(
-        db=db,
-        session_id=session_id,
-        user_id=user.id,
-        answer=result.answer,
-        tool_events=result.tool_events,
-        cards=result.cards,
-        confirmation=result.confirmation,
-        output_language=body.output_language,
-        extra_metadata=result.metadata,  # C6: skill audit trail
-    )
-
-    # 4. Update session timestamps and commit
-    await chat_service.update_session_last_message(db, session_id)
-    await db.commit()
-
-    return ChatMessageSendResponse(
-        message_id=user_msg.id,
-        assistant_message_id=asst_msg.id,
-        status="completed",
-        answer=result.answer,
-        tool_events=result.tool_events,
-        cards=result.cards,
-        confirmation=result.confirmation,
-    )
+    session_id: uuid.UUID, body: ChatMessageSendRequest, request: Request = None,
+    user: User = Depends(get_current_user),
+) -> ChatMessageSendResponse | JSONResponse:
+    service = ChatTurnService(AsyncSessionLocal)
+    claim = await _register_turn(service, session_id, user.id, body, request)
+    try:
+        view = await service.execute(claim, body, process_message)
+    except ChatTurnError as exc:
+        raise HTTPException(exc.status, detail=exc.code) from None
+    except (TimeoutError, SQLAlchemyError, OSError):
+        raise HTTPException(503, detail="CHAT_TURN_STATUS_UNAVAILABLE") from None
+    if view.result is not None:
+        return view.result
+    status_code = 202 if view.status == "running" else {
+        "CHAT_REQUEST_TIMEOUT": 504, "CHAT_CONTEXT_CHANGED_RETRY": 409,
+        "CHAT_TURN_EXECUTION_FAILED": 503,
+    }.get(view.error_code, 409)
+    return JSONResponse(view.model_dump(mode="json"), status_code=status_code, headers={"Cache-Control": "no-store"})
 
 
-# ── POST /chat/sessions/{session_id}/messages/stream ──────────────────────────
-
-@router.post(
-    "/sessions/{session_id}/messages/stream",
-    summary="发送消息（SSE 流式响应 — C13-a）",
-)
+@router.post("/sessions/{session_id}/messages/stream")
 async def send_chat_message_stream(
-    session_id: uuid.UUID,
-    body: ChatMessageSendRequest,
-    request: Request,
-    user: User         = Depends(get_current_user),
-    db:   AsyncSession = Depends(get_db),
+    session_id: uuid.UUID, body: ChatMessageSendRequest, request: Request,
+    user: User = Depends(get_current_user),
 ) -> StreamingResponse:
-    """
-    SSE streaming version of send_chat_message.
+    from app.agents.chat_streaming import stream_registered_turn
 
-    Returns text/event-stream.  Each event is a JSON-encoded ChatStreamEvent:
-      { event_type, sequence, message_id, payload, created_at }
-
-    Event types (in order):
-      user_message_saved, agent_started, assistant_placeholder_created,
-      intent_detected, skill_started, skill_completed, tool_completed,
-      confirmation_required, cards_delta, answer_delta, agent_completed,
-      agent_error, keepalive
-
-    The synchronous POST /messages endpoint remains unchanged as fallback.
-
-    Security:
-      - Requires Bearer token (same as all other chat endpoints).
-      - User can only stream to their own sessions (404 on mismatch).
-      - answer_delta carries only the final answer text — no private CoT.
-      - tool_completed carries tool_name / status / summary only.
-    """
-    from app.agents.chat_streaming import stream_chat_message
-
-    # Verify session belongs to user
-    session = await chat_service.get_session(db, session_id, user.id)
-    if session is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"session '{session_id}' not found",
-        )
-
-    output_language = body.output_language
+    service = ChatTurnService(AsyncSessionLocal)
+    claim = await _register_turn(service, session_id, user.id, body, request)
 
     async def event_generator():
-        async for chunk in stream_chat_message(
-            session_id=session_id,
-            user_id=user.id,
-            content=body.content,
-            output_language=output_language,
-            db=db,
-        ):
-            # Stop if client disconnected
-            if await request.is_disconnected():
-                break
-            yield chunk
+        async with aclosing(stream_registered_turn(service, claim, body, process_message)) as events:
+            async for chunk in events:
+                if await request.is_disconnected():
+                    break
+                yield chunk
 
     return StreamingResponse(
-        event_generator(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control":    "no-cache",
-            "X-Accel-Buffering": "no",
-            "Connection":       "keep-alive",
-        },
+        event_generator(), media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
     )
 
 
@@ -367,7 +379,7 @@ async def confirm_chat_action(
     # Mark confirmation as executed or failed
     executed_iso = datetime.now(timezone.utc).isoformat()
     await chat_service.update_confirmation_status(
-        db, pending_msg.id, "executed",
+        db, pending_msg.id, "executed" if result.ok else "failed",
         extra={"executed_at": executed_iso},
     )
 
@@ -386,7 +398,7 @@ async def confirm_chat_action(
     await db.commit()
 
     return ChatConfirmResponse(
-        status="confirmed",
+        status="confirmed" if result.ok else "failed",
         answer=result.answer,
         tool_events=result.tool_events,
         cards=result.cards,

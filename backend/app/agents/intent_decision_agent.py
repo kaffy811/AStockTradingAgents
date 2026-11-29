@@ -25,6 +25,7 @@ Key design:
 from __future__ import annotations
 
 import re
+from app.agents.bilingual_query import routing_query
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
@@ -126,6 +127,7 @@ def classify_intent(
     else:
         q = query.strip()
 
+    q = routing_query(q)
     # ── Safety / trading block ────────────────────────────────────────────────
     if _RE_TRADING.search(q):
         return IntentDecision(
@@ -237,7 +239,6 @@ def _is_compare_intent(query: str) -> bool:
     return False
 
 
-# Six-digit A-share / HK codes, or Chinese company name patterns
 _RE_STOCK_CODE = re.compile(r"\b\d{5,6}\b")
 _RE_COMPANY_NAME = re.compile(
     r"宁德时代|比亚迪|茅台|五粮液|紫金矿业|华为|阿里|腾讯|京东|百度"

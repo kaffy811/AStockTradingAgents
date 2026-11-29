@@ -76,10 +76,12 @@ async def list_reports(
     db: AsyncSession = Depends(get_db),
 ) -> ReportListResponse:
     """查询当前用户的历史报告列表（不含大字段 report_md / sections）。"""
+    if market and market.upper() != "CN":
+        raise HTTPException(status_code=400, detail="当前仅支持 A 股（CN）")
     repo = ReportRepository(db)
     total, reports = await repo.list_reports(
         user.id,
-        market         = market,
+        market         = "CN",
         symbol         = symbol,
         analysis_scope = analysis_scope,
         auto_saved     = auto_saved,
@@ -101,7 +103,7 @@ async def get_report(
     """查看单份报告详情。不属于当前用户的 report_id 返回 404。"""
     repo = ReportRepository(db)
     report = await repo.get_report(user.id, report_id)
-    if not report:
+    if not report or report.market != "CN":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
     return ReportDetailResponse.model_validate(report)
 

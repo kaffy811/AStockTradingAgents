@@ -9,18 +9,99 @@ scripts/refresh_industry_hot_stocks.py 负责。
 
 from __future__ import annotations
 
-from datetime import date
+import asyncio
+import logging
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.industry import StockIndustryMap
 from app.models.industry_hot_stock import IndustryHotStockSnapshot
+from app.services.chat_industry_ranking import MARKET_ZONE, MAX_AGE_DAYS, SEMICONDUCTOR_CODE
+from app.services.company_v2_snapshot_cache_service import company_v2_snapshot_cache_service
+from app.services.hot_score_calculator import DATA_SOURCE, SCORE_VERSION, SINA_BATCH_SOURCE
+
+log = logging.getLogger(__name__)
 
 
 class IndustryHotStockService:
 
     async def get_latest_hot_stocks(
+        self,
+        db:            AsyncSession,
+        market:        str,
+        industry_code: str,
+        limit:         int = 20,
+    ) -> dict:
+        cache_key = company_v2_snapshot_cache_service.make_company_key(
+            "industry_hot",
+            market.upper(),
+            industry_code,
+            f"limit:{limit}",
+            version="v3",
+        )
+        cached, swr_status, _cache_status = await company_v2_snapshot_cache_service.get_swr(cache_key)
+        if swr_status in {"fresh", "stale"} and isinstance(cached, dict):
+            out = dict(cached)
+            out["cache_status"] = swr_status
+            if swr_status == "stale":
+                token = await company_v2_snapshot_cache_service.acquire_refresh_lock(cache_key, ttl=15)
+                if token:
+                    asyncio.create_task(self._refresh_latest_hot_stocks_cache(cache_key, token, market, industry_code, limit))
+            return out
+        token = await company_v2_snapshot_cache_service.acquire_refresh_lock(cache_key, ttl=15)
+        if not token and isinstance(cached, dict):
+            out = dict(cached)
+            out["cache_status"] = "stale"
+            return out
+        try:
+            result = await self._get_latest_hot_stocks_uncached(db, market, industry_code, limit)
+            ttl = 5 * 60 if result.get("items") else 60
+            await company_v2_snapshot_cache_service.set_swr(cache_key, result, fresh_ttl=ttl, stale_ttl=5 * 60)
+            result["cache_status"] = "miss"
+            return result
+        except Exception as exc:
+            if isinstance(cached, dict):
+                out = dict(cached)
+                out["cache_status"] = "stale"
+                return out
+            log.warning("industry hot cache miss query failed [%s/%s]: %s", market, industry_code, exc)
+            return {
+                "market": market.upper(),
+                "industry_code": industry_code,
+                "industry_name": None,
+                "trade_date": None,
+                "score_version": "v1",
+                "total": 0,
+                "items": [],
+                "data_quality": {"message": "Industry hot data temporarily unavailable"},
+            }
+        finally:
+            await company_v2_snapshot_cache_service.release_refresh_lock(cache_key, token)
+
+    async def _refresh_latest_hot_stocks_cache(
+        self,
+        cache_key: str,
+        token: str,
+        market: str,
+        industry_code: str,
+        limit: int,
+    ) -> None:
+        from app.core.database import get_db
+
+        try:
+            async for db in get_db():
+                result = await self._get_latest_hot_stocks_uncached(db, market, industry_code, limit)
+                ttl = 5 * 60 if result.get("items") else 60
+                await company_v2_snapshot_cache_service.set_swr(cache_key, result, fresh_ttl=ttl, stale_ttl=5 * 60)
+                break
+        except Exception as exc:
+            log.debug("industry hot stale refresh failed [%s/%s]: %s", market, industry_code, exc)
+        finally:
+            await company_v2_snapshot_cache_service.release_refresh_lock(cache_key, token)
+
+    async def _get_latest_hot_stocks_uncached(
         self,
         db:            AsyncSession,
         market:        str,
@@ -33,14 +114,20 @@ class IndustryHotStockService:
         无快照时返回 items=[]，HTTP 200，data_quality.message 说明原因。
         """
         market = market.upper()
+        cutoff = datetime.now(timezone.utc)
+        snapshot = IndustryHotStockSnapshot
+        filters = (
+            snapshot.market == market, snapshot.industry_code == industry_code,
+            snapshot.score_version == SCORE_VERSION,
+            snapshot.data_source == (SINA_BATCH_SOURCE if industry_code == SEMICONDUCTOR_CODE else DATA_SOURCE),
+            snapshot.trade_date <= cutoff.astimezone(MARKET_ZONE).date(),
+            snapshot.created_at <= cutoff, snapshot.updated_at <= cutoff,
+        )
 
         # ── 找最新 trade_date ─────────────────────────────────────────────────
         date_stmt = (
             select(func.max(IndustryHotStockSnapshot.trade_date))
-            .where(
-                IndustryHotStockSnapshot.market        == market,
-                IndustryHotStockSnapshot.industry_code == industry_code,
-            )
+            .where(*filters)
         )
         latest_date: date | None = (await db.execute(date_stmt)).scalar_one_or_none()
 
@@ -69,8 +156,7 @@ class IndustryHotStockService:
         stmt = (
             select(IndustryHotStockSnapshot)
             .where(
-                IndustryHotStockSnapshot.market        == market,
-                IndustryHotStockSnapshot.industry_code == industry_code,
+                *filters,
                 IndustryHotStockSnapshot.trade_date    == latest_date,
                 IndustryHotStockSnapshot.rank          <= limit,
             )
@@ -135,9 +221,12 @@ class IndustryHotStockService:
         self,
         db:     AsyncSession,
         market: str,
+        *,
+        industry_codes: set[str] | None = None,
+        cutoff: datetime | None = None,
     ) -> dict[str, dict]:
         """
-        基于 industry_hot_stock_snapshot 聚合该市场最新 trade_date 下各行业热度摘要。
+        Aggregate the latest eligible intraday version independently for each industry.
 
         返回 dict keyed by industry_code，每个 value 包含：
             hot_score / stock_count / up_count / down_count /
@@ -147,37 +236,41 @@ class IndustryHotStockService:
         """
         market = market.upper()
 
-        # ── 找该市场跨所有行业的最新 trade_date ──────────────────────────────
-        latest_date_subq = (
-            select(func.max(IndustryHotStockSnapshot.trade_date))
-            .where(IndustryHotStockSnapshot.market == market)
-            .scalar_subquery()
+        cutoff = cutoff or datetime.now(timezone.utc)
+        market_date = cutoff.astimezone(MARKET_ZONE).date()
+        snapshot = IndustryHotStockSnapshot
+        provider = case((snapshot.industry_code == SEMICONDUCTOR_CODE, SINA_BATCH_SOURCE), else_=DATA_SOURCE)
+        candidates = select(
+            snapshot.industry_code, snapshot.symbol, snapshot.trade_date, snapshot.hot_score,
+            snapshot.change_pct, snapshot.amount, snapshot.data_source,
+            func.max(snapshot.trade_date).over(partition_by=snapshot.industry_code).label("latest_date"),
+        ).where(
+            snapshot.market == market, snapshot.score_version == SCORE_VERSION,
+            snapshot.data_source == provider, snapshot.trade_date <= market_date,
+            snapshot.created_at <= cutoff, snapshot.updated_at <= cutoff,
         )
+        if industry_codes is not None:
+            candidates = candidates.where(snapshot.industry_code.in_(industry_codes))
+        rows_for_day = candidates.subquery().c
 
         # ── 按 industry_code 聚合 ─────────────────────────────────────────────
         stmt = (
             select(
-                IndustryHotStockSnapshot.industry_code,
-                func.avg(IndustryHotStockSnapshot.hot_score).label("hot_score"),
-                func.count(
-                    func.distinct(IndustryHotStockSnapshot.symbol)
-                ).label("stock_count"),
+                rows_for_day.industry_code,
+                func.avg(rows_for_day.hot_score).label("hot_score"),
+                func.count(rows_for_day.symbol).label("stock_count"),
                 func.sum(
-                    case((IndustryHotStockSnapshot.change_pct > 0, 1), else_=0)
+                    case((rows_for_day.change_pct > 0, 1), else_=0)
                 ).label("up_count"),
                 func.sum(
-                    case((IndustryHotStockSnapshot.change_pct < 0, 1), else_=0)
+                    case((rows_for_day.change_pct < 0, 1), else_=0)
                 ).label("down_count"),
-                func.avg(IndustryHotStockSnapshot.change_pct).label("avg_change_pct"),
-                func.sum(IndustryHotStockSnapshot.amount).label("amount"),
-                func.max(IndustryHotStockSnapshot.trade_date).label("trade_date"),
-                func.max(IndustryHotStockSnapshot.score_version).label("score_version"),
+                func.avg(rows_for_day.change_pct).label("avg_change_pct"),
+                func.sum(rows_for_day.amount).label("amount"),
+                rows_for_day.trade_date, rows_for_day.data_source,
             )
-            .where(
-                IndustryHotStockSnapshot.market        == market,
-                IndustryHotStockSnapshot.trade_date    == latest_date_subq,
-            )
-            .group_by(IndustryHotStockSnapshot.industry_code)
+            .where(rows_for_day.trade_date == rows_for_day.latest_date)
+            .group_by(rows_for_day.industry_code, rows_for_day.trade_date, rows_for_day.data_source)
         )
 
         rows = (await db.execute(stmt)).all()
@@ -192,10 +285,11 @@ class IndustryHotStockService:
                 "avg_change_pct": round(float(row.avg_change_pct), 4) if row.avg_change_pct is not None else None,
                 "amount":         float(row.amount)       if row.amount         is not None else None,
                 "trade_date":     row.trade_date.isoformat() if row.trade_date  is not None else None,
-                "score_version":  row.score_version,
+                "score_version":  SCORE_VERSION,
                 "data_quality": {
-                    "status":  "success",
-                    "message": "基于最新行业热门股快照聚合",
+                    "status": "stale" if row.trade_date < market_date - timedelta(days=MAX_AGE_DAYS) else "success",
+                    "ranking_kind": "intraday", "source": row.data_source,
+                    "message": "基于同一口径的行业热门股样本聚合",
                 },
             }
         return result

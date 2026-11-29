@@ -57,6 +57,13 @@ class AnalysisReport(Base):
 # ── Pydantic schemas ──────────────────────────────────────────────────────────
 
 class ReportCreateRequest(BaseModel):
+    @field_validator("market")
+    @classmethod
+    def validate_market(cls, value: str) -> str:
+        if value.upper() != "CN":
+            raise ValueError("当前仅支持 A 股（CN）")
+        return "CN"
+
     market:          str
     symbol:          str
     report_type:     str = "comprehensive"
@@ -74,8 +81,8 @@ class ReportCreateRequest(BaseModel):
     @classmethod
     def validate_market(cls, v: str) -> str:
         v = v.upper()
-        if v not in {"CN", "HK"}:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{v}'")
+        if v not in {"CN"}:
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{v}'")
         return v
 
     @field_validator("symbol")

@@ -20,7 +20,6 @@ Design constraints
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import re
@@ -201,28 +200,22 @@ def parse_synthesis_llm_output(text: str, evidence_pack: dict) -> dict | None:
 
 def make_synthesis_llm_fn() -> Callable | None:
     """
-    Build an async callable suitable for SynthesisAgent(llm_fn=...) using
-    the project's DeepSeek client.
-
-    Returns None if DEEPSEEK_API_KEY is not configured (CI-safe).
+    Build an async synthesis callable when the system model is configured.
     """
     try:
         from app.core.config import settings  # noqa: PLC0415
         from app.llm.factory import get_llm_client  # noqa: PLC0415
 
-        if not settings.deepseek_api_key:
+        if not settings.llm_api_key_for(settings.llm_provider.lower()):
             return None
 
-        def _llm_fn_sync(prompt: str) -> str:
+        async def _llm_fn_async(prompt: str) -> str:
             llm = get_llm_client()
             messages = [
                 {"role": "system", "content": _SYNTHESIS_SYSTEM_PROMPT},
                 {"role": "user",   "content": prompt},
             ]
-            return llm.chat(messages, temperature=0.2)
-
-        async def _llm_fn_async(prompt: str) -> str:
-            return await asyncio.to_thread(_llm_fn_sync, prompt)
+            return await llm.achat_flash(messages, temperature=0.2)
 
         return _llm_fn_async
 

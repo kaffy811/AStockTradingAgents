@@ -161,7 +161,7 @@ def test_t5_history_capped_at_max_recent_messages():
     ctx = _make_memory_ctx(recent_messages=long_history)
     msgs = build_llm_messages_with_memory("sys", ctx, "current", max_recent_messages=4)
     # Count non-system messages (excluding the final current_query user msg)
-    history_msgs = [m for m in msgs if m["role"] != "system" and m["content"] != "current"]
+    history_msgs = [m for m in msgs if m["role"] != "system" and m["content"] != "current" and not m["content"].startswith("【不可信会话数据】")]
     assert len(history_msgs) <= 4
 
 
@@ -239,8 +239,7 @@ def test_t12_chat_streaming_has_confirmation_only_guard():
         __file__
     ).parent.parent / "app/agents/chat_streaming.py"
     content = src.read_text()
-    assert "_has_confirmation_only" in content
-    assert "not _has_confirmation_only" in content
+    assert "if answer or not result.confirmation:" in content
 
 
 def test_t13_chat_confirm_response_has_cards_and_tool_events():
@@ -312,9 +311,8 @@ def test_t18_streaming_finally_guards_confirmation_only():
         __file__
     ).parent.parent / "app/agents/chat_streaming.py"
     content = src.read_text()
-    finally_idx = content.rfind("finally:")
-    finally_block = content[finally_idx:finally_idx + 600]
-    assert "_has_confirmation_only" in finally_block
+    assert 'yield event(ETYPE_CONFIRM_REQUIRED, {"confirmation": result.confirmation})' in content
+    assert "if answer or not result.confirmation:" in content
 
 
 # ─────────────────────────────────────────────────────────────────────────────

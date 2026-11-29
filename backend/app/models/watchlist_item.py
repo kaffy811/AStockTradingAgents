@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
+from app.services.quote_presentation import QuotePresentation
 
 
 # ── ORM model ─────────────────────────────────────────────────────────────────
@@ -59,8 +60,8 @@ class WatchlistAddRequest(BaseModel):
     @classmethod
     def validate_market(cls, v: str) -> str:
         v = v.upper()
-        if v not in {"CN", "HK"}:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{v}'")
+        if v not in {"CN"}:
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{v}'")
         return v
 
     @field_validator("symbol")
@@ -69,6 +70,8 @@ class WatchlistAddRequest(BaseModel):
         v = v.strip()
         if not v:
             raise ValueError("symbol 不能为空")
+        if not (len(v) == 6 and v.isascii() and v.isdigit()):
+            raise ValueError("请输入六位 A 股代码")
         return v
 
 
@@ -107,7 +110,7 @@ class WatchlistListResponse(BaseModel):
     items: list[WatchlistItemResponse]
 
 
-class WatchlistEnrichedItemResponse(BaseModel):
+class WatchlistEnrichedItemResponse(QuotePresentation):
     id:            uuid.UUID
     market:        str
     symbol:        str
@@ -120,6 +123,9 @@ class WatchlistEnrichedItemResponse(BaseModel):
     change_pct:    float | None = None
     industry_code: str | None = None
     industry_name: str | None = None
+    quote_provider: str | None = None
+    quote_cached: bool = False
+    quote_stale: bool = False
     quote_status:  str = "ok"    # "ok" | "failed"
     quote_message: str | None = None
     latest_report: WatchlistLatestReport | None = None

@@ -74,8 +74,6 @@ _OFFICIAL_DOMAINS_QUICK: dict[str, str] = {
     "sse.com.cn":     "official_exchange",
     "szse.cn":        "official_exchange",
     "cninfo.com.cn":  "official_exchange",
-    "hkexnews.hk":   "official_exchange",
-    "sec.gov":        "official_exchange",
     "edgar.sec.gov":  "official_exchange",
     "eastmoney.com":  "authoritative_media",
     "xueqiu.com":     "authoritative_media",
@@ -220,7 +218,7 @@ async def financial_rag_search(
     query        : natural-language query string
     db           : async SQLAlchemy session (read-only)
     symbol       : filter by stock symbol (e.g. "AAPL")
-    market       : filter by market ("US" | "CN" | "HK")
+    market       : filter by market ("CN")
     top_k        : max results (clamped 1–10)
     source_type  : filter by document type (e.g. "annual_report")
     report_year  : filter by year in document metadata
@@ -605,6 +603,8 @@ def _row_to_result(
             "page_start":      merged_meta.get("page_start"),
             "page_end":        merged_meta.get("page_end"),
             "doc_id":          str(row.doc_id),
+            "available_at":    doc_meta.get("available_at"),
+            "revision_available_at": doc_meta.get("revision_available_at"),
             "source_level":    source_level,
             "authority_score": _AUTHORITY_SCORES.get(source_level, 0.3),
             "verified":        source_level in ("official_exchange", "official_company"),

@@ -37,7 +37,7 @@ class SourceRef(BaseModel):
     """A reference to a financial document chunk returned by RAG search."""
     title: str
     source_type: str = "document"   # annual_report | research_report | announcement | document | market_quote | news | rag | historical_report | official_report | financial_report | tool_result
-    source: str = ""                # e.g. "SEC", "HKEX", "内部研报"
+    source: str = ""                # e.g. "CNINFO", "交易所公告", "内部研报"
     published_at: str = ""
     url: str = ""
     page: Optional[int] = None
@@ -97,4 +97,5 @@ class AgentResponse(BaseModel):
     thinking_steps: list[ThinkingStep] = []
     tool_calls: list[ToolCallRecord] = []
     final_answer: FinalAnswer
+    verified_facts: list[dict] = Field(default_factory=list)
     answer_text: str = ""  # Full markdown answer for existing answer_delta channel

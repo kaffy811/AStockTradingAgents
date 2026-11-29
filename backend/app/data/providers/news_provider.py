@@ -16,7 +16,6 @@ EastmoneyNewsProvider — 东方财富个股新闻 provider。
 
 Symbol 规范化：
   CN：保留原始 6 位代码（含前导 0），如 "000001"、"600519"。
-  HK：不足 5 位补前导 0，如 "700" → "00700"、"9988" → "09988"。
 
 异常：
   provider 调用失败时抛出 RuntimeError，由 NewsDataService 捕获，不在此处静默。
@@ -38,10 +37,7 @@ def _normalize_symbol(market: str, symbol: str) -> str:
     规范化 symbol 供 AkShare 调用。
 
     CN：原样返回（不加交易所后缀，不修改前导 0）。
-    HK：补全至 5 位前导零（"700" → "00700"，"9988" → "09988"）。
     """
-    if market == "HK":
-        return symbol.zfill(5)
     return symbol
 
 
@@ -83,7 +79,8 @@ def _to_item(row: dict, symbol: str) -> dict | None:
         "source":       source,
         "publish_time": pub_time,
         "type":         "news",
-        "symbols":      [symbol],
+        "symbols":      [],
+        "query_symbol": symbol,
     }
 
 
@@ -109,7 +106,7 @@ class EastmoneyNewsProvider:
         获取个股新闻列表。
 
         Args:
-            market:  "CN" 或 "HK"
+            market:  "CN"
             symbol:  股票代码（调用方已做大写 / strip）
             limit:   最多返回条数（在 AkShare 层无效，由调用方截断）
 

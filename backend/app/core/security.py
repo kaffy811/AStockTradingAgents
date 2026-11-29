@@ -23,17 +23,22 @@ def _create_token(
     subject: str,
     token_type: Literal["access", "refresh"],
     expires_delta: timedelta,
+    *,
+    email_bind_until: int | None = None,
 ) -> str:
     expire = datetime.now(timezone.utc) + expires_delta
     payload = {"sub": subject, "type": token_type, "exp": expire}
+    if email_bind_until is not None:
+        payload["email_bind_until"] = email_bind_until
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
 
 
-def create_access_token(user_id: str) -> str:
+def create_access_token(user_id: str, *, email_bind_until: int | None = None) -> str:
     return _create_token(
         user_id,
         "access",
         timedelta(minutes=settings.access_token_expire_minutes),
+        email_bind_until=email_bind_until,
     )
 
 

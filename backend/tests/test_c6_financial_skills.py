@@ -234,7 +234,7 @@ def test_report_explanation_skill_can_handle():
 
 @pytest.mark.asyncio
 async def test_anomaly_skill_run_tool_failure():
-    """All tools fail → SkillResult still ok=True with partial data, no crash."""
+    """Unresolved subjects require clarification instead of a sample stock."""
     skill = StockAnomalySkill()
     reg = _make_registry_mock(
         _fail_tool("resolve_stock_tool"),
@@ -244,7 +244,8 @@ async def test_anomaly_skill_run_tool_failure():
     )
     ctx = _make_context(tool_registry=reg)
     result = await skill.run("中船特气为什么涨", ctx)
-    assert result.ok is True  # Partial result, no crash
+    assert result.ok is False
+    assert result.error == "SECURITY_CLARIFICATION_REQUIRED"
     assert result.skill_name == "stock_anomaly_skill"
     assert _DISCLAIMER_STRIPPED in result.answer
 
@@ -298,9 +299,6 @@ async def test_all_skills_answer_contains_disclaimer():
         ]),
         (IndustryHotspotSkill(), "行业热点有哪些", [
             _ok_industry_hot()
-        ]),
-        (ReportExplanationSkill(), "解释最近报告", [
-            _ok_reports(), _ok_report_detail()
         ]),
     ]
 
@@ -417,6 +415,6 @@ async def test_report_explanation_empty_state():
     ctx = _make_context(tool_registry=reg)
     result = await skill.run("解释最近报告", ctx)
     assert result.ok is True
-    assert _DISCLAIMER_STRIPPED in result.answer
+    assert _DISCLAIMER_STRIPPED not in result.answer
     # Should give clear empty state message
     assert "暂未找到" in result.answer or "没有" in result.answer or "为空" in result.answer

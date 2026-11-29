@@ -21,7 +21,10 @@ __pycache__/
 htmlcov/
 
 # ── Dev & admin scripts (not needed at runtime) ──────────────────────────────
-scripts/
+scripts/*
+!scripts/refresh_shared_daily.py
+!scripts/refresh_industry_hot_stocks.py
+!scripts/sync_cninfo_announcements.py
 
 # ── Probe / temporary data outputs ──────────────────────────────────────────
 app/data/probe_outputs/

@@ -20,6 +20,7 @@ import uuid
 from app.agents.chat_rag.base import RAGDocument, RAGResult
 from app.agents.chat_skills.base import SkillContext
 from app.agents.chat_events import safe_emit
+from app.services.security_entity_resolver import security_entity_resolver, ts_code_for
 
 log = logging.getLogger(__name__)
 
@@ -30,37 +31,37 @@ _MAX_INDUSTRY = 2
 _MAX_TOTAL = 8
 
 # Stock hint extraction (mirrors orchestrator pattern)
-_SYMBOL_RE = re.compile(r"\b(\d{5,6})\b")
-_STOCK_NAMES = {
-    "茅台": ("CN", "600519", "贵州茅台"),
-    "贵州茅台": ("CN", "600519", "贵州茅台"),
-    "宁德": ("CN", "300750", "宁德时代"),
-    "宁德时代": ("CN", "300750", "宁德时代"),
-    "中船特气": ("CN", "688146", "中船特气"),
-    "688146": ("CN", "688146", "中船特气"),
-    "紫金矿业": ("CN", "601899", "紫金矿业"),
-    "华大九天": ("CN", "301269", "华大九天"),
-    "平安银行": ("CN", "000001", "平安银行"),
-    "腾讯": ("HK", "00700", "腾讯控股"),
-}
+_SYMBOL_RE = re.compile(r"(?<!\d)(\d{6})(?!\d)(?:\.(SH|SZ|BJ)\b)?", re.I)
 _INDUSTRY_WORDS = re.compile(r"行业|板块|热点|半导体|电子|新能源|医药|消费")
 
 
 def _extract_hint(query: str) -> dict | None:
-    """Extract market/symbol/name from query string."""
-    q_lower = query.lower()
+    """Extract explicit market/symbol/name from query string without DB access."""
     # Explicit symbol
-    m = _SYMBOL_RE.search(q_lower)
+    m = _SYMBOL_RE.search(query)
     if m:
         sym = m.group(1)
-        if sym in _STOCK_NAMES:
-            mkt, symbol, name = _STOCK_NAMES[sym]
-            return {"market": mkt, "symbol": symbol, "name": name, "query": sym}
-        return {"market": "CN", "symbol": sym, "name": sym, "query": sym}
-    # Named stock
-    for name, (mkt, symbol, full_name) in _STOCK_NAMES.items():
-        if name in q_lower or name in query:
-            return {"market": mkt, "symbol": symbol, "name": full_name, "query": name}
+        suffix = (m.group(2) or "").upper()
+        market = "CN"
+        code = f"{sym}.{suffix}" if suffix else ts_code_for(market, sym)
+        return {"market": market, "symbol": sym, "ts_code": code, "name": sym, "query": sym}
+    return None
+
+
+async def _extract_hint_async(query: str, context: SkillContext) -> dict | None:
+    """Extract a security hint using explicit codes first, then the shared resolver."""
+    hint = _extract_hint(query)
+    if hint is not None:
+        return hint
+    db = getattr(context, "db", None)
+    if db is None or not hasattr(db, "execute"):
+        return None
+    try:
+        entity = await security_entity_resolver.resolve_one(db, query, min_confidence=0.78)
+    except Exception:
+        return None
+    if entity is not None:
+        return entity.to_hint()
     return None
 
 
@@ -75,8 +76,12 @@ async def retrieve_context(query: str, context: SkillContext) -> RAGResult:
     """
     docs: list[RAGDocument] = []
 
+    from app.agents.chat_request_router import plan_request, RequestRoute
+    if plan_request(query).route in {RequestRoute.POLICY, RequestRoute.ACCOUNT, RequestRoute.EXECUTION, RequestRoute.ADVICE}:
+        return RAGResult(ok=False, query=query, documents=[], error='RAG_NAMESPACE_MISMATCH')
+
     try:
-        hint = _extract_hint(query)
+        hint = await _extract_hint_async(query, context)
         is_industry_query = bool(_INDUSTRY_WORDS.search(query))
         is_report_query = bool(re.search(r"历史报告|最近报告|上次报告|报告解释|解释报告", query))
         is_watchlist_query = bool(re.search(r"自选股|自选", query))
@@ -89,14 +94,19 @@ async def retrieve_context(query: str, context: SkillContext) -> RAGResult:
 
         # ── 1. News retrieval ─────────────────────────────────────────────────
         if hint and not is_report_query:
+            code = hint.get("ts_code") or ts_code_for(hint["market"], hint["symbol"])
             news_result = await context.tool_registry.call(
                 "get_latest_news_tool", context.db,
                 event_callback=context.event_callback,
                 market=hint["market"], symbol=hint["symbol"],
+                ts_code=code,
                 hours_back=168, limit=_MAX_NEWS,
             )
             if news_result.ok and news_result.data and news_result.data.get("items"):
                 for i, item in enumerate(news_result.data["items"][:_MAX_NEWS]):
+                    if (item.get("market") != hint["market"] or item.get("ts_code") != code
+                            or item.get("source_type") != "official_disclosure" or not item.get("evidence_id")):
+                        continue
                     docs.append(RAGDocument(
                         doc_id=f"news_{i}",
                         source_type="news",
@@ -104,8 +114,8 @@ async def retrieve_context(query: str, context: SkillContext) -> RAGResult:
                         summary=item.get("summary", item.get("title", ""))[:200],
                         source=item.get("source", "内部新闻数据"),
                         published_at=item.get("publish_time", ""),
-                        market=hint["market"],
-                        symbol=hint["symbol"],
+                        market=item["market"],
+                        symbol=item["ts_code"].partition(".")[0],
                         external_content=True,
                         internal_content=False,
                         confidence=0.7,
@@ -121,13 +131,9 @@ async def retrieve_context(query: str, context: SkillContext) -> RAGResult:
             if report_result.ok and report_result.data and report_result.data.get("items"):
                 items = report_result.data["items"]
                 if hint:
-                    # Prioritize reports for the same stock
                     items = [
                         it for it in items
-                        if it.get("symbol") == hint.get("symbol")
-                    ] + [
-                        it for it in items
-                        if it.get("symbol") != hint.get("symbol")
+                        if it.get("symbol") == hint.get("symbol") and it.get("market") == hint.get("market")
                     ]
                 for i, item in enumerate(items[:_MAX_REPORTS]):
                     if len(docs) >= _MAX_TOTAL:
@@ -148,7 +154,7 @@ async def retrieve_context(query: str, context: SkillContext) -> RAGResult:
                     ))
 
         # ── 3. Industry data ──────────────────────────────────────────────────
-        if (is_industry_query or not hint) and len(docs) < _MAX_TOTAL:
+        if is_industry_query and len(docs) < _MAX_TOTAL:
             industry_result = await context.tool_registry.call(
                 "get_industry_hot_tool", context.db,
                 event_callback=context.event_callback,

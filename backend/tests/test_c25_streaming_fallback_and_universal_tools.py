@@ -83,11 +83,11 @@ class TestSSEExceptionFallback:
             raise RuntimeError("injected crash")
 
         with (
-            patch("app.agents.chat_streaming.save_user_message", fake_save_user_message),
-            patch("app.agents.chat_streaming.maybe_update_session_title", AsyncMock(return_value=None)),
-            patch("app.agents.chat_streaming.process_message", fake_process),
+            patch("app.services.chat_service.save_user_message", fake_save_user_message),
+            patch("app.services.chat_service.maybe_update_session_title", AsyncMock(return_value=None)),
+            patch("app.routers.chat.process_message", fake_process),
         ):
-            from app.agents.chat_streaming import stream_chat_message
+            from tests.stream_turn_harness import stream_chat_message
             async for chunk in stream_chat_message(
                 session_id=uuid.uuid4(),
                 user_id=uuid.uuid4(),
@@ -103,7 +103,8 @@ class TestSSEExceptionFallback:
                 if line.startswith("event:"):
                     event_types.append(line.split(":", 1)[1].strip())
 
-        assert "final_answer" in event_types, f"final_answer missing. Events: {event_types}"
+        assert "final_answer" not in event_types and "message_persisted" not in event_types
+        assert "agent_error" in event_types
         assert "agent_completed" in event_types, f"agent_completed missing. Events: {event_types}"
 
     @pytest.mark.asyncio
@@ -120,11 +121,11 @@ class TestSSEExceptionFallback:
             return Msg()
 
         with (
-            patch("app.agents.chat_streaming.save_user_message", fake_save_user_message),
-            patch("app.agents.chat_streaming.maybe_update_session_title", AsyncMock(return_value=None)),
-            patch("app.agents.chat_streaming.process_message", AsyncMock(side_effect=Exception("boom"))),
+            patch("app.services.chat_service.save_user_message", fake_save_user_message),
+            patch("app.services.chat_service.maybe_update_session_title", AsyncMock(return_value=None)),
+            patch("app.routers.chat.process_message", AsyncMock(side_effect=Exception("boom"))),
         ):
-            from app.agents.chat_streaming import stream_chat_message
+            from tests.stream_turn_harness import stream_chat_message
             async for chunk in stream_chat_message(
                 session_id=uuid.uuid4(),
                 user_id=uuid.uuid4(),

@@ -25,3 +25,18 @@ build/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+
+# Private production recovery material and runtime state
+.recovery/
+*.pem
+*.key
+.env*
+!.env.example
+!.env.staging.example
+!**/.env.example
+!**/.env.staging.example
+private-backups/
+report-storage/
+releases/
+release-assets*/
+runtime.env

@@ -1,0 +1,10 @@
+{
+  "backend_files_verified_against_live": 577,
+  "frontend_files_verified_against_live": 692,
+  "python_files_syntax_checked": 965,
+  "original_frontend_source_complete": false,
+  "verification": "exact byte hashes; no production changes; no user data export",
+  "public_homepage_matches_snapshot": true,
+  "production_files_verified_in_git_index": 1269,
+  "credential_pattern_review": "matches confined to test fixtures and placeholders"
+}

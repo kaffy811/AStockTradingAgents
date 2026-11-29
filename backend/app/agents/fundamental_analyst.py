@@ -13,7 +13,6 @@ FundamentalAnalystAgent — 基本面快照分析师。
   - latest_report_date 必须在报告中披露，区分季报/中报/年报。
   - PE/PB 缺失时不评价估值水平。
   - industry/business_summary 缺失时不做行业分析。
-  - HK 财报字段大多缺失时，生成"数据不足型报告"，不编造数据。
   - 不给确定性投资建议。
   - 输出为标准 Markdown，章节结构固定。
 """
@@ -22,19 +21,30 @@ from __future__ import annotations
 
 import logging
 
+from app.core.config import settings
+from app.agents.reader_report import SPECIALIST_SYSTEM, has_financial_evidence
 from app.llm.base import BaseLLMClient
 from app.services.fundamental_data_service import (
     FundamentalDataService,
     fundamental_data_service as _default_service,
 )
 from app.agents.language_utils import build_output_language_instruction
+from app.agents.specialist_analysis_utils import (
+    build_boundary_instruction,
+    detect_focus,
+    format_money_cny,
+    format_number,
+    format_percent,
+    is_missing,
+    sanitize_specialist_output,
+)
 
 log = logging.getLogger(__name__)
 
 # ── System Prompt ─────────────────────────────────────────────────────────────
 
 _SYSTEM_PROMPT = """\
-你是一位专业的基本面分析师，专注于 A 股和港股市场的单股基本面快照分析。
+你是一位专业的基本面分析师，专注于 A 股市场的单股基本面快照分析。
 
 【严格禁止事项】
 以下内容一律禁止，违反即为无效输出：
@@ -48,17 +58,13 @@ _SYSTEM_PROMPT = """\
    抄底、逃顶、清仓、保证收益、一定获利等表达。
 3. PE/PB 标记为 [缺失] 时，不得对估值水平做任何判断。
    "高估""低估""合理估值""相对低估"等表达均禁止。
+   必须明确写"本次未提供可用估值数据"或"估值数据缺失，暂不评价估值水平"。
 4. industry 标记为 [缺失] 时，不得做行业横向对比或行业地位判断。
 5. business_summary 标记为 [缺失] 时，不得分析商业模式、竞争优势或护城河。
 6. 无同行数据时，不得进行任何同行比较。
 7. 季报数据（报告期不以 12-31 结尾）不得写成"全年表现"或"全年数据"。
    必须使用"最新报告期数据显示""截至该报告期"等表达。
-8. 港股（HK）财报字段大多标记为 [缺失] 时：
-   不得编造任何港股财务指标（PE、ROE、现金流等）；
-   应生成"数据不足型基本面报告"；
-   应明确说明 HK 基本面数据源暂未完善，相关分析受到限制。
 
-【分析准则】
 1. 只能基于用户提供的 fundamentals 快照数据进行分析。
 2. 分析结论必须忠实反映数据：数据显示下降时不能描述为增长。
 3. 对缺失字段必须明确写"[字段] 数据缺失，暂不评价"，不得跳过不提。
@@ -72,47 +78,27 @@ _SYSTEM_PROMPT = """\
   例如 26910000000 = 269.1 亿元。
 
 【输出格式】
-输出完整 Markdown，严格按以下结构，标题名称不得更改，不得新增或删除章节。
-子章节统一使用三级标题（###）。
+宽问题使用以下二级标题：
+## 结论摘要
+## 数据范围与报告期
+## 盈利能力
+## 成长表现
+## 现金流与财务安全
+## 估值与缺失字段
+## 观察要点
+## 风险与数据限制
 
-报告第一节必须是"摘要结论"，随后才是各详细章节：
+窄问题只输出相关章节，例如只问现金流时仅输出：
+## 结论摘要
+## 数据范围与报告期
+## 现金流与财务安全
+## 观察要点
+## 风险与数据限制
 
-### 摘要结论
-- **本面结论**：偏强 / 偏弱 / 分歧 / 数据不足 / 需观察（从基本面角度选择最符合的一项）
-- **一句话结果**：用一句话说明本次基本面分析最重要的发现。
-- **正面信号**：1. ... 2. ...（列举 1-2 个积极的基本面信号；无则写"当前无明显正面信号"）
-- **风险信号**：1. ... 2. ...（列举 1-2 个需关注的基本面风险；无则写"当前无明显风险信号"）
-- **后续观察**：1. ... 2. ...（列举 1-2 个后续值得追踪的财务指标或事件）
-- **数据可信度**：高 / 中 / 低，并简要说明原因（如报告期类型、字段缺失情况等）
+每个结论段落需体现 observed_facts / analysis / limitations / watch_items 四层边界。
+所有财务指标必须标明报告期；没有原因证据时写"当前数据无法确认具体原因"。
 
-### 一、数据概览
-- 股票代码、市场、公司名称
-- 分析报告期（必须写出 latest_report_date 及报告类型：季报/中报/年报）
-- 可用字段数量与缺失字段说明
-
-### 二、盈利能力
-- ROE（净资产收益率）—— 如缺失写"数据缺失，暂不评价"
-- 毛利率（销售毛利率）—— 如缺失写"数据缺失，暂不评价"
-- 净利率（销售净利率）—— 如缺失写"数据缺失，暂不评价"
-
-### 三、成长能力
-- 营收同比增长率 —— 如缺失写"数据缺失，暂不评价"
-- 净利润同比增长率 —— 如缺失写"数据缺失，暂不评价"
-
-### 四、财务安全与现金流
-- 资产负债率 —— 如缺失写"数据缺失，暂不评价"
-- 经营性现金流（换算为亿元展示）—— 如缺失写"数据缺失，暂不评价"
-
-### 五、估值与数据缺口
-- 说明 PE/PB/PS 等估值字段是否存在
-- 如缺失，必须写"估值数据缺失，暂不评价估值水平"
-- 汇总所有缺失字段
-
-### 六、观察要点
-- 列举 2-3 个值得关注的基本面信号（只描述客观现象，不预测方向，不给操作建议）
-- 若数据严重不足，说明当前分析的主要限制
-
-### 风险提示
+## 风险与数据限制
 仅供研究参考，不构成投资建议。基本面快照分析存在局限性，\
 单期数据不代表长期趋势，市场存在不确定性，\
 投资者需自行判断并承担投资风险。\
@@ -159,12 +145,14 @@ class FundamentalAnalystAgent:
         market:          str,
         symbol:          str,
         output_language: str = "zh-CN",
+        source_reports:  list[dict] | None = None,
+        question:        str | None = None,
     ) -> str:
         """
         生成 Markdown 基本面分析报告。
 
         Args:
-            market:          "CN" 或 "HK"
+            market:          "CN"
             symbol:          股票代码
             output_language: 报告输出语言代码（默认 zh-CN）。
 
@@ -176,8 +164,8 @@ class FundamentalAnalystAgent:
             ValueError:   market / symbol 参数非法。
         """
         market = market.upper()
-        if market not in {"CN", "HK"}:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{market}'")
+        if market not in {"CN"}:
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{market}'")
         symbol = symbol.strip()
         if not symbol:
             raise ValueError("symbol 不能为空")
@@ -191,16 +179,29 @@ class FundamentalAnalystAgent:
                 f"fundamentals 返回结构异常 [{market}/{symbol}]"
             )
 
+        if settings.report_reader_mode == "beginner" and not has_financial_evidence(snapshot):
+            return ""
+        from app.agents.report_visual_evidence import capture_growth
+        capture_growth(snapshot)
+
         # ── Step 2: 组装用户 Prompt ───────────────────────────────────────────
-        user_content = self._build_user_prompt(market, symbol, snapshot, output_language)
+        user_content = self._build_user_prompt(
+            market,
+            symbol,
+            snapshot,
+            output_language,
+            source_reports or [],
+            question=question,
+        )
 
         # ── Step 3: 调用 LLM ──────────────────────────────────────────────────
         log.info("FundamentalAnalystAgent: calling LLM [%s/%s]", market, symbol)
         messages = [
-            {"role": "system", "content": _SYSTEM_PROMPT},
+            {"role": "system", "content": (SPECIALIST_SYSTEM + "\n本次只分析：公司经营。" if settings.report_reader_mode == "beginner" else _SYSTEM_PROMPT)},
             {"role": "user",   "content": user_content},
         ]
-        return self._llm.chat(messages, temperature=0.3)
+        report = self._llm.chat(messages, temperature=0.3)
+        return sanitize_specialist_output(report, evidence_text=user_content)
 
     # ── 内部：构造用户 Prompt ─────────────────────────────────────────────────
 
@@ -210,6 +211,8 @@ class FundamentalAnalystAgent:
         symbol: str,
         snapshot: dict,
         output_language: str = "zh-CN",
+        source_reports: list[dict] | None = None,
+        question: str | None = None,
     ) -> str:
         """
         将 fundamentals 快照拆分为：
@@ -226,7 +229,7 @@ class FundamentalAnalystAgent:
         fh       = snapshot.get("financial_health", {})
 
         # ── 基本信息 ──────────────────────────────────────────────────────────
-        market_cn       = "A股" if market == "CN" else "港股"
+        market_cn       = "A股"
         company_name    = company.get("name") or "[缺失]"
         latest_date     = dq.get("latest_report_date")
         report_type_str = _report_type(latest_date)
@@ -262,18 +265,18 @@ class FundamentalAnalystAgent:
 
         for label, path, unit in _KEY_FIELDS:
             v = _get_val(path)
-            if v is None:
+            if is_missing(v):
                 missing.append(f"  {label}（{path}）: [缺失]")
             else:
                 # operating_cashflow: 换算为亿元
                 if path == "financial_health.operating_cashflow":
-                    display = f"{v / 1e8:.2f} 亿元（原始值 {v:.0f} 元）"
+                    display = f"{format_money_cny(v)}（原始值 {format_number(v, precision=0)} 元）"
                 elif unit == "%":
-                    display = f"{v}%"
+                    display = format_percent(v)
                 elif unit == "元":
-                    display = f"{v:,.0f} 元"
+                    display = f"{format_number(v, precision=0)} 元"
                 else:
-                    display = str(v)
+                    display = format_number(v) if isinstance(v, (int, float)) else str(v)
                     if unit:
                         display += f" {unit}"
                 available.append(f"  {label}（{path}）: {display}")
@@ -286,13 +289,12 @@ class FundamentalAnalystAgent:
             for m in extra_missing:
                 missing.append(f"  {m}: [缺失]（service 层报告）")
 
-        # ── HK / 数据不足判断 ─────────────────────────────────────────────────
         financial_fields = [
             prof.get("roe"), prof.get("gross_margin"), prof.get("net_margin"),
             growth.get("revenue_growth_yoy"), growth.get("net_profit_growth_yoy"),
             fh.get("debt_ratio"), fh.get("operating_cashflow"),
         ]
-        n_available_financial = sum(1 for v in financial_fields if v is not None)
+        n_available_financial = sum(1 for v in financial_fields if not is_missing(v))
         is_data_insufficient  = n_available_financial == 0
 
         # ── 数据来源说明 ──────────────────────────────────────────────────────
@@ -324,10 +326,17 @@ class FundamentalAnalystAgent:
         missing_block   = "\n".join(missing)   if missing   else "  （无缺失字段）"
 
         lang_instruction = build_output_language_instruction(output_language)
+        focus = detect_focus(question)
+        boundary_instruction = build_boundary_instruction(focus)
 
-        return f"""\
+        prompt = f"""\
 请对以下股票进行基本面快照分析，仅基于所提供数据，严格遵守系统提示中的所有禁止事项。
 {period_warning}{insufficient_warning}
+{boundary_instruction}
+
+【用户问题与范围】
+  question: {question or "未提供，按宽问题处理"}
+  focus: {focus}
 
 【基本信息】
   市场: {market_cn}（{market}）
@@ -353,3 +362,18 @@ class FundamentalAnalystAgent:
 
 请严格按照系统提示规定的 Markdown 报告结构输出，章节标题不得更改，不得新增或删除章节。\
 {lang_instruction}"""
+
+        # ── source_reports 注入 ───────────────────────────────────────────────────
+        if source_reports:
+            prompt += "\n\n---\n【关联年报摘录（AI 引用参考）】\n"
+            prompt += "以下为已下载并解析的公司年报/半年报文本摘录，供基本面分析参考。\n"
+            prompt += '引用时请标注\u201c（来源：报告类型 报告期）\u201d，不得引用不在此列表中的内容。\n'
+            prompt += '禁止编造报告引用，禁止写\u201c第X页\u201d，禁止写\u201c全部财报完整覆盖\u201d。\n\n'
+            for r in source_reports[:4]:  # max 4 reports
+                title = r.get("title") or ""
+                rtype = r.get("report_type") or ""
+                period = r.get("period_end") or ""
+                excerpt = (r.get("text_excerpt") or "")[:3000]
+                prompt += f"--- {title} ({rtype} {period}) ---\n{excerpt}\n\n"
+
+        return prompt

@@ -1,0 +1,1 @@
+import{d as o}from"./index-B4OsIPnx.js";import{J as u}from"./vue-vendor-DzOK4q7I.js";const i=o("print",()=>{const t=u(null);function e(n){t.value=n}function r(){t.value=null}return{result:t,setResult:e,clear:r}});export{i as u};

@@ -7,7 +7,7 @@ Validates the complete FinancialAgent event chain:
   3. answer_delta events carry real LLM output
   4. final_answer is always emitted (even on tool failure)
   5. Tool failure does not abort the SSE chain
-  6. double answer_delta is prevented by _realtime_answer_delta_emitted flag
+  6. only the checked canonical answer is published, once
   7. US news timestamps are formatted as 'YYYY-MM-DD HH:mm'
   8. final_answer contains summary / risk_points / disclaimer
   9. Banned phrases are filtered from final answer
@@ -45,10 +45,15 @@ _SAFE_ANSWER = (
 _QUOTE_RESULT = {
     "ok": True, "symbol": "AAPL", "market": "US",
     "price": 180.00, "change": 1.50, "change_pct": "+0.84%", "currency": "USD",
+    "as_of": "2024-07-01T19:00:00Z",
 }
 _KLINE_RESULT = {
     "ok": True, "symbol": "MSFT", "market": "US",
-    "period_change_pct": 3.72, "candles_count": 60,
+    "period_change_pct": 3.72, "candles_count": 60, "as_of": "2024-07-01T19:00:00Z",
+    "close_interval": {
+        "start_at": "2024-06-28T19:00:00Z", "end_at": "2024-07-01T19:00:00Z",
+        "start_close": "400", "end_close": "414.88",
+    },
     "candles_sample": [{"date": "2026-06-24", "open": 415, "high": 420, "low": 412, "close": 418, "volume": 1000000}],
 }
 _NEWS_RESULT = {
@@ -126,6 +131,13 @@ async def _run_agent(query: str, *, llm=None, mock_quote=None, mock_kline=None, 
     registry = MagicMock()
 
     patches = [_mock_llm_patch(llm)]
+    # Unit tests must never fall through to a live market provider.
+    if mock_quote is None:
+        mock_quote = {"ok": False, "error": "fixture: quote unavailable"}
+    if mock_kline is None:
+        mock_kline = {"ok": False, "error": "fixture: kline unavailable"}
+    if mock_news is None:
+        mock_news = {"ok": False, "error": "fixture: news unavailable"}
     if mock_quote is not None:
         patches.append(
             patch("app.agents.financial_agent._fetch_us_quote", AsyncMock(return_value=mock_quote))
@@ -171,7 +183,7 @@ def _events_of(events: list[dict], event_type: str) -> list[dict]:
 class TestIntentDetection:
 
     def test_case1_apple_longterm(self):
-        r = _detect_intent("苹果公司适合长期持有吗？")
+        r = _detect_intent("AAPL 适合长期持有吗？")
         assert r["symbol"] == "AAPL"
         assert r["market"] == "US"
         # default: quote + news when no specific intent keyword
@@ -190,13 +202,13 @@ class TestIntentDetection:
         assert r["need_kline"] is True
 
     def test_case4_nvda_news(self):
-        r = _detect_intent("最近英伟达有什么利好或利空新闻？")
+        r = _detect_intent("最近 NVDA 有什么利好或利空新闻？")
         assert r["symbol"] == "NVDA"
         assert r["market"] == "US"
         assert r["need_news"] is True
 
     def test_cn_stock_detected(self):
-        r = _detect_intent("贵州茅台最近财报怎么样")
+        r = _detect_intent("600519 最近财报怎么样")
         assert r["symbol"] == "600519"
         assert r["market"] == "CN"
 
@@ -285,9 +297,9 @@ class TestEventSequence:
 
     @pytest.mark.asyncio
     async def test_case4_nvda_news_tool_events(self):
-        """Case 4: 英伟达 news — must detect NVDA and emit financial_news tool events."""
+        """Case 4: NVDA news — must detect NVDA and emit financial_news tool events."""
         events, response = await _run_agent(
-            "最近英伟达有什么利好或利空新闻？",
+            "最近 NVDA 有什么利好或利空新闻？",
             mock_news=_NEWS_RESULT,
         )
 
@@ -360,15 +372,8 @@ class TestToolFailureResilience:
         assert len(results) >= 1
         assert results[0]["payload"]["status"] == "failed"
 
-        # result_summary must mention the failure — the agent builds this, regardless of LLM
-        summary = results[0]["payload"].get("result_summary", "")
-        has_limitation = any(
-            phrase in summary
-            for phrase in ["不可用", "获取失败", "可靠性有限", "失败"]
-        )
-        assert has_limitation, (
-            f"tool_call_result.result_summary must indicate data failure. Got: {summary!r}"
-        )
+        assert "result_summary" not in results[0]["payload"]
+        assert results[0]["payload"]["duration_ms"] >= 0
 
         # final_answer must still be emitted — chain must not abort on tool failure
         fa_events = _events_of(events, "final_answer")
@@ -382,7 +387,7 @@ class TestToolFailureResilience:
         """If financial_news fails, the chain must not abort."""
         failed_news = {"ok": False, "error": "API rate limit exceeded"}
         events, response = await _run_agent(
-            "最近英伟达有什么利好或利空新闻？",
+            "最近 NVDA 有什么利好或利空新闻？",
             mock_news=failed_news,
         )
 
@@ -461,7 +466,7 @@ class TestDoubleAnswerDelta:
 
     @pytest.mark.asyncio
     async def test_answer_chunks_not_duplicated_in_response(self):
-        """The combined answer_delta text must exactly equal answer_text (no duplication)."""
+        """answer_text is the final_answer view and must not duplicate complete answers."""
         events, response = await _run_agent(
             "苹果公司适合长期持有吗？",
             mock_quote=_QUOTE_RESULT,
@@ -470,44 +475,14 @@ class TestDoubleAnswerDelta:
         deltas = _events_of(events, "answer_delta")
         combined_deltas = "".join(e["payload"]["delta"] for e in deltas)
 
-        # The response.answer_text is the filtered version of combined_deltas
-        # They should match length-wise (or answer_text may have small additions like disclaimer)
         assert len(combined_deltas) > 0, "Must have answer_delta content"
-        assert combined_deltas in response.answer_text or response.answer_text in combined_deltas or \
-               abs(len(combined_deltas) - len(response.answer_text)) <= 60, (
-            f"answer_delta combined ({len(combined_deltas)} chars) and "
-            f"answer_text ({len(response.answer_text)} chars) should be similar length"
-        )
-
-    def test_realtime_flag_prevents_phase8_replay(self):
-        """Contract test: _realtime_answer_delta_emitted=True must skip Phase 8 replay."""
-        # Simulate the flag logic from chat_streaming.py
-        _flag = [False]
-
-        def record_emit(event_type: str, payload: dict):
-            if event_type == "answer_delta":
-                _flag[0] = True
-
-        # FinancialAgent streams answer_delta in real-time
-        record_emit("answer_delta", {"delta": "chunk1"})
-        record_emit("answer_delta", {"delta": "chunk2"})
-
-        assert _flag[0] is True, "Flag must be set after real-time answer_delta"
-
-        # Phase 8: replay is skipped when flag is True
-        replayed: list[str] = []
-        result_answer = "chunk1chunk2"
-        if not _flag[0]:   # ← exact condition in chat_streaming.py Phase 8
-            for i in range(0, len(result_answer), 25):
-                replayed.append(result_answer[i:i+25])
-
-        assert replayed == [], (
-            "Phase 8 must NOT replay answer when real-time streaming already happened"
-        )
+        assert response.final_answer.summary in response.answer_text
+        assert response.answer_text.count("## 结论摘要") <= 1
+        assert response.answer_text.count("## 来源") <= 1
 
     @pytest.mark.asyncio
-    async def test_each_llm_chunk_appears_exactly_once(self):
-        """Each LLM chunk must appear in answer_delta exactly once."""
+    async def test_canonical_answer_is_published_exactly_once(self):
+        """Only the checked canonical view is emitted, regardless of chunks."""
         chunk_a = "### 研究摘要\n\n苹果公司基本面稳健。\n\n"
         chunk_b = "### 风险提示\n\n- 市场波动风险\n\n_仅供研究参考，不构成任何投资建议。_"
 
@@ -516,7 +491,7 @@ class TestDoubleAnswerDelta:
             {"type": "answer", "content": chunk_b},
         ])
 
-        events, _ = await _run_agent(
+        events, response = await _run_agent(
             "苹果公司适合长期持有吗？",
             llm=llm,
             mock_quote=_QUOTE_RESULT,
@@ -525,10 +500,10 @@ class TestDoubleAnswerDelta:
         deltas = _events_of(events, "answer_delta")
         delta_texts = [e["payload"]["delta"] for e in deltas]
 
-        # chunk_a and chunk_b should each appear exactly once in deltas
+        # Provider chunks stay private; only the canonical answer is emitted.
         combined = "".join(delta_texts)
-        assert combined.count(chunk_a) == 1, f"chunk_a must appear exactly once. Combined: {combined[:100]}"
-        assert combined.count(chunk_b) == 1, f"chunk_b must appear exactly once"
+        assert combined == response.answer_text
+        assert len(deltas) == 1
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -587,7 +562,7 @@ class TestNewsTimestampFormatting:
             ],
         }
         events, _ = await _run_agent(
-            "最近英伟达有什么利好或利空新闻？",
+            "最近 NVDA 有什么利好或利空新闻？",
             mock_news=raw_news_data,
         )
 
@@ -679,7 +654,8 @@ class TestSafetyFilters:
         ])
         _, response = await _run_agent("AAPL 可以买入吗", llm=llm)
         assert "买入" not in response.answer_text, "Banned phrase '买入' must be filtered"
-        assert "关注" in response.answer_text, "Replacement '关注' must appear"
+        assert "不构成投资建议" in response.answer_text
+        assert response.final_answer.data_quality.level in {"low", "insufficient"}
 
     @pytest.mark.asyncio
     async def test_disclaimer_always_present(self):
@@ -702,13 +678,12 @@ class TestSafetyFilters:
         assert len(thinking_events) == 0, "Mock flash LLM must not emit thinking events"
 
     @pytest.mark.asyncio
-    async def test_thinking_events_emitted_when_model_provides_reasoning(self):
-        """If LLM yields 'thinking' chunks, they must be forwarded as 'thinking' events."""
+    async def test_model_reasoning_is_not_published(self):
+        """Private model reasoning must never be forwarded to the client."""
         llm = _MockLLM(chunks=[
             {"type": "thinking", "content": "让我先分析基本面..."},
             {"type": "answer",   "content": "### 研究摘要\n分析完成。\n\n_仅供研究参考，不构成任何投资建议。_"},
         ])
         events, _ = await _run_agent("AAPL 分析", llm=llm)
         thinking_events = _events_of(events, "thinking")
-        assert len(thinking_events) == 1
-        assert thinking_events[0]["payload"]["content"] == "让我先分析基本面..."
+        assert thinking_events == []

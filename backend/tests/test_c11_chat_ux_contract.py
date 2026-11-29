@@ -93,7 +93,7 @@ class TestRAGEventsInSkills:
     """Verify that running a skill produces rag_retrieve/rag_review in tool_events."""
 
     @pytest.mark.asyncio
-    async def test_stock_anomaly_skill_has_rag_events(self):
+    async def test_stock_anomaly_skill_omits_rag_events(self):
         from app.agents.chat_skills.stock_anomaly_skill import StockAnomalySkill
         from app.agents.chat_skills.base import SkillContext
 
@@ -119,8 +119,8 @@ class TestRAGEventsInSkills:
         result = await skill.run("中船特气最近为什么涨这么多", ctx)
 
         event_names = [e["name"] for e in result.tool_events]
-        assert "rag_retrieve" in event_names
-        assert "rag_review" in event_names
+        assert "rag_retrieve" not in event_names
+        assert "rag_review" not in event_names
 
     @pytest.mark.asyncio
     async def test_report_explanation_skill_has_rag_events(self):

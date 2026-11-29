@@ -200,7 +200,7 @@ class TestRAGEventDetail:
 
     @pytest.mark.asyncio
     async def test_rag_retrieve_event_detail_has_doc_count(self):
-        from app.agents.chat_skills.stock_anomaly_skill import StockAnomalySkill
+        from app.agents.chat_skills.risk_first_skill import RiskFirstSkill
         from app.agents.chat_tools.tool_result import ToolResult
         from app.agents.chat_skills.base import SkillContext
 
@@ -211,7 +211,7 @@ class TestRAGEventDetail:
             ToolResult(ok=True, tool_name="get_industry_hot_tool", summary="{}", data={}),
         ])
         ctx = SkillContext(db=_make_db(), user_id=_make_uid(), tool_registry=registry)
-        result = await StockAnomalySkill().run("茅台异动", ctx)
+        result = await RiskFirstSkill().run("茅台有哪些风险", ctx)
 
         rag_ev = next((e for e in result.tool_events if e.get("name") == "rag_retrieve"), None)
         assert rag_ev is not None
@@ -222,7 +222,7 @@ class TestRAGEventDetail:
 
     @pytest.mark.asyncio
     async def test_rag_review_event_detail_has_confidence(self):
-        from app.agents.chat_skills.stock_anomaly_skill import StockAnomalySkill
+        from app.agents.chat_skills.risk_first_skill import RiskFirstSkill
         from app.agents.chat_tools.tool_result import ToolResult
         from app.agents.chat_skills.base import SkillContext
 
@@ -233,7 +233,7 @@ class TestRAGEventDetail:
             ToolResult(ok=True, tool_name="get_industry_hot_tool", summary="{}", data={}),
         ])
         ctx = SkillContext(db=_make_db(), user_id=_make_uid(), tool_registry=registry)
-        result = await StockAnomalySkill().run("茅台异动", ctx)
+        result = await RiskFirstSkill().run("茅台有哪些风险", ctx)
 
         review_ev = next((e for e in result.tool_events if e.get("name") == "rag_review"), None)
         assert review_ev is not None

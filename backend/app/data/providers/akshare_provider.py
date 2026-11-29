@@ -3,7 +3,6 @@ AkShare stock data provider.
 
 Priority (as designed in project docs):
 - A股: AkShare primary → Tushare / BaoStock fallback (future)
-- 港股: AkShare primary → yfinance → Finnhub fallback (future)
 
 Proxy note:
   AkShare uses `requests` which on macOS reads the system proxy via the
@@ -56,6 +55,17 @@ def _direct_connect():
     _original_getproxies = urllib.request.getproxies
     urllib.request.getproxies = lambda: {}
 
+    # -- Layer 1b: patch requests.utils bindings ------------------------------
+    # requests.utils imports getproxies/proxy_bypass BY NAME at import time,
+    # so patching urllib.request alone does not reach sessions with
+    # trust_env=True (e.g. akshare's internally created Sessions).  On macOS
+    # the fallback then reads the system proxy (Clash) via _scproxy.
+    import requests.utils as _req_utils
+    _original_req_getproxies   = _req_utils.getproxies
+    _original_req_proxy_bypass = _req_utils.proxy_bypass
+    _req_utils.getproxies   = lambda: {}
+    _req_utils.proxy_bypass = lambda host: True
+
     # -- Layer 2: env-var cleanup -------------------------------------------
     _saved_env: dict[str, str] = {}
     for var in _PROXY_ENV_VARS:
@@ -73,6 +83,9 @@ def _direct_connect():
     finally:
         # Restore urllib patch
         urllib.request.getproxies = _original_getproxies
+        # Restore requests.utils patches
+        _req_utils.getproxies   = _original_req_getproxies
+        _req_utils.proxy_bypass = _original_req_proxy_bypass
         # Restore env vars
         for var, val in _saved_env.items():
             os.environ[var] = val
@@ -88,14 +101,8 @@ def _direct_connect():
 
 # ── Symbol helpers ────────────────────────────────────────────────────────────
 
-def _normalize_hk_symbol(symbol: str) -> str:
-    """Pad HK code to 5 digits: '700' → '00700', '9988' → '09988'."""
-    return symbol.zfill(5)
 
 
-def _hk_symbol_to_yfinance(symbol: str) -> str:
-    """Convert HK 5-digit code to Yahoo Finance ticker: '00700' → '0700.HK'."""
-    return symbol.lstrip("0").zfill(4) + ".HK"
 
 
 # ── DataFrame → JSON helpers ──────────────────────────────────────────────────
@@ -141,12 +148,6 @@ _KLINE_CN_COLS = {
     "涨跌幅": "change_pct", "涨跌额": "change", "换手率": "turnover",
 }
 
-_KLINE_HK_COLS = {
-    "日期": "date", "开盘": "open", "收盘": "close",
-    "最高": "high", "最低": "low", "成交量": "volume",
-    "成交额": "amount", "振幅": "amplitude",
-    "涨跌幅": "change_pct", "涨跌额": "change", "换手率": "turnover",
-}
 
 _QUOTE_CN_COLS = {
     "代码": "symbol", "名称": "name", "最新价": "price",
@@ -158,13 +159,6 @@ _QUOTE_CN_COLS = {
     "总市值": "market_cap",   # 元 CNY；AkShare spot 成功时一并返回
 }
 
-_QUOTE_HK_COLS = {
-    "代码": "symbol", "名称": "name", "最新价": "price",
-    "涨跌幅": "change_pct", "涨跌额": "change",
-    "成交量": "volume", "成交额": "amount",
-    "今开": "open", "最高": "high", "最低": "low",
-    "昨收": "prev_close",
-}
 
 
 def _rename_and_filter(df: pd.DataFrame, col_map: dict) -> pd.DataFrame:
@@ -175,14 +169,14 @@ def _rename_and_filter(df: pd.DataFrame, col_map: dict) -> pd.DataFrame:
 # ── Provider implementation ───────────────────────────────────────────────────
 
 class AkShareStockDataProvider(BaseStockDataProvider):
-    """AkShare-backed provider for A-share (CN) and Hong Kong (HK) markets."""
+    """AkShare-backed provider for A-share (CN) market."""
 
     # ── Quote ─────────────────────────────────────────────────────────────────
 
     def get_quote(self, market: str, symbol: str) -> dict:
         market = market.upper()
         if market not in SUPPORTED_MARKETS:
-            raise ValueError(f"Unsupported market '{market}'. Use CN or HK.")
+            raise ValueError(f"Unsupported market '{market}'. Use CN (A-share only).")
         if not symbol:
             raise ValueError("symbol must not be empty.")
         return self._quote_cn(symbol) if market == "CN" else self._quote_hk(symbol)
@@ -207,24 +201,6 @@ class AkShareStockDataProvider(BaseStockDataProvider):
 
     def _quote_hk(self, symbol: str) -> dict:
         import akshare as ak
-        symbol = _normalize_hk_symbol(symbol)
-        try:
-            with _direct_connect():
-                df = ak.stock_hk_spot_em()
-        except Exception as exc:
-            raise RuntimeError(
-                f"AkShare 港股实时行情获取失败: {exc}\n"
-                "提示：如本地运行了代理工具（Clash 等），请确认东方财富域名已加入直连规则，或暂时关闭代理。"
-            ) from exc
-
-        row = df[df["代码"] == symbol]
-        if row.empty:
-            raise ValueError(f"港股代码 '{symbol}' 未找到，请确认代码正确。")
-
-        row = _rename_and_filter(row.iloc[[0]], _QUOTE_HK_COLS)
-        return _df_to_records(row)[0]
-
-    # ── Kline ─────────────────────────────────────────────────────────────────
 
     def get_kline(
         self,
@@ -236,7 +212,7 @@ class AkShareStockDataProvider(BaseStockDataProvider):
     ) -> list[dict]:
         market = market.upper()
         if market not in SUPPORTED_MARKETS:
-            raise ValueError(f"Unsupported market '{market}'. Use CN or HK.")
+            raise ValueError(f"Unsupported market '{market}'. Use CN (A-share only).")
         if not symbol:
             raise ValueError("symbol must not be empty.")
 
@@ -274,23 +250,3 @@ class AkShareStockDataProvider(BaseStockDataProvider):
 
     def _kline_hk(self, symbol, period, adjust, start_str, end_str, limit):
         import akshare as ak
-        symbol = _normalize_hk_symbol(symbol)
-        try:
-            with _direct_connect():
-                df = ak.stock_hk_hist(
-                    symbol=symbol, period=period,
-                    start_date=start_str, end_date=end_str,
-                    adjust=adjust,
-                )
-        except Exception as exc:
-            raise RuntimeError(
-                f"AkShare 港股K线获取失败 [{symbol}]: {exc}\n"
-                "提示：如本地运行了代理工具（Clash 等），请确认东方财富域名已加入直连规则，或暂时关闭代理。"
-            ) from exc
-
-        if df is None or df.empty:
-            raise ValueError(f"港股 '{symbol}' 未返回K线数据，请确认代码正确。")
-
-        df = _rename_and_filter(df, _KLINE_HK_COLS)
-        df = df.sort_values("date", ascending=False).head(limit).sort_values("date")
-        return _df_to_records(df)

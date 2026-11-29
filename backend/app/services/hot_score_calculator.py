@@ -14,10 +14,12 @@ Hot Score Calculator
 
 from __future__ import annotations
 
+import math
 import re
 
 SCORE_VERSION = "v1"
 DATA_SOURCE   = "akshare_stock_zh_a_spot"
+SINA_BATCH_SOURCE = "sina_mainland_quote"
 
 # 正则：名称中含 ST、*ST、退 的股票剔除（不区分大小写）
 _ST_PATTERN = re.compile(r"ST|\*ST|退", re.IGNORECASE)
@@ -36,6 +38,8 @@ def _minmax(values: list[float]) -> list[float]:
 def calculate_hot_scores(
     stocks: list[dict],
     top_n: int | None = None,
+    *,
+    data_source: str = DATA_SOURCE,
 ) -> list[dict]:
     """
     计算行业内 Hot Score 并返回 Top-N 列表。
@@ -66,13 +70,16 @@ def calculate_hot_scores(
             amount_f = float(amount)
         except (TypeError, ValueError):
             continue
-        if amount_f <= 0:
+        if not math.isfinite(amount_f) or amount_f <= 0:
             continue
         if pct is None:
             continue
         try:
             pct_f = float(pct)
         except (TypeError, ValueError):
+            continue
+
+        if not math.isfinite(pct_f):
             continue
 
         valid.append({**s, "_amount_f": amount_f, "_pct_f": pct_f})
@@ -103,7 +110,7 @@ def calculate_hot_scores(
             "change_abs_norm": cn,
             "hot_score":       hs,
             "score_version":   SCORE_VERSION,
-            "data_source":     DATA_SOURCE,
+            "data_source":     data_source,
             "score_factors": {
                 "amount":           r["_amount_f"],
                 "change_pct":       r["_pct_f"],
@@ -113,7 +120,7 @@ def calculate_hot_scores(
                 "hot_score":        hs,
                 "formula":          "0.7*amount_norm+0.3*change_abs_norm",
                 "score_version":    SCORE_VERSION,
-                "data_source":      DATA_SOURCE,
+                "data_source":      data_source,
             },
         }))
 

@@ -51,14 +51,14 @@ class TestComplexQueryRouting:
 
     def test_complex_query_is_detected(self):
         """
-        茅台2026财报 + 一个月行情 → need_report=True, need_kline=True → complex.
+        CN code 2026 财报 + 一个月行情 → need_report=True, need_kline=True → complex.
         """
         from app.agents.orchestrator.schemas import (
             build_task_intent, is_complex_financial_query,
         )
         from app.agents.official_report_search import parse_financial_analysis_intent
 
-        query  = "请帮我根据茅台2026财报分析茅台的2026年经营状况，并结合其一个月的股票数据进行分析"
+        query  = "请帮我根据600519 2026财报分析其2026年经营状况，并结合其一个月的股票数据进行分析"
         intent = parse_financial_analysis_intent(query)
         task   = build_task_intent(intent, query)
 
@@ -76,10 +76,10 @@ class TestComplexQueryRouting:
         assert is_complex_financial_query({"need_report": True, "need_rag": True})
         assert is_complex_financial_query({"need_kline": True, "need_news": True})
 
-    def test_symbol_extracted_for_moutai(self):
+    def test_symbol_extracted_for_cn_code(self):
         from app.agents.official_report_search import parse_financial_analysis_intent
 
-        query  = "请帮我根据茅台2026财报分析茅台的2026年经营状况，并结合其一个月的股票数据进行分析"
+        query  = "请帮我根据600519 2026财报分析其2026年经营状况，并结合其一个月的股票数据进行分析"
         intent = parse_financial_analysis_intent(query)
         assert intent.get("symbol") == "600519", f"Expected 600519, got {intent}"
         assert intent.get("market") == "CN",     f"Expected CN, got {intent}"
@@ -302,7 +302,9 @@ class TestNewsAgentSkipped:
 class TestAgentTimeoutNoCrash:
 
     @pytest.mark.asyncio
-    async def test_fundamental_timeout_still_returns_final_answer(self):
+    async def test_fundamental_timeout_still_returns_final_answer(self, monkeypatch):
+        # Exercise the same timeout path without waiting the production 45s.
+        monkeypatch.setattr("app.agents.orchestrator.financial_orchestrator._TIMEOUT_FUNDAMENTAL", 0.01)
         from app.agents.orchestrator.financial_orchestrator import FinancialOrchestrator
         from app.agents.orchestrator.risk_review_agent import RiskReviewAgent
         from app.agents.orchestrator.synthesis_agent import SynthesisAgent
@@ -608,6 +610,7 @@ class TestOrchestratorFallback:
 
                         @dataclass
                         class _FakeSkillResult:
+                            ok = True
                             answer: str = "Fallback answer."
                             tool_events: list = None
                             cards: list = None

@@ -13,9 +13,10 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 
-from app.agents.chat_rag.base import RAGDocument, RAGResult
+from app.agents.chat_rag.base import RAGResult
+from app.services.research_availability import document_available_at
 
 log = logging.getLogger(__name__)
 
@@ -74,29 +75,27 @@ class FreshnessReviewAgent:
         score = 1.0
         missing_ts = 0
 
+        blocked_docs: list[str] = []
         for doc in result.documents:
-            if not doc.published_at:
+            timestamp = document_available_at(doc.metadata, doc.published_at, doc.market)
+            if timestamp is None:
                 missing_ts += 1
+                if doc.published_at or doc.metadata.get("available_at") or doc.metadata.get("revision_available_at"):
+                    blocked_docs.append(doc.doc_id)
                 continue
-            try:
-                ts_str = doc.published_at.replace("Z", "+00:00")
-                if "+" not in ts_str and "T" in ts_str:
-                    ts_str += "+00:00"
-                ts = datetime.fromisoformat(ts_str)
-                if ts.tzinfo is None:
-                    ts = ts.replace(tzinfo=timezone.utc)
-                age_days = (now - ts).days
-
-                if doc.source_type == "news" and age_days > self._NEWS_STALE_DAYS:
-                    stale_docs.append(doc.doc_id)
-                    score -= 0.10
-                    warnings.append(f"新闻 {doc.doc_id!r} 已超过 {self._NEWS_STALE_DAYS} 天（{age_days}天前）")
-                elif doc.source_type == "report" and age_days > self._REPORT_STALE_DAYS:
-                    stale_docs.append(doc.doc_id)
-                    score -= 0.05
-                    warnings.append(f"报告 {doc.doc_id!r} 已超过 {self._REPORT_STALE_DAYS} 天（{age_days}天前）")
-            except (ValueError, TypeError):
-                missing_ts += 1
+            if timestamp > now:
+                blocked_docs.append(doc.doc_id)
+                warnings.append("已排除晚于分析时点的资料。")
+                continue
+            age_days = (now - timestamp).days
+            if doc.source_type == "news" and age_days > self._NEWS_STALE_DAYS:
+                stale_docs.append(doc.doc_id)
+                score -= 0.10
+                warnings.append(f"新闻 {doc.doc_id!r} 已超过 {self._NEWS_STALE_DAYS} 天（{age_days}天前）")
+            elif doc.source_type == "report" and age_days > self._REPORT_STALE_DAYS:
+                stale_docs.append(doc.doc_id)
+                score -= 0.05
+                warnings.append(f"报告 {doc.doc_id!r} 已超过 {self._REPORT_STALE_DAYS} 天（{age_days}天前）")
 
         if missing_ts > 0:
             score -= 0.05 * missing_ts
@@ -108,6 +107,7 @@ class FreshnessReviewAgent:
         return {
             "freshness_score": max(0.0, round(score, 2)),
             "stale_documents": stale_docs,
+            "unavailable_documents": blocked_docs,
             "warnings": warnings,
         }
 
@@ -177,13 +177,17 @@ class RAGReviewCoordinator:
         self._freshness = FreshnessReviewAgent()
         self._consistency = ConsistencyReviewAgent()
 
-    def review(self, result: RAGResult) -> dict:
+    def review(self, result: RAGResult, now: datetime | None = None) -> dict:
         """
         Aggregate review. Updates result.review_result and result.reviewed in-place.
         Returns the review dict.
         """
+        original_count = len(result.documents)
+        freshness_r = self._freshness.review(result, now)
+        blocked = set(freshness_r["unavailable_documents"])
+        if blocked:
+            result.documents = [doc for doc in result.documents if doc.doc_id not in blocked]
         source_r = self._source.review(result)
-        freshness_r = self._freshness.review(result)
         consistency_r = self._consistency.review(result)
 
         avg = (
@@ -199,7 +203,11 @@ class RAGReviewCoordinator:
         else:
             confidence = "low"
 
-        approved = avg >= 0.40 and len(result.documents) > 0
+        if not result.documents:
+            confidence = "low"
+        elif blocked and confidence == "high":
+            confidence = "medium"
+        approved = avg >= 0.40 and bool(result.documents)
 
         all_warnings = (
             source_r["warnings"]
@@ -219,6 +227,8 @@ class RAGReviewCoordinator:
             "warnings": all_warnings[:10],  # cap warning list
             "approved_for_answer": approved,
             "doc_count": len(result.documents),
+            "retrieved_doc_count": original_count,
+            "unavailable_documents": sorted(blocked),
         }
 
         result.reviewed = True

@@ -10,7 +10,6 @@ parse_financial_analysis_intent(query)  sync  — enhanced intent parser for rep
 
 Source Authority Levels
 -----------------------
-  A — official_exchange   : sse.com.cn, szse.cn, cninfo.com.cn, hkexnews.hk, sec.gov
   A — official_company    : company IR page (heuristic)
   B — authoritative_media : eastmoney, 10jqka, xueqiu, yahoo finance, nasdaq.com
   C — general             : everything else
@@ -41,13 +40,6 @@ _OFFICIAL_DOMAINS: dict[str, tuple[str, float, str]] = {
     "cninfo.com.cn":   ("official_exchange", 0.96, "巨潮资讯"),
     "www.cninfo.com.cn": ("official_exchange", 0.96, "巨潮资讯"),
     "static.cninfo.com.cn": ("official_exchange", 0.96, "巨潮资讯"),
-    # HK
-    "hkexnews.hk":     ("official_exchange", 0.97, "香港联交所披露平台"),
-    "www.hkexnews.hk": ("official_exchange", 0.97, "香港联交所披露平台"),
-    # US
-    "sec.gov":         ("official_exchange", 0.99, "SEC EDGAR"),
-    "www.sec.gov":     ("official_exchange", 0.99, "SEC EDGAR"),
-    "efts.sec.gov":    ("official_exchange", 0.99, "SEC EDGAR"),
     # B-level authoritative third-party
     "finance.eastmoney.com": ("authoritative_media", 0.72, "东方财富"),
     "eastmoney.com":   ("authoritative_media", 0.72, "东方财富"),
@@ -192,43 +184,8 @@ _SYMBOL_EXCHANGE: dict[str, str] = {
 
 
 def _infer_exchange(symbol: str, market: str) -> str:
-    if market != "CN" or not symbol:
-        return ""
-    if symbol.startswith(("6", "9")):
-        return "SSE"
-    if symbol.startswith(("0", "3", "2")):
-        return "SZSE"
-    return ""
-
-
-_CN_COMPANY_MAP: dict[str, tuple[str, str, str]] = {
-    # name → (symbol, market, company_full_name)
-    "茅台":     ("600519", "CN", "贵州茅台"),
-    "贵州茅台": ("600519", "CN", "贵州茅台"),
-    "中船特气": ("688146", "CN", "中船特气"),
-    "宁德时代": ("300750", "CN", "宁德时代"),
-    "紫金矿业": ("601899", "CN", "紫金矿业"),
-    "平安银行": ("000001", "CN", "平安银行"),
-    "腾讯":     ("00700", "HK", "腾讯控股"),
-    "腾讯控股": ("00700", "HK", "腾讯控股"),
-    "阿里巴巴": ("09988", "HK", "阿里巴巴集团"),
-    "美团":     ("03690", "HK", "美团"),
-    "比亚迪":   ("002594", "CN", "比亚迪股份"),
-    "招商银行": ("600036", "CN", "招商银行"),
-    "工商银行": ("601398", "CN", "工商银行"),
-}
-
-_US_COMPANY_MAP: dict[str, tuple[str, str]] = {
-    "苹果": ("AAPL", "苹果公司"),
-    "苹果公司": ("AAPL", "苹果公司"),
-    "微软": ("MSFT", "微软"),
-    "谷歌": ("GOOGL", "谷歌"),
-    "亚马逊": ("AMZN", "亚马逊"),
-    "特斯拉": ("TSLA", "特斯拉"),
-    "英伟达": ("NVDA", "英伟达"),
-    "Meta": ("META", "Meta"),
-    "脸书": ("META", "Meta"),
-}
+    from app.services.security_entity_resolver import infer_exchange
+    return infer_exchange(market, symbol) if market == "CN" else ""
 
 
 def parse_financial_analysis_intent(query: str) -> dict:
@@ -242,50 +199,22 @@ def parse_financial_analysis_intent(query: str) -> dict:
     """
     # Imports here to avoid circular import with financial_agent
     from app.agents.financial_agent import _detect_intent  # noqa: PLC0415
+    from app.agents.bilingual_query import routing_query
+    query = routing_query(query)
 
     base = _detect_intent(query)
     symbol  = base["symbol"]
     market  = base["market"]
     company_name = ""
-    exchange = ""
-
-    # Try CN company names
-    for name, (sym, mkt, full_name) in _CN_COMPANY_MAP.items():
-        if name in query:
-            symbol       = sym
-            market       = mkt
-            company_name = full_name
-            exchange     = _infer_exchange(sym, mkt)
-            break
-
-    # Try US company names
-    if not symbol:
-        for name, (sym, full_name) in sorted(
-            _US_COMPANY_MAP.items(), key=lambda x: -len(x[0])
-        ):
-            if name in query:
-                symbol       = sym
-                market       = "US"
-                company_name = full_name
-                exchange     = "NASDAQ"
-                break
+    exchange = _infer_exchange(symbol, market) if symbol and market else ""
 
     # CN 6-digit code
     if not symbol:
-        m = re.search(r"\b(\d{6})\b", query)
+        m = re.search(r"(?<!\d)(\d{6})(?!\d)", query)
         if m:
             symbol  = m.group(1)
             market  = "CN"
             exchange = _infer_exchange(symbol, "CN")
-
-    # US ticker
-    if not symbol:
-        m = re.search(r"\b([A-Z]{1,5})\b", query)
-        if m:
-            candidate = m.group(1)
-            from app.agents.financial_agent import _KNOWN_US_TICKERS  # noqa: PLC0415
-            if candidate in _KNOWN_US_TICKERS:
-                symbol = candidate; market = "US"
 
     # Need-report detection
     _REPORT_TRIGGER = re.compile(
@@ -437,22 +366,6 @@ def verify_financial_report_candidate(
 
 # ── cninfo.com.cn search ──────────────────────────────────────────────────────
 
-_CNINFO_CATEGORY = {
-    "annual_report":      "category_ndbg_szsh",
-    "semi_annual_report": "category_bndbg_szsh",
-    "quarterly_report":   "category_sjdbg_szsh",
-}
-
-_CNINFO_COLUMN = {
-    "SSE":  "sse",
-    "SZSE": "szse",
-}
-
-_CNINFO_SEARCH_URL = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
-_CNINFO_PDF_BASE   = "https://static.cninfo.com.cn/"
-_CNINFO_TIMEOUT    = 10.0
-
-
 async def _search_cninfo(
     symbol: str,
     company_name: str,
@@ -466,75 +379,66 @@ async def _search_cninfo(
     Returns a list of candidate dicts.
     Falls back to [] on any network/parse error.
     """
-    try:
-        import httpx  # noqa: PLC0415
-    except ImportError:
-        log.warning("httpx not installed — cninfo search unavailable")
-        return []
+    from app.datasource.cninfo_provider import (
+        categories_for_report_type,
+        extract_report_metadata,
+        normalize_report_type,
+        search_announcements_with_diagnostics,
+        validate_pdf_url,
+    )
 
-    category = _CNINFO_CATEGORY.get(report_type, "category_ndbg_szsh")
-    column   = _CNINFO_COLUMN.get(exchange, "sse")
+    canonical_type = normalize_report_type(report_type)
+    categories = categories_for_report_type(canonical_type)
+    if not categories:
+        log.warning("cninfo unsupported report_type=%s", report_type)
+        return []
 
     # Date filter: search the disclosure year range (report filed year after)
-    date_range = ""
+    start_date = ""
+    end_date = ""
     if report_year:
-        filed_year_start = report_year + 1 if report_type == "annual_report" else report_year
+        filed_year_start = report_year + 1 if canonical_type == "annual" else report_year
         filed_year_end   = filed_year_start + 1
-        date_range = f"{filed_year_start}-01-01%7C{filed_year_end}-12-31"
-
-    payload = {
-        "stock":       f"{symbol},{company_name}" if company_name else symbol,
-        "tabName":     "fulltext",
-        "pageSize":    "10",
-        "pageNum":     "1",
-        "column":      column,
-        "category":    category,
-        "plate":       "",
-        "seDate":      date_range,
-        "searchkey":   "",
-        "secid":       "",
-        "sortName":    "",
-        "sortType":    "",
-        "isHLtitle":   "true",
-    }
-
-    try:
-        async with httpx.AsyncClient(timeout=_CNINFO_TIMEOUT) as client:
-            resp = await client.post(
-                _CNINFO_SEARCH_URL,
-                data=payload,
-                headers={"User-Agent": "Mozilla/5.0 (Financial Research Bot)"},
-            )
-            resp.raise_for_status()
-            data = resp.json()
-    except Exception as exc:
-        log.warning("cninfo search failed: %s", exc)
+        start_date = f"{filed_year_start}-01-01"
+        end_date = f"{filed_year_end}-12-31"
+    announcements: list[dict] = []
+    diagnostics: list[dict] = []
+    for category in categories:
+        result = await search_announcements_with_diagnostics(
+            symbol,
+            start_date=start_date,
+            end_date=end_date,
+            category=category,
+            page_size=10,
+        )
+        diagnostics.append(result.get("diagnostics") or {})
+        announcements.extend(result.get("announcements") or [])
+    if not announcements:
+        log.info("cninfo search empty diagnostics=%s", diagnostics)
         return []
-
-    announcements = data.get("announcements") or []
     candidates: list[dict] = []
 
     for ann in announcements[:5]:  # top 5 results
-        adj_url  = ann.get("adjunctUrl", "")
-        full_url = _CNINFO_PDF_BASE + adj_url if adj_url else ""
-        title    = ann.get("announcementTitle", "")
-        pub_ts   = ann.get("announcementTime")
-        pub_date = ""
-        if isinstance(pub_ts, int):
-            from datetime import datetime, timezone  # noqa: PLC0415
-            pub_date = datetime.fromtimestamp(pub_ts / 1000, tz=timezone.utc).strftime("%Y-%m-%d")
+        meta = extract_report_metadata(ann, symbol, report_year or 0, canonical_type)
+        full_url = meta.get("pdf_url") or ""
+        valid_url, reason = validate_pdf_url(full_url)
+        if not valid_url:
+            log.debug("cninfo invalid pdf url skipped: %s", reason)
+            continue
+        title = meta.get("title") or ""
+        pub_date = meta.get("announcement_date") or ""
 
-        auth_info = classify_source_authority(full_url or _CNINFO_SEARCH_URL)
+        auth_info = classify_source_authority(full_url)
         candidates.append({
             "title":        title,
             "url":          full_url,
             "source_domain": "cninfo.com.cn",
             "source_name":  "巨潮资讯",
             "source_level": auth_info["source_level"],
-            "report_year":  report_year,
+            "report_year":  meta.get("report_year") or report_year,
             "report_type":  report_type,
             "published_at": pub_date,
-            "file_type":    ann.get("adjunctType", "PDF").lower(),
+            "file_type":    "pdf",
             "confidence":   auth_info["authority_score"],
             "reason":       f"巨潮资讯官方披露，标题：{title[:60]}",
         })
@@ -542,65 +446,6 @@ async def _search_cninfo(
     return candidates
 
 
-async def _search_sec_edgar(
-    symbol: str,
-    company_name: str,
-    report_year: int | None,
-    report_type: str,
-) -> list[dict]:
-    """
-    Search SEC EDGAR for US company filings.
-
-    Returns up to 3 candidates with source_level=official_exchange.
-    Falls back to [] on any error.
-    """
-    form_map = {
-        "annual_report":     "10-K",
-        "quarterly_report":  "10-Q",
-        "semi_annual_report": "20-F",
-    }
-    form = form_map.get(report_type, "10-K")
-
-    edgar_url = (
-        f"https://efts.sec.gov/LATEST/search-index?q=%22{symbol}%22"
-        f"&dateRange=custom&startdt={report_year}-01-01&enddt={report_year + 1}-12-31"
-        f"&forms={form}"
-    ) if report_year else (
-        f"https://efts.sec.gov/LATEST/search-index?q=%22{symbol}%22&forms={form}"
-    )
-
-    try:
-        import httpx  # noqa: PLC0415
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.get(
-                edgar_url,
-                headers={"User-Agent": "TradingAgents Research Bot contact@example.com"},
-            )
-            resp.raise_for_status()
-            data = resp.json()
-    except Exception as exc:
-        log.warning("SEC EDGAR search failed: %s", exc)
-        return []
-
-    hits = data.get("hits", {}).get("hits", [])[:3]
-    candidates = []
-    for hit in hits:
-        src = hit.get("_source", {})
-        candidates.append({
-            "title":        src.get("display_names", [company_name or symbol])[0] + f" {form}",
-            "url":          "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany"
-                            f"&CIK={symbol}&type={form}&dateb=&owner=include&count=5",
-            "source_domain": "sec.gov",
-            "source_name":  "SEC EDGAR",
-            "source_level": "official_exchange",
-            "report_year":  report_year,
-            "report_type":  report_type,
-            "published_at": src.get("period_of_report", ""),
-            "file_type":    "html",
-            "confidence":   0.95,
-            "reason":       f"SEC EDGAR 官方申报数据库，表格类型 {form}",
-        })
-    return candidates
 
 
 # ── Main search function ───────────────────────────────────────────────────────
@@ -653,15 +498,6 @@ async def official_financial_report_search(
         )
         candidates.extend(cn_results)
 
-    elif market == "US":
-        us_results = await _search_sec_edgar(
-            symbol, company_name, report_year, report_type
-        )
-        candidates.extend(us_results)
-
-    elif market == "HK":
-        # HKEX search — stub for Phase 2B; returns empty (upgrade in Phase 2C)
-        log.info("HK report search not yet implemented; returning empty candidates")
 
     if not candidates:
         return {

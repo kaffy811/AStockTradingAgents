@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 import uuid
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 from app.agents.chat_rag.base import RAGDocument, RAGResult
 from app.agents.chat_skills.base import SkillContext
@@ -206,7 +206,7 @@ class TestRAGReviewEvents:
     @pytest.mark.asyncio
     async def test_skill_emits_rag_review_started(self):
         """Skills that use RAG must emit rag_review_started."""
-        from app.agents.chat_skills.stock_anomaly_skill import StockAnomalySkill
+        from app.agents.chat_skills.risk_first_skill import RiskFirstSkill
 
         events = []
 
@@ -218,12 +218,8 @@ class TestRAGReviewEvents:
         mock_result = MagicMock(ok=False, data=None, cards=[], summary="no data", tool_name="mock")
         ctx.tool_registry.call = AsyncMock(return_value=mock_result)
 
-        skill = StockAnomalySkill()
-        with patch("app.agents.chat_rag.retriever.safe_emit", new=AsyncMock()):
-            with patch("app.agents.chat_rag.retriever.SkillContext"):
-                pass
-        # Run without patching to test real event emission
-        await skill.run("中船特气最近为什么涨", ctx)
+        skill = RiskFirstSkill()
+        await skill.run("中船特气有哪些风险", ctx)
 
         types = [e[0] for e in events]
         assert "rag_review_started" in types, f"Events: {types}"
@@ -231,7 +227,7 @@ class TestRAGReviewEvents:
     @pytest.mark.asyncio
     async def test_skill_emits_rag_review_completed(self):
         """Skills that use RAG must emit rag_review_completed."""
-        from app.agents.chat_skills.stock_anomaly_skill import StockAnomalySkill
+        from app.agents.chat_skills.risk_first_skill import RiskFirstSkill
 
         events = []
 
@@ -242,8 +238,8 @@ class TestRAGReviewEvents:
         mock_result = MagicMock(ok=False, data=None, cards=[], summary="no data", tool_name="mock")
         ctx.tool_registry.call = AsyncMock(return_value=mock_result)
 
-        skill = StockAnomalySkill()
-        await skill.run("中船特气最近为什么涨", ctx)
+        skill = RiskFirstSkill()
+        await skill.run("中船特气有哪些风险", ctx)
 
         types = [e[0] for e in events]
         assert "rag_review_completed" in types, f"Events: {types}"
@@ -251,7 +247,7 @@ class TestRAGReviewEvents:
     @pytest.mark.asyncio
     async def test_rag_review_completed_has_overall_confidence(self):
         """rag_review_completed payload must include overall_confidence."""
-        from app.agents.chat_skills.stock_anomaly_skill import StockAnomalySkill
+        from app.agents.chat_skills.risk_first_skill import RiskFirstSkill
 
         events = []
 
@@ -262,8 +258,8 @@ class TestRAGReviewEvents:
         mock_result = MagicMock(ok=False, data=None, cards=[], summary="no data", tool_name="mock")
         ctx.tool_registry.call = AsyncMock(return_value=mock_result)
 
-        skill = StockAnomalySkill()
-        await skill.run("中船特气", ctx)
+        skill = RiskFirstSkill()
+        await skill.run("中船特气有哪些风险", ctx)
 
         review_done = next((e[1] for e in events if e[0] == "rag_review_completed"), None)
         assert review_done is not None

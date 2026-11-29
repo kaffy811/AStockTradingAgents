@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -104,6 +105,44 @@ class ChatMessage(Base):
     )
 
 
+class ChatEvidenceSnapshot(Base):
+    __tablename__ = "chat_evidence_snapshots"
+
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("chat_messages.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    answer_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False,
+    )
+
+
+class ChatTurn(Base):
+    __tablename__ = "chat_turns"
+    __table_args__ = (
+        UniqueConstraint("user_id", "session_id", "client_turn_id", name="uq_chat_turn_owner_session_client"),
+        CheckConstraint("status IN ('running', 'completed', 'failed', 'interrupted')", name="ck_chat_turn_status"),
+        Index("idx_chat_turn_session", "session_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_users.id", ondelete="CASCADE"), nullable=False)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False)
+    client_turn_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    request_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    deadline_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error_code: Mapped[str | None] = mapped_column(String(80))
+    user_message_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("chat_messages.id", ondelete="SET NULL"))
+    assistant_message_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("chat_messages.id", ondelete="SET NULL"))
+
+
 # ── Pydantic Schemas ───────────────────────────────────────────────────────────
 
 _ALLOWED_LANGUAGES = {"zh-CN", "en-US", "zh-TW", "ja-JP", "ko-KR", "es-ES"}
@@ -129,6 +168,7 @@ class ChatSessionCreateResponse(BaseModel):
     title: str | None
     status: str
     created_at: datetime
+    turn_protocol: Literal[1] = 1
 
 
 class ChatSessionListItem(BaseModel):
@@ -153,6 +193,9 @@ class ChatMessageItem(BaseModel):
     cards: list
     confirmation: dict | None
     created_at: datetime
+    # P1.6.8: sanitized structured payload (e.g. clarification candidates);
+    # additive — old clients ignore unknown fields.
+    metadata: dict = {}
 
 
 class ChatSessionDetailResponse(BaseModel):
@@ -160,11 +203,13 @@ class ChatSessionDetailResponse(BaseModel):
     title: str | None
     status: str
     messages: list[ChatMessageItem]
+    turn_protocol: Literal[1] = 1
 
 
 class ChatMessageSendRequest(BaseModel):
     content: str
     output_language: str = "zh-CN"
+    client_turn_id: uuid.UUID | None = None
 
     @field_validator("content")
     @classmethod
@@ -192,6 +237,18 @@ class ChatMessageSendResponse(BaseModel):
     tool_events: list
     cards: list
     confirmation: dict | None
+    # P1.6.8: sanitized structured payload subset (response_kind/clarification)
+    metadata: dict | None = None
+
+
+class ChatTurnView(BaseModel):
+    turn_id: uuid.UUID
+    client_turn_id: uuid.UUID
+    status: Literal["running", "completed", "failed", "interrupted"]
+    deadline_at: datetime
+    message_id: uuid.UUID | None = None
+    error_code: str | None = None
+    result: ChatMessageSendResponse | None = None
 
 
 class ChatConfirmRequest(BaseModel):
