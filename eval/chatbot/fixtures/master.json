@@ -1,0 +1,188 @@
+[
+  {
+    "symbol": "600519",
+    "short_name": "贵州茅台",
+    "exchange": "SSE",
+    "aliases": [
+      "茅台"
+    ],
+    "industry": "食品饮料",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "000001",
+    "short_name": "平安银行",
+    "exchange": "SZSE",
+    "aliases": [
+      "平安"
+    ],
+    "industry": "银行",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "600036",
+    "short_name": "招商银行",
+    "exchange": "SSE",
+    "aliases": [
+      "招行"
+    ],
+    "industry": "银行",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "000333",
+    "short_name": "美的集团",
+    "exchange": "SZSE",
+    "aliases": [
+      "美的"
+    ],
+    "industry": "家用电器",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "000725",
+    "short_name": "京东方A",
+    "exchange": "SZSE",
+    "aliases": [
+      "京东方"
+    ],
+    "industry": "电子",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "601318",
+    "short_name": "中国平安",
+    "exchange": "SSE",
+    "aliases": [
+      "平安"
+    ],
+    "industry": "非银金融",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "600150",
+    "short_name": "中国船舶",
+    "exchange": "SSE",
+    "aliases": [
+      "中船"
+    ],
+    "industry": "国防军工",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "600482",
+    "short_name": "中国动力",
+    "exchange": "SSE",
+    "aliases": [
+      "中船"
+    ],
+    "industry": "国防军工",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "300166",
+    "short_name": "东方国信",
+    "exchange": "SZSE",
+    "aliases": [],
+    "industry": "计算机",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "301396",
+    "short_name": "宏景科技",
+    "exchange": "SZSE",
+    "aliases": [],
+    "industry": "计算机",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "002428",
+    "short_name": "云南锗业",
+    "exchange": "SZSE",
+    "aliases": [],
+    "industry": "有色金属",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "300666",
+    "short_name": "江丰电子",
+    "exchange": "SZSE",
+    "aliases": [],
+    "industry": "电子",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "600999",
+    "short_name": "样本风险公司",
+    "exchange": "SSE",
+    "aliases": [
+      "ST样本"
+    ],
+    "industry": "测试行业",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": true,
+    "equity_status": "positive",
+    "fixture_only": true
+  },
+  {
+    "symbol": "000998",
+    "short_name": "样本负权益公司",
+    "exchange": "SZSE",
+    "aliases": [],
+    "industry": "测试行业",
+    "market": "CN",
+    "source": "synthetic_eval_master",
+    "risk_warning": false,
+    "equity_status": "negative",
+    "fixture_only": true
+  }
+]

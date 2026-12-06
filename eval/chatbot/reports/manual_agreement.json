@@ -1,0 +1,11 @@
+{
+  "paired_scores": 0,
+  "required_pairs": 30,
+  "target": 0.8,
+  "primary_agreement_definition": "both classify useful iff score >= 4",
+  "agreement": null,
+  "exact_ordinal_agreement": null,
+  "within_one_secondary": null,
+  "target_met": null,
+  "model_executed_by_this_script": false
+}

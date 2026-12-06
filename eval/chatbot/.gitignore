@@ -1,0 +1,7 @@
+.state/
+__pycache__/
+.pytest_cache/
+reports/manual_scores.completed.jsonl
+reports/preview_*.json
+reports/baseline_*.json
+reports/final/

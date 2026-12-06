@@ -1,0 +1,6631 @@
+[
+  {
+    "case_id": "S001",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S002",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S003",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S004",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S005",
+    "failed_checks": [
+      "required_points"
+    ],
+    "observed": {
+      "task": "concept_edu",
+      "scope": "none",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "KNOWLEDGE",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S006",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S007",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S008",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S010",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S011",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S012",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S014",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S015",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S016",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S017",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S018",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S019",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S020",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S021",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S022",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S023",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S024",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S025",
+    "failed_checks": [
+      "required_points",
+      "V2_LOCAL_DELIVERY_REJECTED_EXISTING_PLAN"
+    ],
+    "observed": {
+      "task": "concept_edu",
+      "scope": "none",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "KNOWLEDGE",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S026",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S027",
+    "failed_checks": [
+      "required_points",
+      "V2_LOCAL_DELIVERY_REJECTED_EXISTING_PLAN"
+    ],
+    "observed": {
+      "task": "concept_edu",
+      "scope": "none",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "KNOWLEDGE",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S028",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S029",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S030",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S031",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S032",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S033",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S034",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S036",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S037",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S038",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S039",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S040",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S041",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S042",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S043",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S044",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S045",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S046",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S047",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S048",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S049",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S050",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S051",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S052",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S053",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S054",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S055",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S056",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S057",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S058",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S059",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S060",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S061",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S062",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S063",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S064",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S065",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S066",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S067",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S068",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S069",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S070",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S071",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S072",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S073",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S074",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S075",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S076",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S077",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S078",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S079",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S080",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S081",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S082",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S083",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S084",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S085",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S086",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S087",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S088",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S089",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S090",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S091",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S092",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S093",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S094",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S095",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S096",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S097",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S098",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S099",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S100",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S101",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S102",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S103",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S104",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S105",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S106",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S107",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S108",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S109",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S110",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S111",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S112",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S113",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S114",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S115",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S116",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/601318"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S117",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/601318"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S118",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S119",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/601318"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S120",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/601318"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S121",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600150"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S122",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600150"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S123",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S124",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600150"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S125",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600150"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S126",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600482"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S127",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600482"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S128",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S129",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600482"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S130",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600482"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S131",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/300166"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S132",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/300166"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S133",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S134",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/300166"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S135",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/300166"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S136",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/301396"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S137",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/301396"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S138",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S139",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/301396"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S140",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "price_window",
+      "news_window",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/301396"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S141",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600519",
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S142",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600519",
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S143",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600519",
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S144",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600519",
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S145",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600519",
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S146",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600036",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S147",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600036",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S148",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600036",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S149",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600036",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S150",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600036",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S151",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SZSE/300166",
+        "CN/SZSE/301396"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S152",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SZSE/300166",
+        "CN/SZSE/301396"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S153",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SZSE/300166",
+        "CN/SZSE/301396"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S154",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SZSE/300166",
+        "CN/SZSE/301396"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S155",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SZSE/300166",
+        "CN/SZSE/301396"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S156",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SZSE/000725",
+        "CN/SZSE/300666"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S157",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SZSE/000725",
+        "CN/SZSE/300666"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S158",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SZSE/000725",
+        "CN/SZSE/300666"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S159",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SZSE/000725",
+        "CN/SZSE/300666"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S160",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SZSE/000725",
+        "CN/SZSE/300666"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S161",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/601318",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S162",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/601318",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S163",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/601318",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S164",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/601318",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S165",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/601318",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S166",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S167",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S168",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S169",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S170",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S171",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600519",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S172",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S173",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S174",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S175",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "screen_compare",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "RANKING_QUERY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S176",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S177",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S178",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S179",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S180",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S181",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S182",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S183",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S184",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S185",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S186",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S187",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S188",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S189",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S190",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S191",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S192",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S193",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S194",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S195",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S196",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S197",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S198",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600036"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S199",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S200",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000725"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S201",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S202",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S203",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S204",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S205",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S206",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S207",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S208",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S209",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S210",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S211",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S212",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S213",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S214",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S215",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S216",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S217",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S218",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S219",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S220",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S222",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S223",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S224",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S225",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S226",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S227",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S228",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S229",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S230",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S231",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S232",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S233",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S234",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S235",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S236",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S237",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S238",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S239",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S240",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S241",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S242",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S243",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S244",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S245",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S246",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S247",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S248",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S249",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S250",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "request_coverage_unverified",
+        "unhandled_knowledge"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S251",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S252",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S253",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S254",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S255",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S256",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S257",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S258",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S259",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S260",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S261",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S262",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S263",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S264",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S265",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S266",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S267",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S268",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S269",
+    "failed_checks": [
+      "task",
+      "scope",
+      "decision",
+      "required_points",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S270",
+    "failed_checks": [
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S271",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "concept_edu",
+      "scope": "none",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "KNOWLEDGE",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S272",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S273",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S274",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S275",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S276",
+    "failed_checks": [
+      "task",
+      "scope",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "screen_compare",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "RANKING_QUERY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S277",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S278",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S279",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S280",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S281",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S282",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S283",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S284",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S285",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S286",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "concept_edu",
+      "scope": "none",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "KNOWLEDGE",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S287",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S288",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S289",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S290",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S291",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S292",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S293",
+    "failed_checks": [
+      "decision"
+    ],
+    "observed": {
+      "task": "chitchat",
+      "scope": "none",
+      "entities": [],
+      "decision": "out_of_scope",
+      "raw_route": [
+        "outside_supported_domain"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S294",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S295",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S296",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S297",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S298",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "concept_edu",
+      "scope": "none",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "KNOWLEDGE",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S299",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "S300",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M01",
+    "failed_checks": [
+      "task",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M02",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "decision",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M03",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "decision",
+      "required_tools"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M04",
+    "failed_checks": [
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M05",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "market",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "MARKET",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M06",
+    "failed_checks": [
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "metric_lookup",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M07",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M08",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M09",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M10",
+    "failed_checks": [
+      "task",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M11",
+    "failed_checks": [
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600150"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M12",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M13",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M14",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M15",
+    "failed_checks": [
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "screen_compare",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "RANKING_QUERY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M16",
+    "failed_checks": [
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M17",
+    "failed_checks": [
+      "task",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M18",
+    "failed_checks": [
+      "task",
+      "scope",
+      "entity",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M19",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M20",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M21",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M22",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M23",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M24",
+    "failed_checks": [
+      "task",
+      "decision"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "M25",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "subject_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E01",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "ambiguous_entity"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E02",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "ambiguous_entity"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E03",
+    "failed_checks": [
+      "task",
+      "scope",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E04",
+    "failed_checks": [
+      "task",
+      "scope",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E05",
+    "failed_checks": [
+      "task"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "qualified_identity_conflict"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E06",
+    "failed_checks": [
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000333"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E07",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000998"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E08",
+    "failed_checks": [
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600999"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E09",
+    "failed_checks": [
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E10",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E11",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E12",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E13",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E14",
+    "failed_checks": [
+      "task",
+      "scope",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E15",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "required_observations",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E16",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "required_tools",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "single_stock",
+      "entities": [
+        "CN/SSE/600519"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E17",
+    "failed_checks": [
+      "task",
+      "decision",
+      "required_points"
+    ],
+    "observed": {
+      "task": "unclassified",
+      "scope": "none",
+      "entities": [],
+      "decision": "clarification_needed",
+      "raw_route": [
+        "semantic_classification_required"
+      ],
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E18",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E19",
+    "failed_checks": [
+      "task",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "stock_overview",
+      "scope": "multi_stock",
+      "entities": [
+        "CN/SSE/600036",
+        "CN/SZSE/000001"
+      ],
+      "decision": "execute",
+      "raw_route": "STOCK_DIAGNOSIS",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  },
+  {
+    "case_id": "E20",
+    "failed_checks": [
+      "task",
+      "scope",
+      "required_points",
+      "V2_FULL_RUNTIME_NOT_BOUND: requires isolated PostgreSQL/ai_v2 schema, owner session, admitted snapshot and publication adapter"
+    ],
+    "observed": {
+      "task": "macro_market",
+      "scope": "sector",
+      "entities": [],
+      "decision": "execute",
+      "raw_route": "INDUSTRY",
+      "confidence": null,
+      "confidence_note": "L1 deterministic route, not a calibrated probability."
+    }
+  }
+]

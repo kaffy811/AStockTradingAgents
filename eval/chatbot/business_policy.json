@@ -1,0 +1,40 @@
+{
+  "version": "user-confirmed-2026-12-04",
+  "pb": {
+    "priority": ["vendor_field", "close_div_latest_disclosed_parent_bvps"],
+    "fallback_label": "复算",
+    "vendor_field": "daily_basic.pb",
+    "vendor_definition": "总市值/(净资产-其他权益工具)",
+    "vendor_definition_source": "https://tushare.pro/document/2?doc_id=32",
+    "mrq_lf_mapping": "No distinct pb_mrq/pb_lf field is declared by the current client. Denominator report period must be established before labelling MRQ/LF; no TTM label for PB.",
+    "bvps_field": "fina_indicator.bps",
+    "bvps_mapping_limitation": "Official field description is 每股净资产; parent/common-equity attribution and corporate-action share basis require verified metadata, not an assumption.",
+    "compare_when_both": true,
+    "strict_deviation_threshold": "0.03",
+    "deviation_relative_denominator": "requires clarification before implementing boundary behaviour; evaluator uses a clearly-above-threshold fixture",
+    "deviation_destination": "internal_log_only"
+  },
+  "overview": {
+    "price_trading_sessions": 20,
+    "required_close_endpoints": 21,
+    "news_calendar_days": 30,
+    "explicit_user_window_wins": true
+  },
+  "benchmark": {
+    "first_choice": "licensed_available_shenwan_bank_index",
+    "if_not_verifiably_available": "C_no_industry_comparison_with_explicit_limitation",
+    "equal_weight_substitute": false,
+    "account_permission": "not_verified_no_live_supplier_probe",
+    "approved_runtime_interface_found": false
+  },
+  "bank": {
+    "report_period": "latest_disclosed",
+    "consolidation": "consolidated",
+    "net_interest_margin": "disclosed_cumulative_annualized",
+    "npl_ratio": "period_end",
+    "provision_coverage_ratio": "period_end",
+    "infer_quarterly": false,
+    "substitute_similar_metric": false
+  },
+  "judge": {"execution_enabled": false, "approval_required": true, "manual_cases": 30, "agreement_target": 0.8}
+}

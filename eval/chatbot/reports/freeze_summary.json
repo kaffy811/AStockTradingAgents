@@ -1,0 +1,19 @@
+{
+  "schema": "chatbot_eval_freeze.v1",
+  "source_id": "6cc2b97c49df5965aed99878bd70f7c5b4949446dbabbb0d866b5123317fd692",
+  "head": "dd710152fd4032cd0adcc99e330bc6badb398ae8",
+  "branch_at_freeze": "codex/chatbot-phase1-eval-20261204",
+  "binding": "immutable source copy including tracked and untracked business files; not HEAD alone",
+  "excluded_artifact_prefixes": [
+    "HKNA/update_report/assets/",
+    "deliverables/"
+  ],
+  "deleted": [
+    "data/stock_master/hk_stocks.csv"
+  ],
+  "artifact_manifest_sha256": "3841dbc261809d5d95ecfc3c1665772b60b243d541fbc4fe4caed9bcbd1b8b14",
+  "artifact_count": 10939,
+  "artifact_bytes": 1304114541,
+  "source_file_count": 3575,
+  "source_bytes": 36931227
+}
