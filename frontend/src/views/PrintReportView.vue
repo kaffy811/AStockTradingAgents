@@ -17,7 +17,7 @@
     <!-- Empty state (result was cleared or page refreshed) -->
     <div v-if="!result" class="print-empty no-print">
       <p>暂无可打印报告，请先生成或打开一份报告。</p>
-      <RouterLink to="/" class="btn btn-secondary btn-sm">返回综合分析</RouterLink>
+      <RouterLink to="/research" class="btn btn-secondary btn-sm">返回综合分析</RouterLink>
     </div>
 
     <!-- Report body -->
@@ -85,6 +85,8 @@ import { usePrintStore } from '../stores/print.js'
 import { AGENT_LABELS, SECTION_DEFS, translateWarning } from '../utils/warningMap.js'
 import { buildReportIdentity } from '../utils/reportText.js'
 import MarkdownReport from '../components/MarkdownReport.vue'
+import { getLocale } from '../utils/i18n.js'
+import { refreshEnglishCapabilities } from '../utils/englishPresentation.js'
 
 const router     = useRouter()
 const printStore = usePrintStore()
@@ -248,23 +250,29 @@ const displayTime = computed(() => {
   }
 })
 
-function doPrint() {
-  window.print()
+async function doPrint() {
+  await refreshEnglishCapabilities()
+  await nextTick()
+  if (active) window.print()
 }
 
 const originalTitle = document.title
+let printTimer
+let active = true
 
 onMounted(async () => {
   if (!result.value) return
   const name = result.value.stock_name
-  document.title = name
+  document.title = getLocale() === 'en-US' ? `Research_report_${result.value.market}_${result.value.symbol}` : name
     ? `分析报告_${name}_${result.value.market}_${result.value.symbol}`
     : `分析报告_${result.value.market}_${result.value.symbol}`
   await nextTick()
-  setTimeout(() => window.print(), 300)
+  if (active) printTimer = setTimeout(doPrint, 300)
 })
 
 onBeforeUnmount(() => {
+  active = false
+  clearTimeout(printTimer)
   document.title = originalTitle
 })
 </script>

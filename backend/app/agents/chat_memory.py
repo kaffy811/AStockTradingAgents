@@ -29,6 +29,8 @@ Safety rules:
 """
 from __future__ import annotations
 
+from copy import deepcopy
+
 import logging
 import uuid
 from datetime import datetime, timezone
@@ -69,6 +71,8 @@ async def _load(
     db: AsyncSession,
     session_id: uuid.UUID,
     user_id: uuid.UUID,
+    *,
+    for_update: bool = False,
 ) -> "tuple[ChatSession | None, dict]":
     """Load session row and extract memory dict."""
     stmt = select(ChatSession).where(
@@ -76,6 +80,10 @@ async def _load(
         ChatSession.user_id == user_id,
         ChatSession.status != "deleted",
     )
+    if for_update:
+        # Message inserts already hold KEY SHARE on this row for the foreign key.
+        # NO KEY UPDATE serializes metadata writes without conflicting with those locks.
+        stmt = stmt.with_for_update(key_share=True).execution_options(populate_existing=True)
     session = (await db.execute(stmt)).scalar_one_or_none()
     if session is None:
         return None, _empty_memory()
@@ -115,13 +123,46 @@ async def apply_memory_updates(
     task_state: dict | None = None,
     pending_confirmation_id: object = _UNSET,
     safety_flags: list[str] | None = None,
+    strict: bool = False,
+    context_delta: dict | None = None,
 ) -> None:
     """Apply all per-turn memory changes in one session_metadata write."""
     try:
-        session, memory = await _load(db, session_id, user_id)
+        if strict or context_delta is not None:
+            session, memory = await _load(db, session_id, user_id, for_update=True)
+        else:
+            session, memory = await _load(db, session_id, user_id)
         if session is None:
+            if strict:
+                raise ValueError("CHAT_SESSION_NOT_AVAILABLE")
             return
-        original_meta = dict(session.session_metadata or {})
+        original_meta = deepcopy(session.session_metadata or {})
+        memory = deepcopy(memory)
+        if context_delta is not None:
+            expected = context_delta.get("expected_version")
+            if expected is not None and int(memory.get("context_version") or 0) != expected:
+                raise ValueError("CHAT_CONTEXT_VERSION_CONFLICT")
+            issued_at = datetime.fromisoformat(context_delta["issued_at"])
+            previous_turn_time = memory.get("last_context_issued_at")
+            if previous_turn_time and issued_at <= datetime.fromisoformat(previous_turn_time):
+                raise ValueError("CHAT_CONTEXT_STALE_TURN")
+            memory["last_context_issued_at"] = issued_at.isoformat()
+            memory["last_turn_id"] = context_delta["turn_id"]
+            memory["last_mentioned_subjects"] = context_delta.get("mentioned_subjects") or []
+            if context_delta.get("requires_clarification"):
+                memory["active_subjects"] = []
+            if context_delta.get("requires_clarification") or context_delta.get("subjects"):
+                memory["pending_subject_clarification"] = bool(context_delta.get("requires_clarification"))
+            if context_delta.get("publishable") and context_delta.get("subjects"):
+                # Keep current confirmed scope separate from historical mentions.
+                memory["active_subjects"] = deepcopy(context_delta["subjects"][:5])
+                previous = (memory.get("recent_symbols") or [{}])[0]
+                current = context_delta["subjects"][0]
+                if (previous.get("market"), previous.get("symbol")) != (current.get("market"), current.get("symbol")):
+                    memory["last_report_id"] = None
+                    memory["active_period"] = None
+                memory["active_period"] = context_delta.get("period")
+                memory["last_successful_subject_turn"] = context_delta["turn_id"]
 
         now_iso = datetime.now(timezone.utc).isoformat()
 
@@ -185,6 +226,8 @@ async def apply_memory_updates(
         )
         result = await db.execute(stmt)
         if getattr(result, "rowcount", 0) == 0:
+            if context_delta is not None:
+                raise ValueError("CHAT_CONTEXT_VERSION_CONFLICT")
             # Optimistic concurrency conflict: merge once with the latest state.
             latest_session, latest_memory = await _load(db, session_id, user_id)
             if latest_session is None:
@@ -230,6 +273,8 @@ async def apply_memory_updates(
             session_id,
             type(exc).__name__,
         )
+        if strict or context_delta is not None:
+            raise
 
 
 # ── Public read ────────────────────────────────────────────────────────────────

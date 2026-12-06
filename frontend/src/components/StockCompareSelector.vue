@@ -7,7 +7,6 @@
         <label class="scs-label">{{ t('input_market_label') }}</label>
         <select v-model="searchMarket" class="scs-select">
           <option value="CN">CN — {{ t('input_market_cn') }}</option>
-          <option value="HK">HK — {{ t('input_market_hk') }}</option>
         </select>
       </div>
 

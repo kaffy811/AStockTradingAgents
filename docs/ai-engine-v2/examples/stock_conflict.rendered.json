@@ -1,0 +1,43 @@
+[
+  {
+    "block_id": "block_quote_contract",
+    "subject_id": "CN/SZSE/300166",
+    "text": "已核对报价为21.40元；其时点与适用范围以证据卡为准。",
+    "evidence_refs": [
+      "close"
+    ]
+  },
+  {
+    "block_id": "block_fund_contract",
+    "subject_id": "CN/SZSE/300166",
+    "text": "近期大单口径净主动额为10000000.00元，反映该口径下的交易流向，不能据此识别机构身份。",
+    "evidence_refs": [
+      "funds"
+    ]
+  },
+  {
+    "block_id": "block_counter_contract",
+    "subject_id": "CN/SZSE/300166",
+    "text": "已披露报告期归母净利润为-20000000.00元。交易流向偏强与报告期亏损并存，不能据此推导盈利改善；相关指标观察窗口不同。",
+    "evidence_refs": [
+      "funds",
+      "profit"
+    ]
+  },
+  {
+    "block_id": "block_roe_contract",
+    "subject_id": "CN/SZSE/300166",
+    "text": "净资产收益率资料暂缺，相关盈利质量判断保留，不用空值代替正常水平。",
+    "evidence_refs": [
+      "roe_missing"
+    ]
+  },
+  {
+    "block_id": "block_pe_contract",
+    "subject_id": "CN/SZSE/300166",
+    "text": "亏损状态下市盈率不适合用于便宜程度排序，不能把空值当成低估。",
+    "evidence_refs": [
+      "pe_na"
+    ]
+  }
+]

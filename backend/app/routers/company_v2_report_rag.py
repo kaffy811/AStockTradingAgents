@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from pathlib import Path as FsPath
 from typing import Any
 
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.dependencies import get_current_user
 from app.models.report_document import ReportDocument
 from app.services.company_v2_report_comparison_answer_service import (
     company_v2_report_comparison_answer_service,
@@ -32,6 +34,7 @@ from app.services.company_v2_report_rag_index_service import (
 )
 from app.services.company_v2_snapshot_cache_service import company_v2_snapshot_cache_service
 
+log = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/v2/company/{market}/{symbol}/reports",
@@ -162,6 +165,73 @@ async def index_company_v2_report_rag(
     job = company_v2_report_rag_index_manager.enqueue_create_index(_descriptor_from_doc(doc, market, symbol), sidecar)
     await _invalidate_company_report_caches(market, symbol)
     return _json({"ok": True, "report_id": report_id, "job_id": job["job_id"], "status": job["status"], "duplicate": job.get("duplicate", False)})
+
+
+async def _admit_report_preparation(user=Depends(get_current_user)):
+    from app.services.report_generation_budget import report_generation_admission
+
+    async with report_generation_admission(str(user.id), global_concurrency=2, user_concurrency=1) as decision:
+        if not decision.allowed:
+            raise HTTPException(
+                status_code=503 if decision.service_unavailable else 429,
+                detail={"error_code": "REPORT_PREPARATION_BUSY", "message": "财报处理繁忙，请稍后重试。"},
+                headers={"Retry-After": str(decision.retry_after_seconds or 30)},
+            )
+        yield
+
+
+@router.post("/{report_id}/prepare", dependencies=[Depends(_admit_report_preparation)])
+async def prepare_company_report(
+    market: str, symbol: str, report_id: int, db: AsyncSession = Depends(get_db),
+) -> JSONResponse:
+    """Prepare the selected filing for ordinary users through the existing PDF and index services."""
+    from datetime import datetime, timezone
+    from app.services.company_v2_report_pdf_service import company_v2_report_pdf_service
+    from app.services.company_v2_pdf_text_parser import company_v2_pdf_text_parser
+    from app.services.report_chat_status import get_report_chat_status
+
+    doc = await _load_report(report_id=report_id, market=market, symbol=symbol, db=db)
+    if not settings.enable_report_pdf or not settings.enable_report_rag:
+        return _json({"ok": False, "message": "财报处理服务暂不可用，请稍后重试。"}, 503)
+    readiness = await get_report_chat_status(db, symbol, datetime.now(timezone.utc), report_id=report_id)
+    if readiness["status"] == "empty":
+        return _json({"ok": False, "message": "该报告尚未正式披露或不属于所选股票。"}, 422)
+    if readiness["status"] == "ready":
+        return _json({"ok": True, **readiness})
+    try:
+        async with asyncio.timeout(100):
+            downloaded = await company_v2_report_pdf_service.download_report(report_id, db)
+            if not downloaded.get("ok"):
+                if downloaded.get("error_code") == "PDF_STORAGE_LOW":
+                    return _json({"ok": False, "status": "failed", "error_code": "PDF_STORAGE_LOW",
+                                  "message": "报告存储空间不足，请先查看官方原文。"}, 503)
+                return _json({"ok": False, "status": "failed", "message": "官方 PDF 下载失败，可打开原文核对后重试。"}, 502)
+            parsed = await company_v2_pdf_text_parser.parse_report(report_id, db)
+            if parsed.get("parse_status") == "ocr_required":
+                return _json({"ok": False, "status": "ocr_required", "error_code": "PDF_OCR_REQUIRED",
+                              "message": "原件没有可读取的文字层，需要先进行 OCR，再核对表格与数值。"}, 422)
+            if not parsed.get("ok") or not (sidecar := _find_sidecar(doc)):
+                return _json({"ok": False, "status": "failed", "message": "财报文本暂无法读取，请查看 PDF 原文或重试。"}, 422)
+            indexed = await asyncio.to_thread(
+                company_v2_report_rag_index_service.index_report,
+                _descriptor_from_doc(doc, market, symbol), sidecar,
+            )
+            if not indexed.get("ok"):
+                return _json({"ok": False, "status": "failed", "message": "财报问答准备未完成，请稍后重试。"}, 502)
+            doc.rag_status = indexed["status"]
+            doc.chunk_count = indexed.get("chunk_count", 0)
+            await db.commit()
+            await _invalidate_company_report_caches(market, symbol)
+            return _json({"ok": True, "report_id": report_id, "status": "ready"})
+    except TimeoutError:
+        log.warning("report_prepare_timeout symbol=%s report_id=%s", symbol, report_id)
+        await db.rollback()
+        return _json({"ok": False, "status": "failed", "message": "财报处理超时，请刷新状态后重试。"}, 504)
+    except Exception:
+        log.exception("report_prepare_failed symbol=%s report_id=%s", symbol, report_id)
+        await db.rollback()
+        return _json({"ok": False, "status": "failed", "message": "财报处理暂未完成，请稍后重试。"}, 502)
+
 
 
 @router.post("/{report_id}/rag/refresh")

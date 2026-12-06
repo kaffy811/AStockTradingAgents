@@ -1,0 +1,618 @@
+{
+  "source_run_id": "569a22c4-76a3-4a8c-badf-3387c04e27df",
+  "official_pdf_sha256": "9367216dcb6d6aaf15d3cfe5b7dc375b665eb3c8946d82d0725fefde48913a90",
+  "purpose": "regressions from independently rejected financial explanations; never generator inputs",
+  "items": [
+    {
+      "original_claim_id": "cfb5689b2475d52ed7e3b4a0370b5cfa2f5cdca9d42be770366390bb16ddb07d",
+      "draft": {
+        "kind": "judgment",
+        "text": "合并口径下年初至报告期末净利润为 {{fact:14c6f314ee86596a3666cddcbfc8ca6c70cfff45cde13f1039a03f4f8015dbc8}}，同期经营活动产生的现金流量净额为 {{fact:19031ae102d0350ed82677a39e84cfb938268b0e9de5c563f8760e3d9adbc1be}}。经营活动现金流高于合并净利润，主要源于权责发生制下的折旧摊销、营运资本变动及非付现成本等跨期收付时间差，反映日常经营回款转化为当期净现金流的基础较为稳固。",
+        "reasoning": "比较合并净利润与合并经营活动产生的现金流量净额属于同一合并范围口径，两者数值差异受非付现成本及营运资本占用等权责发生制与收付实现制计量原则影响。现金流规模高于净利润显示经营性业务具备将账面收益兑现为现金的能力。",
+        "limitations": "本次所引经营现金与利润对应已披露期间和各自归属口径；不能单凭比值保证持续回款或未来现金质量。",
+        "citations": [
+          {
+            "ref": "p8:native-text:3500",
+            "quote": "五、净利润 38,637,827 32,150,982 1,340,583 8,698,099"
+          },
+          {
+            "ref": "p10:native-text:0",
+            "quote": "经营活动产生的现金流量净额 57,066,085 60,263,681 19,574,703 45,516,399"
+          },
+          {
+            "ref": "p8:native-text:3500",
+            "quote": "五、净利润                                                       38,637,827          32,150,982           1,340,583           8,698,099"
+          },
+          {
+            "ref": "p10:native-text:0",
+            "quote": "经营活动产生的现金流量净额                                    57,066,085         60,263,681         19,574,703        45,516,399"
+          }
+        ],
+        "fact_ids": [
+          "14c6f314ee86596a3666cddcbfc8ca6c70cfff45cde13f1039a03f4f8015dbc8",
+          "19031ae102d0350ed82677a39e84cfb938268b0e9de5c563f8760e3d9adbc1be"
+        ],
+        "depends_on": [],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "cash_profit_not_cash_quality",
+          "source_refs": [
+            "p8:native-text:3500",
+            "p10:native-text:0"
+          ]
+        }
+      },
+      "expected_rejection_codes": [
+        "CASH_PROFIT_CAUSE_NOT_DISCLOSED",
+        "CASH_AMOUNTS_NOT_COLLECTION_QUALITY_PROOF"
+      ]
+    },
+    {
+      "original_claim_id": "371fd923c626cf2625467456eb49b0704ede00438d494022bd72ad383971958a",
+      "draft": {
+        "kind": "judgment",
+        "text": "年初至报告期末经营活动产生的现金流量净额为 {{fact:19031ae102d0350ed82677a39e84cfb938268b0e9de5c563f8760e3d9adbc1be}}，相比上年同期的 {{fact:738a1b421b12e106ecb19df24f77f4acbe626da2cdb589590a05bffcba0a2ad5}} 出现收缩；而同期归属于母公司股东的净利润由上年同期的 {{fact:7494b6af0204489e35b4d989add1f376adfe188e37019fa5f8472cb1f94ae30d}} 增至 {{fact:8bb4b5f073870e269cfd3306e1ac34dae1267b0c419df4a34b64ba72fd69555e}}。两者走势分化，除经营收付与结算周期差异外，亦包含合并整体与归母权益口径归属划分的结构性区别。",
+        "reasoning": "归属于母公司股东的净利润属于扣除少数股东权益后的母公司持有人应占份额，而经营活动产生的现金流量净额反映的是合并范围内全部实体日常营运的现金净流入。净利润同比上行伴随经营现金同比小幅下滑，体现出经营性收付时点和存货或采购结算节拍对即期现金沉淀的影响。",
+        "limitations": "本次所引同口径财务比较仅证明已披露的变动；不能单凭数值变动认定具体业务原因。",
+        "citations": [
+          {
+            "ref": "p8:native-text:3500",
+            "quote": "归属于母公司股东的净利润 37,883,383 31,699,114 1,340,583 8,698,099"
+          },
+          {
+            "ref": "p10:native-text:0",
+            "quote": "经营活动产生的现金流量净额 57,066,085 60,263,681 19,574,703 45,516,399"
+          },
+          {
+            "ref": "p10:native-text:0",
+            "quote": "经营活动产生的现金流量净额                                    57,066,085         60,263,681         19,574,703        45,516,399"
+          },
+          {
+            "ref": "p8:native-text:3500",
+            "quote": "归属于母公司股东的净利润                                          37,883,383          31,699,114           1,340,583           8,698,099"
+          }
+        ],
+        "fact_ids": [
+          "19031ae102d0350ed82677a39e84cfb938268b0e9de5c563f8760e3d9adbc1be",
+          "738a1b421b12e106ecb19df24f77f4acbe626da2cdb589590a05bffcba0a2ad5",
+          "7494b6af0204489e35b4d989add1f376adfe188e37019fa5f8472cb1f94ae30d",
+          "8bb4b5f073870e269cfd3306e1ac34dae1267b0c419df4a34b64ba72fd69555e"
+        ],
+        "depends_on": [],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "comparison_not_cause",
+          "source_refs": [
+            "p8:native-text:3500",
+            "p10:native-text:0"
+          ]
+        }
+      },
+      "expected_rejection_codes": [
+        "ATTRIBUTION_SCOPE_NOT_TREND_CAUSE"
+      ]
+    },
+    {
+      "original_claim_id": "734082f71b3157272cfd4ccfe125186370759252bdb54539015e9fc66af0684a",
+      "draft": {
+        "kind": "judgment",
+        "text": "合并现金流量表显示前三季度经营活动产生的现金流量净额为 {{fact:19031ae102d0350ed82677a39e84cfb938268b0e9de5c563f8760e3d9adbc1be}}，上年同期为 {{fact:738a1b421b12e106ecb19df24f77f4acbe626da2cdb589590a05bffcba0a2ad5}}，经营性现金流入持续覆盖经营性现金流出，主营业务具备持续产生现金流的基础能力。",
+        "reasoning": "销售回款与业务流转规模保持高位，支持日常营运支付与税费支出；但累计经营现金流量净额较上年同期略有收缩，需结合存货与经营性应收应付账期变动进一步评估流动性占用情况。",
+        "limitations": "本次所引同口径财务比较仅证明已披露的变动；不能单凭数值变动认定具体业务原因。",
+        "citations": [
+          {
+            "ref": "p10:native-text:0",
+            "quote": "经营活动产生的现金流量净额 57,066,085 60,263,681 19,574,703 45,516,399"
+          },
+          {
+            "ref": "p10:native-text:0",
+            "quote": "经营活动产生的现金流量净额                                    57,066,085         60,263,681         19,574,703        45,516,399"
+          }
+        ],
+        "fact_ids": [
+          "19031ae102d0350ed82677a39e84cfb938268b0e9de5c563f8760e3d9adbc1be",
+          "738a1b421b12e106ecb19df24f77f4acbe626da2cdb589590a05bffcba0a2ad5"
+        ],
+        "depends_on": [
+          "b4658f8a9927e9275f04b957d704248fef23e85637a1f9c55de50e9d8c6dd195"
+        ],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "comparison_not_cause",
+          "source_refs": [
+            "p10:native-text:0"
+          ]
+        }
+      },
+      "expected_rejection_codes": [
+        "CASH_AMOUNTS_NOT_COLLECTION_QUALITY_PROOF"
+      ]
+    },
+    {
+      "original_claim_id": "30cdcb52cde6517db933f6dbe4874bcfef0e28f343f5aea9bccb85b65aa114da",
+      "draft": {
+        "kind": "issuer_explanation",
+        "text": "投资活动产生的现金流量净额由上年同期的 {{fact:65e8918f45afa22083c0a138465d62435c36320f1043e050c34441fbb174152c}} 转为本期的 {{fact:4de37668263eb488040578f4ddf8d34b86a69e7d8f974d02ef2f0426c2097c6f}}，公司解释主要系收回投资收到的现金增加所致。",
+        "reasoning": "公司在财务指标变动说明中明确将投资活动现金流量净额同比转正归因于收回投资现金流入增加，体现了理财产品或金融资产配置到期回笼节奏对投资资金流的直接影响。",
+        "limitations": "本次推断仅限于引文实际给出的原因与条件；不能把问项标题当作原因解释，也不能由定性叙述量化独立贡献或排除其他影响因素。",
+        "citations": [
+          {
+            "ref": "p4:native-text:0",
+            "quote": "投资活动产生的现金流量净额 18,851,353 -90,564,488 120.82% 主要系收回投资收到的现金增加所致"
+          },
+          {
+            "ref": "p10:native-text:3500",
+            "quote": "投资活动产生的现金流量净额 18,851,353 (90,564,488) 31,630,387 (54,972,737)"
+          },
+          {
+            "ref": "p10:native-text:3500",
+            "quote": "  投资活动产生的现金流量净额                                    18,851,353       (90,564,488)         31,630,387       (54,972,737)"
+          }
+        ],
+        "fact_ids": [
+          "4de37668263eb488040578f4ddf8d34b86a69e7d8f974d02ef2f0426c2097c6f",
+          "65e8918f45afa22083c0a138465d62435c36320f1043e050c34441fbb174152c"
+        ],
+        "depends_on": [
+          "b4658f8a9927e9275f04b957d704248fef23e85637a1f9c55de50e9d8c6dd195"
+        ],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "original_explanation_not_quantification",
+          "source_refs": [
+            "p4:native-text:0",
+            "p10:native-text:3500"
+          ]
+        }
+      },
+      "expected_rejection_codes": [
+        "AGGREGATE_INVESTMENT_NOT_ASSET_CLASS_PROOF"
+      ]
+    },
+    {
+      "original_claim_id": "46147b07e1090ba60906963eff0730b51fbb17f77315a13a10ddcab718209ff4",
+      "draft": {
+        "kind": "issuer_explanation",
+        "text": "筹资活动产生的现金流量净额由上年同期的 {{fact:53be28f349a9249478793ea119e6d7f14e4788c1840e2ca5549f84d13020f3c1}} 转为本期的 {{fact:2b157870992674f3e17ab94c4ff9179f24e0f34f38798737ed860e396f32b111}}，公司解释主要系偿还债务支付的现金增加所致。",
+        "reasoning": "公司偿还到期债务的支出规模显著扩张，使筹资现金流呈现大额净流出，直接反映了公司在报告期内主动优化债务存量与期限结构的资金运作结果。",
+        "limitations": "本次推断仅限于引文实际给出的原因与条件；不能把问项标题当作原因解释，也不能由定性叙述量化独立贡献或排除其他影响因素。",
+        "citations": [
+          {
+            "ref": "p4:native-text:0",
+            "quote": "筹资活动产生的现金流量净额 -68,843,102 19,961,078 -444.89% 主要系偿还债务支付的现金增加所致"
+          },
+          {
+            "ref": "p11:native-text:0",
+            "quote": "筹资活动产生的现金流量净额 (68,843,102) 19,961,078 (33,399,685) 3,760,481"
+          },
+          {
+            "ref": "p11:native-text:0",
+            "quote": " 筹资活动产生的现金流量净额                            (68,843,102)     19,961,078     (33,399,685)      3,760,481"
+          },
+          {
+            "ref": "p11:native-text:0",
+            "quote": "筹资活动产生的现金流量净额                            (68,843,102)     19,961,078     (33,399,685)      3,760,481"
+          }
+        ],
+        "fact_ids": [
+          "2b157870992674f3e17ab94c4ff9179f24e0f34f38798737ed860e396f32b111",
+          "53be28f349a9249478793ea119e6d7f14e4788c1840e2ca5549f84d13020f3c1"
+        ],
+        "depends_on": [
+          "b4658f8a9927e9275f04b957d704248fef23e85637a1f9c55de50e9d8c6dd195"
+        ],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "original_explanation_not_quantification",
+          "source_refs": [
+            "p4:native-text:0",
+            "p11:native-text:0"
+          ]
+        }
+      },
+      "expected_rejection_codes": [
+        "DEBT_PAYMENT_NOT_MANAGEMENT_INTENT_PROOF",
+        "DEBT_REPAYMENT_NOT_MATURITY_PROOF"
+      ]
+    },
+    {
+      "original_claim_id": "3d7189d3c9b79d7481bd2dfa1fd9d7017049ecf702cb4eab7378218a009de675",
+      "draft": {
+        "kind": "judgment",
+        "text": "报告期末归属于上市公司股东的所有者权益为 {{fact:95ab65763eeeea2111c152e6d2ee15b6349879cdfcc6750cb08584dee2e0cd01}}，高于上年度末的 {{fact:2bba4c00b8df2a2148915f50cb77f58060cda80d03a950781056f2a9d1f3c8f7}}，表明母公司股东权益基数实现微幅增长。",
+        "reasoning": "权益净额在扣减股票回购及股利等事项影响后保持增长，形成了一定的资本缓冲垫，支撑了整体资产负债结构的稳健性。",
+        "limitations": "本次所引同口径财务比较仅证明已披露的变动；不能单凭数值变动认定具体业务原因。",
+        "citations": [
+          {
+            "ref": "p2:native-text:0",
+            "quote": "归属于上市公司股东的所有者权益 220,559,233 216,750,057 1.76%\n（千元）"
+          },
+          {
+            "ref": "p7:native-text:3500",
+            "quote": "归属于母公司股东权益合计 220,559,233 216,750,057 73,329,978 106,505,026"
+          },
+          {
+            "ref": "p7:native-text:3500",
+            "quote": "    归属于母公司股东权益合计                                       220,559,233              216,750,057               73,329,978              106,505,026"
+          }
+        ],
+        "fact_ids": [
+          "95ab65763eeeea2111c152e6d2ee15b6349879cdfcc6750cb08584dee2e0cd01",
+          "2bba4c00b8df2a2148915f50cb77f58060cda80d03a950781056f2a9d1f3c8f7"
+        ],
+        "depends_on": [],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "comparison_not_cause",
+          "source_refs": [
+            "p2:native-text:0",
+            "p7:native-text:3500"
+          ]
+        }
+      },
+      "expected_rejection_codes": [
+        "EQUITY_BALANCES_NOT_MOVEMENT_RECONCILIATION",
+        "CAPITAL_BALANCE_NOT_SOLVENCY_QUALITY_PROOF"
+      ]
+    },
+    {
+      "original_claim_id": "bafef16206d9a50952b5ff70d92e06f3de44549af6f9217faeee8abd4d9ade53",
+      "draft": {
+        "kind": "judgment",
+        "text": "公司营业总收入构成除营业收入外还包含利息收入与手续费及佣金收入，表明其合并报表口径下涵盖金融服务或类金融支持业务的经营边界。",
+        "reasoning": "合并利润表中独立列示了利息收入与手续费及佣金收入，说明集团整体经营范围超越纯实物销售，存在金融牌照或内部金融业务布局。",
+        "limitations": "本次推断仅以所引业务或收入材料的明示范围为限；不能将收入规模直接等同于各业务的盈利贡献或持续回报。",
+        "citations": [
+          {
+            "ref": "p8:native-text:0",
+            "quote": "利息收入 1,658,942 1,374,709 - -\n手续费及佣金收入 383 417 - -"
+          }
+        ],
+        "fact_ids": [],
+        "depends_on": [],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "business_mix_not_profit",
+          "source_refs": [
+            "p8:native-text:0"
+          ]
+        }
+      },
+      "expected_rejection_codes": [
+        "INCOME_ROWS_NOT_FINANCIAL_LICENSE_PROOF"
+      ]
+    },
+    {
+      "original_claim_id": "615ef7c87baae92eff6750ccbcfc8af3f80e9e76b09ac5a9c9760d2b43e1a7d4",
+      "draft": {
+        "kind": "judgment",
+        "text": "公司主要业务格局已由传统单一形态拓展为包含新能源及工业技术、智能建筑科技、机器人与自动化等业务板块，同时涵盖实物销售与金融服务支持的多元经营架构。",
+        "reasoning": "公司在财务数据说明中将新能源及工业技术、智能建筑科技、机器人与自动化单列并说明收入表现，且利润表同时列报营业收入、利息收入与手续费及佣金收入，体现出多元化主营与类金融支撑并存的业务范围。",
+        "limitations": "本次推断仅以所引业务或收入材料的明示范围为限；不能将收入规模直接等同于各业务的盈利贡献或持续回报。",
+        "citations": [
+          {
+            "ref": "p2:native-text:0",
+            "quote": "公司新能源及工业技术、智能建筑科技、机器人与自动化年初至报告期末收入分别为 306亿元同比增\n\n长 21%，281 亿元同比增长 25%，226 亿元同比增长 9%。"
+          },
+          {
+            "ref": "p8:native-text:0",
+            "quote": "一、营业总收入 364,716,076 320,349,787 722,388 643,932\n其中：营业收入 363,056,751 318,974,661 722,388 643,932"
+          }
+        ],
+        "fact_ids": [],
+        "depends_on": [],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "business_mix_not_profit",
+          "source_refs": [
+            "p2:native-text:0",
+            "p8:native-text:0"
+          ]
+        }
+      },
+      "expected_rejection_codes": [
+        "CURRENT_BUSINESS_ROWS_NOT_HISTORICAL_TRANSITION_PROOF"
+      ]
+    },
+    {
+      "original_claim_id": "a68ef4ba5cf54d9859ebd017211af55a3e7ffce82d20225745b1d664e99636be",
+      "draft": {
+        "kind": "judgment",
+        "text": "本报告期财务报表明确标明未经审计，外部审计机构未出具审阅或审计报告，同时期内因执行企业会计准则解释第十八号发生质保费科目列报重分类，叠加资产减值与信用减值损失的扩大，对报表期后鉴证稳定性及资产质量跟踪构成潜在审慎考量。",
+        "reasoning": "公司报告明确未经审计，且可比期间因准则解释调整发生了质保费重分类，结合存货跌价与应收账款坏账损失的上升，提示投资者财务数据依赖内部治理，未获外部审计保证，资产后续可收回性及报表列报口径存在核验局限。",
+        "limitations": "本次推断仅以引文实际载明的审计或审阅状态为限；不能将未审计推为未经其他鉴证，也不能保证后续审计不发生调整。",
+        "citations": [
+          {
+            "ref": "p11:native-text:0",
+            "quote": "公司第三季度报告未经审计。"
+          },
+          {
+            "ref": "p2:native-text:0",
+            "quote": "财政部于 2024年 12 月发布了《企业会计准则解释第 18号》（以下简称“解释 18号”），公司执行了\n\n解释 18 号中关于不属于单项履约义务的保证类质量保证的会计处理规定，将可比期间的相关保证类产品\n\n质保费自销售费用重分类至营业成本"
+          },
+          {
+            "ref": "p4:native-text:0",
+            "quote": "资产减值损失 -561,480 -353,658 -58.76% 主要系存货跌价损失增加所致\n信用减值损失 -357,932 -132,559 -170.02% 主要系应收账款坏账损失增加所致"
+          }
+        ],
+        "fact_ids": [],
+        "depends_on": [
+          "180804db09e63ffa11ef38612ae9f6e980abfcd780e08d9072be98d9a97ae5e3",
+          "16b9632b71f7ef2608ff3e1d21062e6a1adae83e32247a0b123f6f2e3afbcbef",
+          "4b04d6574ae5ad11d2b02569d5e8e1cb202838dd419614a994c2e8a7597cd187"
+        ],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "audit_not_assurance",
+          "source_refs": [
+            "p11:native-text:0"
+          ]
+        }
+      },
+      "expected_rejection_codes": [
+        "UNAUDITED_NOT_REVIEW_STATUS_PROOF"
+      ]
+    }
+  ],
+  "grounded_eligibility_cases": [
+    {
+      "original_claim_id": "4b9765210620aaf834f28e0a7478661b522681baf3ae4d28ec02226314a3792d",
+      "topic_id": "M02.profit",
+      "draft": {
+        "kind": "judgment",
+        "text": "在前三季度累计合并口径下，营业利润由上年同期的 {{fact:418a18ea576ae3c42ce0c37d82cab0ff07b7360a51f0789288e0aca761d23a01}} 增至本期的 {{fact:83c88026c55b88ccce65ca6cfd091ed30690cb1f3f9af9b4b5dee30e66274afd}}，且净利润由上年同期的 {{fact:6516a8d7a999e149130019f0f34b5974fe346efdfe579d5b58569ab6b02b7cec}} 增至本期的 {{fact:14c6f314ee86596a3666cddcbfc8ca6c70cfff45cde13f1039a03f4f8015dbc8}}，体现出经营收益在综合各项收支后的同步扩张。",
+        "reasoning": "公司营业总收入与营业成本虽然同向扩大，但营业总收入扩张幅度覆盖了营业总成本及减值和公允价值变动等损益波动，推动营业利润和净利润同比实现正向增长。",
+        "limitations": "本次所引同口径财务比较仅证明已披露的变动；不能单凭数值变动认定具体业务原因。",
+        "citations": [
+          {
+            "ref": "p8:native-text:3500",
+            "quote": "三、营业利润 45,736,705 38,174,024 1,425,926 8,687,680"
+          },
+          {
+            "ref": "p8:native-text:3500",
+            "quote": "五、净利润 38,637,827 32,150,982 1,340,583 8,698,099"
+          },
+          {
+            "ref": "p8:native-text:3500",
+            "quote": "三、营业利润                                                      45,736,705          38,174,024           1,425,926           8,687,680"
+          },
+          {
+            "ref": "p8:native-text:3500",
+            "quote": "五、净利润                                                       38,637,827          32,150,982           1,340,583           8,698,099"
+          }
+        ],
+        "fact_ids": [
+          "418a18ea576ae3c42ce0c37d82cab0ff07b7360a51f0789288e0aca761d23a01",
+          "83c88026c55b88ccce65ca6cfd091ed30690cb1f3f9af9b4b5dee30e66274afd",
+          "6516a8d7a999e149130019f0f34b5974fe346efdfe579d5b58569ab6b02b7cec",
+          "14c6f314ee86596a3666cddcbfc8ca6c70cfff45cde13f1039a03f4f8015dbc8"
+        ],
+        "depends_on": [],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "comparison_not_cause",
+          "source_refs": [
+            "p8:native-text:3500"
+          ]
+        }
+      },
+      "previous_support_review": {
+        "claim_id": "4b9765210620aaf834f28e0a7478661b522681baf3ae4d28ec02226314a3792d",
+        "supported": true,
+        "reason_code": "MODEL_SUPPORT_CHECK_PASSED",
+        "topic_support": [
+          {
+            "topic_id": "M02.profit",
+            "supported": true,
+            "reason_code": "MODEL_TOPIC_CHECK_ONLY"
+          }
+        ]
+      }
+    },
+    {
+      "original_claim_id": "966f676c91f8493b1302b719c3be3e973513dce646d77fa20e0ce59b4118bd91",
+      "topic_id": "M02.drivers",
+      "draft": {
+        "kind": "issuer_explanation",
+        "text": "前三季度营业总成本中营业成本由上年同期的 {{fact:5eb191b8d3fb78c7e8cd7dc63b754f84939e97bc4dc25b0b419b30be37300d27}} 扩大至本期的 {{fact:26ae2f39d5c52d82cc58aa7f0944485188ecb3e0762a9d60b7973c77c879020c}}；对于利润表减值波动，公司解释资产减值损失增加主要系存货跌价损失增加所致，信用减值损失增加主要系应收账款坏账损失增加所致。",
+        "reasoning": "公司在财务指标变动情况说明中对相关项目变动给出了直接驱动动因解释，且相关减值损失独立列于营业总成本之后抵减营业利润。",
+        "limitations": "本次所引同口径财务比较仅证明已披露的变动；不能单凭数值变动认定具体业务原因。",
+        "citations": [
+          {
+            "ref": "p8:native-text:0",
+            "quote": "其中：营业成本 (269,119,449) (235,907,649) (29,548) (30,676)"
+          },
+          {
+            "ref": "p4:native-text:0",
+            "quote": "资产减值损失 -561,480 -353,658 -58.76% 主要系存货跌价损失增加所致\n信用减值损失 -357,932 -132,559 -170.02% 主要系应收账款坏账损失增加所致"
+          },
+          {
+            "ref": "p8:native-text:0",
+            "quote": "其中：营业成本                                              (269,119,449)       (235,907,649)            (29,548)             (30,676)"
+          }
+        ],
+        "fact_ids": [
+          "5eb191b8d3fb78c7e8cd7dc63b754f84939e97bc4dc25b0b419b30be37300d27",
+          "26ae2f39d5c52d82cc58aa7f0944485188ecb3e0762a9d60b7973c77c879020c"
+        ],
+        "depends_on": [],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "comparison_not_cause",
+          "source_refs": [
+            "p8:native-text:0",
+            "p4:native-text:0"
+          ]
+        }
+      },
+      "previous_support_review": {
+        "claim_id": "966f676c91f8493b1302b719c3be3e973513dce646d77fa20e0ce59b4118bd91",
+        "supported": true,
+        "reason_code": "MODEL_SUPPORT_CHECK_PASSED",
+        "topic_support": [
+          {
+            "topic_id": "M02.drivers",
+            "supported": true,
+            "reason_code": "MODEL_TOPIC_CHECK_ONLY"
+          },
+          {
+            "topic_id": "M03.estimates",
+            "supported": true,
+            "reason_code": "MODEL_TOPIC_CHECK_ONLY"
+          }
+        ]
+      }
+    },
+    {
+      "original_claim_id": "dad2a1820733f3fbebe491bdbe49e270152e8ee4775cc03a3bce33d9702e1705",
+      "topic_id": "M03.estimates",
+      "draft": {
+        "kind": "issuer_explanation",
+        "text": "根据公司披露的变动原因说明，资产减值损失变动主要系存货跌价损失增加所致，信用减值损失变动主要系应收账款坏账损失增加所致。在利润表中，资产减值损失与信用减值损失独立列于营业总成本之后并抵减营业利润。",
+        "reasoning": "公司在财务指标变动说明中对资产减值与信用减值计提规模扩大的直接动因做出了官方解释。按照企业会计准则及报告列报结构，两项减值损失均列示于营业总成本项下各细分成本费用之后，直接影响营业利润，而非在营业成本内冲减毛利。",
+        "limitations": "本次推断仅限于引文实际给出的原因与条件；不能把问项标题当作原因解释，也不能由定性叙述量化独立贡献或排除其他影响因素。",
+        "citations": [
+          {
+            "ref": "p4:native-text:0",
+            "quote": "资产减值损失 -561,480 -353,658 -58.76% 主要系存货跌价损失增加所致\n信用减值损失 -357,932 -132,559 -170.02% 主要系应收账款坏账损失增加所致"
+          },
+          {
+            "ref": "p8:native-text:0",
+            "quote": "资产减值损失 (561,480) (353,658) - -\n信用减值损失 (357,932) (132,559) (3,237) (477)"
+          }
+        ],
+        "fact_ids": [],
+        "depends_on": [],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "original_explanation_not_quantification",
+          "source_refs": [
+            "p4:native-text:0",
+            "p8:native-text:0"
+          ]
+        }
+      },
+      "previous_support_review": {
+        "claim_id": "dad2a1820733f3fbebe491bdbe49e270152e8ee4775cc03a3bce33d9702e1705",
+        "supported": true,
+        "reason_code": "MODEL_SUPPORT_CHECK_PASSED",
+        "topic_support": [
+          {
+            "topic_id": "M03.estimates",
+            "supported": true,
+            "reason_code": "MODEL_TOPIC_CHECK_ONLY"
+          }
+        ]
+      }
+    },
+    {
+      "original_claim_id": "93a93dec12cc020b9378b464bdff514621fe4c529be0c4d1ea6ac5814c2e47a8",
+      "topic_id": "M08.events",
+      "draft": {
+        "kind": "issuer_explanation",
+        "text": "公司将库存股期末较期初的变动解释为主要系股票回购增加所致，且前十名股东名录中披露了公司回购专户的持股情况。",
+        "reasoning": "公司在财务报表科目重大变动分析中明确指明库存股项目的增加原因系股票回购增加，并在股东情况中披露了对应的专户持股情况，反映了管理层对股份回购这一资本管理事项的解释。",
+        "limitations": "本次推断仅限于引文实际给出的原因与条件；不能把问项标题当作原因解释，也不能由定性叙述量化独立贡献或排除其他影响因素。",
+        "citations": [
+          {
+            "ref": "p4:native-text:0",
+            "quote": "库存股 10,996,382 5,728,446 91.96% 主要系股票回购增加所致"
+          },
+          {
+            "ref": "p5:native-text:0",
+            "quote": "前 10名股东中存在回购专户的特别说明 公司 A 股回购专用证券账户在报告期末持股数量为 97,345,744股,\n持股比例为 1.27%"
+          }
+        ],
+        "fact_ids": [],
+        "depends_on": [
+          "30b539cc8eebf24f6d3765f596cbf07f03f70b21615a8a2808e321301dd6d11e"
+        ],
+        "evidence_boundary": {
+          "scope": "cited_evidence_only",
+          "target": "original_explanation_not_quantification",
+          "source_refs": [
+            "p4:native-text:0",
+            "p5:native-text:0"
+          ]
+        }
+      },
+      "previous_support_review": {
+        "claim_id": "93a93dec12cc020b9378b464bdff514621fe4c529be0c4d1ea6ac5814c2e47a8",
+        "supported": true,
+        "reason_code": "MODEL_SUPPORT_CHECK_PASSED",
+        "topic_support": [
+          {
+            "topic_id": "M08.events",
+            "supported": true,
+            "reason_code": "MODEL_TOPIC_CHECK_ONLY"
+          }
+        ]
+      }
+    }
+  ],
+  "actual_dependency": {
+    "projection": "one validated public filing claim only; no account, SDK envelope, prompts, billing or reviewer records",
+    "source_run_id": "569a22c4-76a3-4a8c-badf-3387c04e27df",
+    "artifact_key": "unit:e9d6b421b63aa657678220e665001188ef82c7f5aacb618daecc3d8daeeb9e54",
+    "artifact_sha256": "8e885b1aa4967e9fdcfb03e9a673f5c1fc27e8754aa4b7aa9a2256ff34996f07",
+    "claim": {
+      "claim_id": "30b539cc8eebf24f6d3765f596cbf07f03f70b21615a8a2808e321301dd6d11e",
+      "kind": "reported",
+      "text": "公司报告期内无普通股股东和优先股股东进行约定购回交易，前十名普通股股东中存在回购专户持股情况。",
+      "reasoning": "原件股东信息章节披露了普通股及优先股股东的交易行为及回购专户的股份列示情况。",
+      "limitations": "仅反映报告期末特定股东名录与专用账户持股披露事实，不代表未来股份增减持计划。",
+      "citations": [
+        {
+          "ref": "p5:native-text:0",
+          "quote": "前 10名股东中存在回购专户的特别说明 公司 A 股回购专用证券账户在报告期末持股数量为 97,345,744股,\n持股比例为 1.27%"
+        },
+        {
+          "ref": "p5:native-text:0",
+          "quote": "公司前 10 名普通股股东、前 10 名无限售条件普通股股东在报告期内没有进行约定购回交易"
+        }
+      ],
+      "fact_ids": [],
+      "depends_on": [],
+      "evidence_boundary": null,
+      "unit_id": "e9d6b421b63aa657678220e665001188ef82c7f5aacb618daecc3d8daeeb9e54",
+      "modules": [
+        "M02",
+        "M05",
+        "M08",
+        "M09"
+      ],
+      "validation": {
+        "numbers": "bound_to_machine_verified_facts",
+        "references": "passed",
+        "semantic_support": "pending_independent_model_check",
+        "validator_version": "full-analysis-claims-v17-comparison-and-granularity",
+        "limitations_policy": "model_checked",
+        "professional_review": "pending"
+      },
+      "evidence": [
+        {
+          "ref": "p5:native-text:0",
+          "page": 5,
+          "quote": "前 10名股东中存在回购专户的特别说明                   公司 A 股回购专用证券账户在报告期末持股数量为           97,345,744股,\n                                      持股比例为   1.27%",
+          "block_id": "p5:native-text",
+          "quote_end": 1811,
+          "pdf_sha256": "9367216dcb6d6aaf15d3cfe5b7dc375b665eb3c8946d82d0725fefde48913a90",
+          "quote_start": 1674,
+          "span_offset": 0,
+          "evidence_kind": "original_narrative_excerpt"
+        },
+        {
+          "ref": "p5:native-text:0",
+          "page": 5,
+          "quote": "公司前  10 名普通股股东、前      10 名无限售条件普通股股东在报告期内没有进行约定购回交易",
+          "block_id": "p5:native-text",
+          "quote_end": 2126,
+          "pdf_sha256": "9367216dcb6d6aaf15d3cfe5b7dc375b665eb3c8946d82d0725fefde48913a90",
+          "quote_start": 2075,
+          "span_offset": 0,
+          "evidence_kind": "original_narrative_excerpt"
+        }
+      ]
+    }
+  }
+}

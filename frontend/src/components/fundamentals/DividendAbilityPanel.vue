@@ -50,6 +50,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../utils/englishPresentation.js'
+
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 
 const props = defineProps({
@@ -99,7 +101,7 @@ function renderChart() {
   const sorted = rows.value.slice().sort((a, b) => (a.end_date || '').localeCompare(b.end_date || ''))
   const xData = sorted.map(r => r.end_date)
 
-  chartInstance.setOption({
+  setLocalizedChartOption(chartInstance, {
     tooltip: { trigger: 'axis' },
     legend: { data: ['每股股息', '派息比例(%)'], top: 0, textStyle: { fontSize: 11 } },
     grid: { left: 50, right: 55, top: 30, bottom: 45 },

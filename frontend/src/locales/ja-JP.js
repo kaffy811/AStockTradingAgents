@@ -2,6 +2,17 @@
  * Locale: ja-JP  日本語
  */
 export default {
+  chat_recommend_welcome_title: "注目している銘柄から始めましょう",
+  chat_recommend_welcome_sub: "最近の開示やウォッチリストを確認し、投資の基礎も学べます。",
+  chat_recommend_title: "おすすめの質問",
+  chat_recommend_hint: "質問を選び、確認してから送信",
+  chat_recommend_announcement: "最近の開示",
+  chat_recommend_watchlist: "ウォッチリスト",
+  chat_recommend_learning: "基礎を学ぶ",
+  chat_recommend_learning_sub: "主な指標を理解する",
+  chat_recommend_refresh_failed: "更新できませんでした。表示中の質問は利用できます。",
+  chat_recommend_quote_hint: "株価・騰落率・取得時刻を確認",
+  panxiao_brand: 'Panxiao',
   // ── AppHeader ──────────────────────────────────────────────────────────────
   nav_analysis:     '総合分析',
   nav_history:      'レポート履歴',
@@ -20,10 +31,9 @@ export default {
 
   // ── HomeHeroPanel ──────────────────────────────────────────────────────────
   hero_title:            'AI マルチエージェント株式リサーチ',
-  hero_subtitle:         '複数の AI エージェントが A 株・香港株を協調分析。テクニカル・ファンダメンタル・ニュース・同業比較を網羅し、構造化リサーチレポートを自動生成します。',
+  hero_subtitle:         '複数の AI エージェントが A 株を協調分析。テクニカル・ファンダメンタル・ニュース・同業比較を網羅し、構造化リサーチレポートを自動生成します。',
   hero_chip_multi_agent: 'マルチエージェント',
   hero_chip_a_shares:    'A 株',
-  hero_chip_hk:          '香港株',
   hero_chip_charts:      'チャート',
   hero_chip_reports:     'レポート',
   hero_chip_watchlist:   'ウォッチリスト',
@@ -64,7 +74,6 @@ export default {
   input_title:          '分析レポート生成',
   input_market_label:   '市場',
   input_market_cn:      'CN — A株',
-  input_market_hk:      'HK — 香港株',
   input_symbol_label:   '銘柄コード / 銘柄名',
   input_submit_idle:    'レポート生成',
   input_submit_loading: '分析中...',
@@ -136,7 +145,6 @@ export default {
   psp_market_label:        'デフォルト市場',
   psp_market_desc:         '分析ページの初期市場',
   psp_market_cn:           'A 株（CN）',
-  psp_market_hk:           '香港株（HK）',
   psp_scope_label:         'デフォルト分析範囲',
   psp_scope_desc:          '分析ページの初期 scope',
   psp_scope_comprehensive: '総合分析',

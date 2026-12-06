@@ -80,7 +80,7 @@
       :rows="tableRows"
       :columns="tableColumns"
     />
-    <CompanyV2UnavailablePanel v-else-if="props.moduleKey !== 'report_documents'" :reason="envelope.render?.reason" />
+    <CompanyV2UnavailablePanel v-else-if="props.moduleKey !== 'report_documents' && !metricItems.length" :reason="envelope.render?.reason" />
 
     <div v-if="debugMode" class="cv2-field-row">
       <span>diagnosis: {{ primaryIssue }}</span>

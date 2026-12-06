@@ -54,7 +54,6 @@ async def backfill_missing_embeddings(
     batch_size : number of chunks per embed_texts() call (default 64)
     limit      : stop after processing this many chunks (None = all)
     symbol     : restrict to this stock symbol
-    market     : restrict to this market (US/CN/HK)
     dry_run    : if True, skip DB writes — return stats only
 
     Returns

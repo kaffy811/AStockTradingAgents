@@ -4,7 +4,13 @@
  */
 
 export function goAnalyze(router, market, symbol) {
-  router.push({ path: '/', query: { market, symbol } })
+  router.push({ path: '/research', query: { market, symbol } })
+}
+
+export function safeReturnPath(router, path) {
+  if (typeof path !== 'string' || !/^\/(?!\/)/.test(path) || /[\\\u0000-\u001f]/.test(path)) return '/'
+  const resolved = router.resolve(path)
+  return resolved.matched.length && !resolved.meta.public ? resolved.fullPath : '/'
 }
 
 export function goStockDetail(router, market, symbol) {

@@ -114,10 +114,10 @@ export function buildNewsTimelineGroups(newsItems) {
  * @param {Array} newsItems
  * @returns {{ summary: string, riskCount: number, earningsCount: number, total: number }}
  */
-export function buildNewsImpactSummary(newsItems) {
+export function buildNewsImpactSummary(newsItems, hours = 72) {
   if (!Array.isArray(newsItems) || newsItems.length === 0) {
     return {
-      summary:       '近 72 小时暂无可展示新闻，新闻面信息有限。',
+      summary:       `近 ${hours} 小时暂无可展示新闻，新闻面信息有限。`,
       riskCount:     0,
       earningsCount: 0,
       total:         0,
@@ -131,14 +131,32 @@ export function buildNewsImpactSummary(newsItems) {
 
   let summary
   if (riskCount > 0) {
-    summary = `近 72 小时新闻中出现 ${riskCount} 条风险关注类信息，建议结合公告原文进一步核实。`
+    summary = `近 ${hours} 小时新闻中出现 ${riskCount} 条风险关注类信息，建议结合公告原文进一步核实。`
   } else if (earningsCount > 0) {
-    summary = `近 72 小时新闻中包含 ${earningsCount} 条业绩相关信息，可结合财报数据进一步观察。`
+    summary = `近 ${hours} 小时新闻中包含 ${earningsCount} 条业绩相关信息，可结合财报数据进一步观察。`
   } else {
-    summary = `近 72 小时新闻主要为业务、市场或行业动态，暂未识别到明显风险类关键词。`
+    summary = `近 ${hours} 小时新闻主要为业务、市场或行业动态，暂未识别到明显风险类关键词。`
   }
 
   return { summary, riskCount, earningsCount, total }
+}
+
+// Scraped stock tables lose their columns; keep the title and source instead
+// of presenting a string of numbers as a readable news summary.
+export function newsExcerpt(value) {
+  if (typeof value !== 'string') return ''
+  const text = value.replace(/\s+/g, ' ').trim()
+  const numbers = text.match(/[-+]?\d+(?:\.\d+)?%?/g) || []
+  const numericLength = numbers.reduce((sum, number) => sum + number.length, 0)
+  if (numbers.length >= 8 && numericLength / Math.max(text.length, 1) > 0.35) return ''
+  return text.slice(0, 500)
+}
+
+export function newsSourceLink(value) {
+  try {
+    const url = new URL(value)
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : ''
+  } catch { return '' }
 }
 
 /**

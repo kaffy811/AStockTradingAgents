@@ -20,21 +20,25 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import unicodedata
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.agents.chat_confirmation import make_confirmation
+from app.agents.bilingual_query import routing_query
 from app.agents.chat_tools.action_tools import (
     ActionResult,
     execute_add_to_watchlist,
     execute_create_analysis_run,
     execute_create_compare_selection,
 )
-from app.agents.chat_tools.industry_tools import GetIndustryHotTool, GetIndustryNewsTool, GetIndustryStocksTool
+from app.agents.chat_tools.industry_tools import GetIndustryHotTool, GetIndustryNewsTool, GetIndustryStocksTool, GetIndustryMarketTool
+from app.agents.chat_tools.market_news_tool import GetMarketNewsTool
 from app.agents.chat_tools.realtime_search_tools import SearchRealtimeNewsTool, UniversalMarketSearchTool
 from app.agents.chat_tools.registry import ToolRegistry
 from app.agents.chat_tools.report_tools import GetRecentReportsTool, GetReportDetailTool
@@ -58,8 +62,12 @@ from app.agents.chat_skills.general_financial_answer_skill import GeneralFinanci
 from app.agents.chat_planner.rule_based_planner import RuleBasedPlanner
 from app.agents.chat_planner.executor import PlannerExecutor
 from app.agents.intent_decision_agent import classify_intent
-from app.agents.central_planning_agent import CentralPlanningAgent as _CentralPlanningAgent
-from app.services.security_entity_resolver import security_entity_resolver, ts_code_for
+from app.services.market_data_provenance import format_quote_snapshot
+from app.services.research_availability import (
+    HISTORICAL_UNAVAILABLE, HISTORICAL_UNAVAILABLE_TEXT, is_market_time_followup,
+    requests_historical_decision,
+)
+from app.services.security_entity_resolver import qualified_cn_codes, security_entity_resolver, ts_code_for
 from app.services.official_report_entity_hints import unambiguous_official_report_entity_hint
 from app.services.official_company_event_service import official_company_event_service
 from app.services.tushare_eod_gateway import tushare_eod_gateway
@@ -70,7 +78,6 @@ from app.services.stock_eod_numeric_validation import (
 from app.services.stock_eod_display import project_stock_eod_display
 import app.agents.chat_memory as _mem
 
-_central_planner = _CentralPlanningAgent()
 
 log = logging.getLogger(__name__)
 
@@ -107,6 +114,11 @@ _OFFICIAL_EVENT_TERMS_RE = re.compile(
 _OFFICIAL_REPORT_ANALYSIS_RE = re.compile(
     r"年报|年度报告|半年报|半年度报告|季报|季度报告|财报|业绩"
 )
+_EXPLICIT_REPORT_PDF_RE = re.compile(
+    r"(?:年报|半年报|季报|报告|财报).{0,12}(?:pdf|原文|链接)"
+    r"|(?:pdf|原文|链接).{0,12}(?:年报|半年报|季报|报告|财报)",
+    re.IGNORECASE,
+)
 _UNAPPROVED_NEWS_SCOPE_RE = re.compile(
     r"行业.{0,16}(新闻|资讯|消息|动态)|"
     r"(新闻|资讯|消息|动态).{0,16}(行业|板块)|"
@@ -126,10 +138,11 @@ _STOCK_EOD_RESEARCH_RE = re.compile(
     r"公司资料|公司概况|基本资料|EOD|eod|"
     r"近期情况|最近情况|近期表现|最近表现|近期估值|最近估值|"
     r"财务指标|ROE|roe|盘后|收盘价|收盘|交易日|行情|估值与财务|"
-    r"(?:^|[^A-Za-z])(?:PE|PB)(?:[^A-Za-z]|$)"
+    r"(?<![A-Za-z])(?:P\s*/?\s*E|P\s*/?\s*B)(?![A-Za-z])",
+    re.IGNORECASE,
 )
 _EXPLICIT_CN_SECURITY_RE = re.compile(
-    r"(?<![A-Za-z0-9])(?:CN\s*/\s*)?\d{6}(?:\.(?:SH|SZ|BJ))?(?![A-Za-z0-9])",
+    r"(?<![A-Za-z0-9])(?:CN\s*/\s*)?(?P<symbol>\d{6})(?:\.(?:SH|SZ|BJ))?(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
 _REQUESTED_OFFICIAL_EVENT_TYPES: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -145,6 +158,8 @@ _REQUESTED_OFFICIAL_EVENT_TYPES: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 def _build_registry() -> ToolRegistry:
     reg = ToolRegistry()
+    reg.register(GetIndustryMarketTool())
+    reg.register(GetMarketNewsTool())
     for tool in [
         ResolveStockTool(),
         GetQuoteTool(),
@@ -197,7 +212,9 @@ def get_skills_list() -> list[dict]:
     Return public skill spec metadata for the skill discovery API.
     Used by GET /chat/skills. Does NOT expose internal prompts.
     """
-    return _skill_registry.list_skill_specs()
+    from app.core.report_qa_access import report_qa_enabled
+    specs = _skill_registry.list_skill_specs()
+    return specs if report_qa_enabled() else [spec for spec in specs if spec.get("name") not in {"report_explanation", "report_explanation_skill", "report_comparison_skill"}]
 
 
 # ── Return types (same as C3 for router compatibility) ─────────────────────────
@@ -216,6 +233,8 @@ class ConfirmResult:
     answer: str
     tool_events: list = field(default_factory=list)
     cards: list = field(default_factory=list)
+    ok: bool = True
+    error: str | None = None
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -265,6 +284,12 @@ def _match_official_report_pdf_shadow_candidate(msg: str) -> bool:
     return bool(_OFFICIAL_REPORT_PDF_SHADOW_PATTERN.search(msg or ""))
 
 
+def _is_official_report_pdf_locator(*queries: str) -> bool:
+    return any(_match_official_report_pdf_shadow_candidate(query) for query in queries) and not any(
+        _PDF_ANALYSIS_OVERRIDE_RE.search(query) for query in queries
+    )
+
+
 def _match_latest_report_setup_candidate(msg: str) -> bool:
     return bool(_LATEST_REPORT_SETUP_PATTERN.search(msg or ""))
 
@@ -278,29 +303,17 @@ def _entity_payload_from_hint(hint: dict, *, source: str) -> dict:
         "entity_type": "equity",
         "market": hint.get("market") or "CN",
         "symbol": hint.get("symbol") or "",
+        "ts_code": hint.get("ts_code") or "",
         "short_name": hint.get("name") or hint.get("symbol") or "",
         "name": hint.get("name") or hint.get("symbol") or "",
         "source": source,
     }
 
 
-def _report_type_from_query(query: str) -> str:
-    text = query or ""
-    if re.search(r"一季报|第一季度|q1", text, re.IGNORECASE):
-        return "q1"
-    if re.search(r"三季报|第三季度|q3", text, re.IGNORECASE):
-        return "q3"
-    if re.search(r"中报|半年报|半年度", text, re.IGNORECASE):
-        return "semi"
-    return "annual"
-
-
 def _ts_code_for_hint(hint: dict) -> str:
     symbol = str(hint.get("symbol") or "")
     market = str(hint.get("market") or "CN").upper()
-    if market == "CN" and symbol:
-        return f"{symbol}.SH" if symbol.startswith(("6", "9")) else f"{symbol}.SZ"
-    return symbol
+    return str(hint.get("ts_code") or ts_code_for(market, symbol))
 
 
 def _match_report(msg: str) -> bool:
@@ -346,8 +359,7 @@ def _match_industry(msg: str) -> bool:
 
 def _match_anomaly(msg: str) -> bool:
     return bool(
-        re.search(r"中船特气|688146", msg)
-        or (re.search(r"为什么|原因|涨|跌|异动", msg) and re.search(r"股票|股", msg))
+        (re.search(r"为什么|原因|涨|跌|异动", msg) and re.search(r"股票|股", msg))
     )
 
 
@@ -355,8 +367,10 @@ def _match_quote(msg: str) -> bool:
     return bool(re.search(r"现在多少|当前价|股价|最新价|报价", msg))
 
 
-def _match_news(msg: str) -> bool:
-    return bool(re.search(r"新闻|消息|公告|资讯", msg))
+def _match_company_news(msg: str) -> bool:
+    return bool(re.search(r"新闻|消息|资讯", msg)) and not re.search(
+        r"催化|影响|风险|为什么|异动原因|解读|对比", msg,
+    )
 
 
 def _match_recent_report(msg: str) -> bool:
@@ -381,13 +395,6 @@ def _extract_stock_hint(msg: str) -> dict:
     m = re.search(r"(?<!\d)(\d{6})(?!\d)", msg)
     if m:
         return {"market": "CN", "symbol": m.group(1), "name": m.group(1), "query": m.group(1)}
-    # HK code: 5-digit or 4-digit
-    m = re.search(r"(?<!\d)0?(\d{4,5})(?!\d)", msg)
-    if m:
-        return {"market": "HK", "symbol": m.group(1).zfill(5), "name": m.group(1), "query": m.group(1)}
-    m = re.search(r"\b([A-Z]{1,5}(?:[.-][A-Z])?)\b", msg)
-    if m:
-        return {"market": "US", "symbol": m.group(1).upper(), "name": m.group(1).upper(), "query": m.group(1)}
     return {}
 
 
@@ -413,6 +420,7 @@ async def _resolve_current_query_entities(
     raw_query: str,
     effective_query: str,
     memory_context: object | None,
+    resolved_result: dict | None = None,
 ) -> dict:
     """Resolve explicit entities from the current user query before skill routing."""
     context_entities = _memory_entity_hints(memory_context)
@@ -429,7 +437,7 @@ async def _resolve_current_query_entities(
     }
     try:
         debug["resolver_called"] = True
-        resolved = await security_entity_resolver.resolve(
+        resolved = resolved_result or await security_entity_resolver.resolve(
             db,
             raw_query,
             context_entities=context_entities,
@@ -472,6 +480,7 @@ async def _recent_unambiguous_report_entity_hint(
     *,
     session_id: uuid.UUID | None,
     current_query: str,
+    user_id: uuid.UUID,
 ) -> dict:
     if session_id is None:
         return {}
@@ -482,14 +491,21 @@ async def _recent_unambiguous_report_entity_hint(
 
         stmt = (
             select(ChatMessage.content)
-            .where(ChatMessage.session_id == session_id, ChatMessage.role == "user")
+            .where(ChatMessage.session_id == session_id, ChatMessage.user_id == user_id, ChatMessage.role == "user")
             .order_by(desc(ChatMessage.created_at))
             .limit(6)
         )
         async with AsyncSessionLocal() as recent_db:
-            result = await asyncio.wait_for(recent_db.execute(stmt), timeout=10.0)
+            memory = await asyncio.wait_for(_mem.get_memory(recent_db, session_id, user_id), timeout=4.0)
+            if memory.get("pending_subject_clarification"):
+                return {}
+            if memory.get("last_turn_id"):
+                subjects = memory.get("recent_symbols") or []
+                if not subjects:
+                    return {}
+                return {**subjects[0], "source": "committed_context", "context_version": int(memory.get("context_version") or 0)}
+            result = await asyncio.wait_for(recent_db.execute(stmt), timeout=6.0)
             rows = result.scalars().all()
-            await asyncio.wait_for(recent_db.rollback(), timeout=3.0)
         current = (current_query or "").strip()
         for content in rows:
             text = str(content or "").strip()
@@ -514,6 +530,7 @@ def _entity_hint_from_payload_or_memory(entity_payload: dict, memory_context: ob
             "market": primary.get("market") or "CN",
             "symbol": primary.get("symbol"),
             "name": primary.get("short_name") or primary.get("name") or primary.get("symbol"),
+            "ts_code": primary.get("ts_code"),
             "source": "resolver_primary_entity",
         }
     for entity in getattr(memory_context, "active_entities", []) or []:
@@ -535,7 +552,15 @@ async def _handle_official_report_pdf_direct(
     entity_hint: dict,
     session_id: uuid.UUID | None,
 ) -> OrchestratorResult:
-    report_type = _report_type_from_query(msg)
+    from app.services.report_period import parse_report_period
+
+    period = parse_report_period(msg)
+    if period.conflict:
+        return OrchestratorResult(
+            answer="请明确要查找的单个报告期间或报告 ID。" + _DISCLAIMER,
+            metadata={"status": "clarification_required", "error_code": "REPORT_PERIOD_CONFLICT"},
+        )
+    report_type = period.report_type or "annual"
     if report_type != "annual":
         return OrchestratorResult(
             answer="当前官方报告 PDF 工具仅支持年度报告；未返回其他期间链接。" + _DISCLAIMER,
@@ -564,6 +589,7 @@ async def _handle_official_report_pdf_direct(
                     report_db,
                     ts_code=_ts_code_for_hint(entity_hint),
                     limit=1,
+                    requested_year=period.year,
                 ),
                 timeout=10.0,
             )
@@ -578,12 +604,25 @@ async def _handle_official_report_pdf_direct(
             answer="暂未能读取官方报告索引，请稍后重试。" + _DISCLAIMER,
             metadata={"status": "failed", "error_code": "OFFICIAL_REPORT_LOOKUP_FAILED"},
         )
-    if not reports:
+    report = next(iter(reports), {})
+    if not report or not period.matches(
+        report.get("report_year"), "annual",
+        str(report.get("period_end") or "") or None, report_id=report.get("report_id"),
+    ):
         return OrchestratorResult(
             answer="暂未找到该公司的官方年度报告 PDF。" + _DISCLAIMER,
             metadata={"status": "unavailable", "error_code": "OFFICIAL_REPORT_NOT_FOUND"},
         )
-    report = reports[0]
+    from app.services.research_availability import document_available_at
+
+    disclosure = report.get("disclosure_date")
+    if disclosure:
+        timestamp = document_available_at(report, disclosure, entity_hint.get("market"))
+        if timestamp is None or timestamp > datetime.now(timezone.utc):
+            return OrchestratorResult(
+                answer="该报告尚未到可验证披露时间，未返回原文链接。" + _DISCLAIMER,
+                metadata={"status": "unavailable", "error_code": "REPORT_NOT_AVAILABLE_AT_ANALYSIS_TIME"},
+            )
     pdf_url = report.get("pdf_url") or ""
     title = report.get("title") or "官方年度报告"
     year = report.get("report_year")
@@ -689,20 +728,24 @@ async def _record_pi_shadow_skipped(
     session_id: uuid.UUID | None,
     user_id: uuid.UUID,
     entity_payload: dict,
+    reason: str,
     shadow_result_callback: Callable | None = None,
 ) -> None:
     try:
         from app.agent_runtime.contracts import new_id  # noqa: PLC0415
         from app.agent_runtime.shadow_correlation import current_correlation  # noqa: PLC0415
         from app.agent_runtime.shadow_diagnostics import pi_shadow_diagnostics_sink  # noqa: PLC0415
+        from app.agent_runtime.shadow_runner import pi_compatible_shadow_runner  # noqa: PLC0415
 
+        if not pi_compatible_shadow_runner.enabled():
+            return
         correlation = current_correlation()
         skipped_result = {
             "schema_version": "pi_financial_runtime_v1",
             "trace_id": correlation.get("request_trace_id") or new_id("trace"),
             "run_id": correlation.get("shadow_run_id") or new_id("run"),
             "status": "skipped",
-            "reason": "intent_not_official_report_pdf",
+            "reason": reason,
             "agent_id": "official_report_pdf_pi_v1",
             "turn_count": 0,
             "tool_call_count": 0,
@@ -718,13 +761,13 @@ async def _record_pi_shadow_skipped(
                 "resolved_entity_snapshot": entity_payload,
             },
         }
-        pi_shadow_diagnostics_sink.record(
-            raw_query=content,
-            conversation_id=str(session_id) if session_id else "",
-            user_id=str(user_id),
-            result=skipped_result,
-            correlation=correlation,
-        )
+        try:
+            pi_shadow_diagnostics_sink.record(
+                raw_query=content, conversation_id=str(session_id) if session_id else "",
+                user_id=str(user_id), result=skipped_result, correlation=correlation,
+            )
+        except Exception as exc:  # noqa: BLE001
+            log.debug("pi-compatible skipped diagnostics record failed: %s", exc)
         if shadow_result_callback is not None:
             maybe_awaitable = shadow_result_callback(skipped_result)
             if hasattr(maybe_awaitable, "__await__"):
@@ -741,6 +784,7 @@ def _schedule_pi_official_report_shadow(
     user_id: uuid.UUID,
     entity_payload: dict,
     output_language: str,
+    memory_context: object | None = None,
     shadow_result_callback: Callable | None = None,
 ) -> None:
     try:
@@ -749,7 +793,7 @@ def _schedule_pi_official_report_shadow(
         from app.agent_runtime.shadow_runner import pi_compatible_shadow_runner  # noqa: PLC0415
 
         if not pi_compatible_shadow_runner.enabled():
-            raise RuntimeError("pi-compatible shadow is not enabled or agent is not allowed")
+            return
 
         correlation = current_correlation()
         shadow_trace_id = correlation.get("request_trace_id") or new_id("trace")
@@ -764,7 +808,7 @@ def _schedule_pi_official_report_shadow(
                     user_id=str(user_id),
                     conversation_id=str(session_id) if session_id else "",
                     page_context={},
-                    memory_context=None,
+                    memory_context=memory_context,
                     resolved_entity_snapshot=entity_payload,
                     output_language=output_language,
                     correlation=correlation,
@@ -820,12 +864,10 @@ def _schedule_pi_official_report_shadow(
         task = asyncio.create_task(_pi_shadow_run())
 
         def _consume_pi_shadow_error(done_task: asyncio.Task) -> None:
-            try:
-                done_task.exception()
-            except asyncio.CancelledError:
+            if done_task.cancelled():
                 log.debug("pi-compatible shadow task cancelled")
-            except Exception as exc:  # noqa: BLE001
-                log.debug("pi-compatible shadow task failed: %s", exc)
+            elif (error := done_task.exception()) is not None:
+                log.debug("pi-compatible shadow task failed: %s", type(error).__name__)
 
         task.add_done_callback(_consume_pi_shadow_error)
     except Exception as exc:  # noqa: BLE001
@@ -835,91 +877,16 @@ def _schedule_pi_official_report_shadow(
 # ── Intent handlers (async, use real tools) ────────────────────────────────────
 
 async def _handle_anomaly(msg: str, db: AsyncSession, user_id: uuid.UUID) -> OrchestratorResult:
-    hint = _extract_stock_hint(msg)
-    events: list = []
-    cards: list  = []
-
-    # 1. Resolve stock
-    resolve = await _registry.call("resolve_stock_tool", db,
-                                   query=hint.get("query", "688146"),
-                                   market=hint.get("market", "CN"))
-    events.append(_result_tool_event(resolve))
-    if resolve.ok:
-        stock = resolve.data
-    else:
-        stock = {"market": hint.get("market", "CN"),
-                 "symbol": hint.get("symbol", "688146"),
-                 "name":   hint.get("name", "未知股票")}
-
-    # 2. Quote
-    quote = await _registry.call("get_quote_tool", db,
-                                  market=stock["market"], symbol=stock["symbol"],
-                                  name=stock.get("name", stock["symbol"]))
-    events.append(_result_tool_event(quote))
-    if quote.ok:
-        cards.extend(quote.cards)
-
-    # 3. Kline summary
-    kline = await _registry.call("get_kline_summary_tool", db,
-                                  market=stock["market"], symbol=stock["symbol"])
-    events.append(_result_tool_event(kline))
-
-    # 4. News
-    news = await _registry.call("get_latest_news_tool", db,
-                                 market=stock["market"], symbol=stock["symbol"],
-                                 hours_back=72, limit=6)
-    events.append(_result_tool_event(news))
-
-    # Synthesize answer from real tool data
-    name_str = stock.get("name", stock["symbol"])
-    market_sym = f"{stock['market']}/{stock['symbol']}"
-
-    price_line = ""
-    if quote.ok and quote.data:
-        price_line = (
-            f"当前价 **{quote.data['price']}**（{quote.data['change_pct']}），"
-        )
-
-    kline_line = ""
-    if kline.ok and kline.data:
-        chg = kline.data.get("period_change_pct", 0)
-        sign = "+" if chg >= 0 else ""
-        kline_line = f"近20日涨跌幅约 **{sign}{chg:.2f}%**。"
-
-    news_count = news.data.get("count", 0) if news.ok and news.data else 0
-    news_titles = ""
-    if news.ok and news.data:
-        items = news.data.get("items", [])
-        if items:
-            news_titles = "\n".join(f"- {it['title']}" for it in items[:3] if it.get("title"))
-
-    answer = (
-        f"**{name_str}（{market_sym}）近期行情观察：**\n\n"
-        + (f"**行情：** {price_line}{kline_line}\n\n" if price_line or kline_line else "")
-        + (f"**近期新闻（{news_count} 条）：**\n{news_titles}\n\n" if news_titles else "")
-        + "如需深度分析，可输入「帮我生成综合报告」。"
-        + _DISCLAIMER
+    result = await StockAnomalySkill().run(
+        msg, SkillContext(db=db, user_id=str(user_id), tool_registry=_registry),
     )
-
-    # If quote card already added via real tool, use it; otherwise build fallback
-    if not cards:
-        cards.append(_card("stock_summary", {
-            "name":       name_str,
-            "market":     stock["market"],
-            "symbol":     stock["symbol"],
-            "price":      quote.data.get("price", "—") if quote.ok and quote.data else "—",
-            "changePct":  quote.data.get("change_pct", "—") if quote.ok and quote.data else "—",
-            "changeDir":  quote.data.get("change_dir", "flat") if quote.ok and quote.data else "flat",
-            "summary":    "技术面数据获取中",
-            "links": [
-                {"label": "查看股票详情", "path": f"/stocks/{stock['market']}/{stock['symbol']}"},
-                {"label": "生成综合报告 →", "action": "generate_report",
-                 "symbol": stock["symbol"], "market": stock["market"], "name": name_str},
-            ],
-        }))
-
-    return OrchestratorResult(answer=answer, tool_events=events, cards=cards)
-
+    skill_data = result.data or {}
+    return OrchestratorResult(
+        answer=result.answer, tool_events=result.tool_events, cards=result.cards,
+        metadata={"skill_name": result.skill_name, "skill_data": skill_data,
+                  "fulfillment": skill_data.get("fulfillment"),
+                  "status": skill_data.get("status") or ("completed" if result.ok else "failed")},
+    )
 
 async def _handle_industry(msg: str, db: AsyncSession, user_id: uuid.UUID) -> OrchestratorResult:
     events: list = []
@@ -993,62 +960,179 @@ async def _handle_quote(msg: str, db: AsyncSession, user_id: uuid.UUID) -> Orche
                                   market=stock["market"], symbol=stock["symbol"],
                                   name=stock.get("name", stock["symbol"]))
     events.append(_result_tool_event(quote))
-    if quote.ok:
+    quote_text = format_quote_snapshot(quote.data) if quote.ok else ""
+    if quote_text:
         cards.extend(quote.cards)
-        answer = (
-            f"**{stock.get('name', stock['symbol'])}（{stock['market']}/{stock['symbol']}）**"
-            f" 当前价 **{quote.data['price']}**，涨跌幅 {quote.data['change_pct']}。"
-            + _DISCLAIMER
-        )
+        answer = f"**{stock.get('name', stock['symbol'])}（{stock['market']}/{stock['symbol']}）** {quote_text}。" + _DISCLAIMER
     else:
         answer = f"行情数据暂不可用（{stock['market']}/{stock['symbol']}），请稍后再试。" + _DISCLAIMER
 
     return OrchestratorResult(answer=answer, tool_events=events, cards=cards)
 
 
-async def _handle_news(msg: str, db: AsyncSession, user_id: uuid.UUID) -> OrchestratorResult:
-    hint = _extract_stock_hint(msg)
-    events: list = []
-    cards:  list = []
+async def _handle_news(
+    msg: str, db: AsyncSession, user_id: uuid.UUID, *, resolved_result: dict | None = None,
+) -> OrchestratorResult:
+    from app.services.company_news_digest import company_news_digest, news_window, render_company_news
 
-    if not hint:
+    cutoff = datetime.now(timezone.utc)
+    try:
+        resolved = resolved_result if resolved_result is not None else await asyncio.wait_for(
+            security_entity_resolver.resolve(db, msg, market_hint="CN", min_confidence=0.72), timeout=6,
+        )
+    except Exception as exc:
+        log.warning("company_news_resolution_failed error_class=%s", type(exc).__name__)
         return OrchestratorResult(
-            answer="请告诉我您想查询哪只股票的新闻，例如：688146 最新新闻？" + _DISCLAIMER,
+            answer="证券主数据查询暂不可用，未发布个股消息。" + _DISCLAIMER,
+            metadata={"route": "company_news", "fulfillment": "unavailable", "reason_code": "COMPANY_NEWS_QUERY_FAILED"},
+        )
+    entities = resolved.get("entities") or []
+    requested = {match["symbol"] for match in _EXPLICIT_CN_SECURITY_RE.finditer(msg)}
+    entity = entities[0] if len(entities) == 1 and not resolved.get("ambiguity") else None
+    if entity is None or entity.market != "CN" or not re.fullmatch(r"[0-9]{6}\.(SH|SZ|BJ)", entity.ts_code or "") or (
+        requested and requested != {entity.symbol}
+    ):
+        return OrchestratorResult(
+            answer="请提供一个可确认的 A 股公司名称或完整证券代码，再查询该公司的消息。" + _DISCLAIMER,
+            metadata={
+                "route": "company_news", "status": "clarification_required", "fulfillment": "unavailable",
+                "reason_code": "COMPANY_NEWS_SUBJECT_UNRESOLVED",
+            },
         )
 
-    resolve = await _registry.call("resolve_stock_tool", db,
-                                   query=hint.get("query", ""),
-                                   market=hint.get("market", "CN"))
-    events.append(_result_tool_event(resolve))
-    stock = resolve.data if resolve.ok else {
-        "market": hint.get("market", "CN"),
-        "symbol": hint.get("symbol", ""),
-        "name":   hint.get("name", ""),
+    name = getattr(entity, "short_name", None) or entity.symbol
+    try:
+        window = news_window(msg, cutoff)
+    except ValueError:
+        return OrchestratorResult(
+            answer="请指定一个新闻时间范围，例如近72小时、近7天、今天或昨天；目前最多检索近30天。" + _DISCLAIMER,
+            metadata={"route": "company_news", "fulfillment": "unavailable", "status": "clarification_required",
+                      "reason_code": "NEWS_WINDOW_NEEDS_CLARIFICATION"},
+        )
+    digest = await company_news_digest(db, ts_code=entity.ts_code, company_name=name, window=window,
+                                      include_media=not bool(re.search(r"官方|公告|披露", msg)))
+    subject = {"market": "CN", "symbol": entity.symbol, "ts_code": entity.ts_code, "name": name}
+    scope = {**subject, "window_start": digest['window_start'], "window_end": digest['window_end'],
+             "analysis_as_of": digest['as_of'], "source_policy": digest['policy_version']}
+    metadata = {
+        **scope, "canonical_subject": subject, "route": "company_news", "response_kind": "news",
+        "fulfillment": digest['fulfillment'], "reason_code": digest['reason_code'],
+        "as_of": digest['as_of'], "coverage": digest['coverage'], "limitations": digest['limitations'],
+        "sources": [{"source_name": row['source'], "source_url": row['source_url'], "source_type": row['source_type']}
+                    for row in digest['records']],
+        "source_status": {"official": digest['official_status'], "media": digest['media_status']},
     }
+    if digest['records']:
+        metadata["checked_publication"] = {
+            "kind": "company_news", "scope": scope, "records": digest['records'],
+            "source_count": len(digest['records']), "fulfillment": digest['fulfillment'],
+        }
+    return OrchestratorResult(
+        answer=render_company_news(digest, name=name, ts_code=entity.ts_code, window=window) + _DISCLAIMER,
+        metadata=metadata,
+    )
 
-    news = await _registry.call("get_latest_news_tool", db,
-                                 market=stock["market"], symbol=stock["symbol"],
-                                 hours_back=72, limit=8)
-    events.append(_result_tool_event(news))
 
-    if news.ok and news.data and news.data.get("items"):
-        items = news.data["items"]
-        rows  = "\n".join(
-            f"- **{it['title']}**（{it.get('source', '')} · {it.get('publish_time', '')[:10]}）"
-            for it in items[:6] if it.get("title")
+def _industry_ranking_label(query: str) -> str | None:
+    ranking = r"收盘(?:热门股|热股)?(?:排行|排名|榜)|盘中(?:热门股|热股)?(?:排行|排名|榜)|热门股|热股|股票热度排行|股票热度排名"
+    if not re.search(ranking, query) or re.search(
+        r"新闻|消息|资讯|公告|受益|投资|买入|卖出", query,
+    ):
+        return None
+    match = re.search(r"([\u4e00-\u9fffA-Za-z0-9·&-]{1,24})\s*(?:行业|板块)", query)
+    if re.search(r"行业|板块", query):
+        return _strip_ranking_query_prefix(match[1]) if match else ""
+    direct = re.fullmatch(rf"\s*([\u4e00-\u9fffA-Za-z0-9·&-]{{0,24}}?)\s*(?:{ranking})(?:排行|排名|榜)?[？?。]?\s*", query)
+    return _strip_ranking_query_prefix(direct[1]) if direct else None
+
+
+def _strip_ranking_query_prefix(label: str) -> str:
+    return re.sub(r"^(?:(?:请问|请查|查一下|帮我看看|最近|近期|当前|目前|最新))+", "", label)
+
+
+async def _handle_industry_ranking(label: str, db: AsyncSession, *, ranking_kind: str | None = None) -> OrchestratorResult:
+    from app.services.chat_company_news import markdown_label
+    from app.services.chat_industry_ranking import (
+        MAX_AGE_DAYS, SEMICONDUCTOR_CODE, SEMICONDUCTOR_NAME, industry_ranking_publication,
+    )
+    from app.services.shared_daily import PILOT_INDUSTRIES
+
+    route = "industry_hot_stocks"
+    cutoff = datetime.now(timezone.utc)
+    if not label:
+        return OrchestratorResult(
+            answer="请提供一个明确的行业名称或申万分类代码，再查询热门股。" + _DISCLAIMER,
+            metadata={"route": route, "status": "clarification_required", "fulfillment": "unavailable"},
         )
-        answer = (
-            f"**{stock.get('name', stock['symbol'])}** 近72小时新闻（{news.data['count']} 条）：\n\n"
-            + rows
+    try:
+        if ranking_kind is not None:
+            scope, records, reason = await industry_ranking_publication(db, label, cutoff, ranking_kind=ranking_kind)
+        else:
+            scope, records, reason = await industry_ranking_publication(db, label, cutoff)
+            shared_pilot = settings.tushare_shared_daily_enabled and (
+                label in PILOT_INDUSTRIES or any(label == name for _, name in PILOT_INDUSTRIES.values())
+            )
+            can_try_close = reason in {
+                "INDUSTRY_RANKING_SNAPSHOT_MISSING", "INDUSTRY_RANKING_SNAPSHOT_STALE",
+                "INDUSTRY_RANKING_PROVENANCE_UNVERIFIED",
+            } or (shared_pilot and reason == "INDUSTRY_RANKING_NOT_COVERED")
+            if not records and (shared_pilot or label in {SEMICONDUCTOR_CODE, SEMICONDUCTOR_NAME}) and can_try_close:
+                close = await industry_ranking_publication(db, label, cutoff, ranking_kind="close")
+                if close[1] or shared_pilot:
+                    scope, records, reason = close
+    except Exception as exc:
+        log.warning("industry_ranking_lookup_failed error_class=%s", type(exc).__name__)
+        scope, records, reason = None, [], "INDUSTRY_RANKING_QUERY_FAILED"
+    metadata = {"route": route, "fulfillment": "unavailable", "reason_code": reason}
+    display_label = markdown_label(label)
+    if not records or scope is None:
+        notes = {
+            "INDUSTRY_RANKING_NOT_COVERED": f"「{display_label}」分类暂未覆盖，无法提供其热门股排行。",
+            "INDUSTRY_RANKING_CLASSIFICATION_AMBIGUOUS": "有多个同名行业分类，请提供准确的申万分类代码。",
+            "INDUSTRY_RANKING_SNAPSHOT_MISSING": (
+                f"「{display_label}」暂无已收录收盘榜快照。" if ranking_kind == "close"
+                else f"「{display_label}」暂无已收录排行快照。"
+            ),
+            "INDUSTRY_RANKING_SNAPSHOT_STALE": f"「{display_label}」最近的排行快照已过期。",
+            "INDUSTRY_RANKING_SNAPSHOT_FUTURE": "榜单交易日晚于本轮查询时点，无法发布。",
+            "INDUSTRY_RANKING_QUERY_FAILED": "排行查询暂不可用，请稍后再试。",
+            "INDUSTRY_RANKING_SHARED_COVERAGE_INSUFFICIENT": f"「{display_label}」本批收盘数据的可核对成分覆盖不足，暂不发布榜单。",
+        }
+        return OrchestratorResult(
+            answer=notes.get(reason, "排行快照缺少可核对的来源、时点或成分版本，未发布榜单。") + _DISCLAIMER,
+            metadata=metadata,
+        )
+    fulfillment = "partial" if scope["eligible_count"] < scope["constituent_count"] else "fulfilled"
+    metadata.update(fulfillment=fulfillment, checked_publication={
+        "kind": route, "scope": scope, "records": records, "source_count": len(records), "fulfillment": fulfillment,
+    })
+    lines = "\n".join(
+        f"{row['rank']}. {markdown_label(row['name'])}（{row['symbol']}） · 热度 {row['score']:.4f}"
+        for row in records
+    )
+    is_close = scope["ranking_kind"] == "close"
+    kind_label = "收盘榜" if is_close else "盘中榜"
+    time_label = "日线获取时间" if is_close else "供应商观察截至"
+    return OrchestratorResult(
+        answer=(
+            f"### {markdown_label(scope['industry_name'])}热门股排行 · {kind_label}\n\n"
+            f"申万第 {scope['industry_level']} 级 · {scope['industry_code']}。"
+            f"交易日 {scope['trade_date']}，{time_label} {scope['observed_at']}。\n\n"
+            f"{lines}\n\n"
+            f"展示 {len(records)} 条，计分覆盖 {scope['eligible_count']}/{scope['constituent_count']} 只成分股"
+            f"（{scope['coverage_pct']:.1f}%）。"
+            f"来源 {scope['source']}，评分版本 {scope['score_version']}。"
+            "评分采用行业内归一化后的 0.7 × 成交额 + 0.3 × 涨跌幅绝对值。"
+            f"仅展示最近 {MAX_AGE_DAYS} 个自然日内的合格快照。"
             + _DISCLAIMER
-        )
-    else:
-        answer = "暂无近期新闻，请稍后再试。" + _DISCLAIMER
-
-    return OrchestratorResult(answer=answer, tool_events=events, cards=cards)
+        ),
+        metadata=metadata,
+    )
 
 
-def _unavailable_official_news_result(*, reason_code: str, message: str, route: str) -> OrchestratorResult:
+def _unavailable_official_news_result(
+    *, reason_code: str, message: str, route: str, canonical_subject: dict | None = None,
+) -> OrchestratorResult:
     answer = (
         "## 结论摘要\n\n"
         f"{message}\n\n"
@@ -1067,6 +1151,7 @@ def _unavailable_official_news_result(*, reason_code: str, message: str, route: 
         answer=answer,
         metadata={
             "route": route,
+            **({"canonical_subject": canonical_subject} if canonical_subject else {}),
             "fulfillment": "unavailable",
             "reason_code": reason_code,
             "scope": "unapproved_industry_theme_research" if route == "industry_news" else route,
@@ -1088,7 +1173,7 @@ async def _handle_official_company_research(
     """Answer from persisted CNINFO metadata only; no provider or LLM call."""
     route = "official_report_analysis" if _OFFICIAL_REPORT_ANALYSIS_RE.search(msg) else "official_company_events"
     resolved = await security_entity_resolver.resolve(db, msg, market_hint="CN", min_confidence=0.72)
-    if resolved.get("ambiguity"):
+    if resolved.get("ambiguity") or len(resolved.get("entities") or []) > 1:
         return _unavailable_official_news_result(
             reason_code="AMBIGUOUS_COMPANY",
             message="无法唯一确认目标公司，未查询或生成官方事件。",
@@ -1110,6 +1195,7 @@ async def _handle_official_company_research(
         or getattr(entity, "full_name", "")
         or symbol
     )
+    subject = {"market": market, "symbol": symbol, "name": company_name}
     result = await official_company_event_service.list_persisted_events(
         db,
         market=market,
@@ -1117,9 +1203,20 @@ async def _handle_official_company_research(
         company_name=company_name,
         limit=8,
     )
-    events = result.get("events") or []
+    from app.services.research_availability import document_available_at
+
+    cutoff = datetime.now(timezone.utc)
+    raw_events = result.get("events") or []
+    events = [
+        event for event in raw_events
+        if (timestamp := document_available_at(event, event.get("published_at"), market)) is not None
+        and timestamp <= cutoff
+    ]
     fulfillment = result.get("fulfillment") or "unavailable"
     reason_code = result.get("reason_code")
+    if len(events) < len(raw_events):
+        fulfillment = "partial"
+        reason_code = "EVENTS_EXCLUDED_BY_AVAILABILITY"
     requested_event_types = {
         event_type
         for event_type, pattern in _REQUESTED_OFFICIAL_EVENT_TYPES
@@ -1134,13 +1231,13 @@ async def _handle_official_company_research(
                     f"已持久化 CNINFO 数据中未找到 {company_name} 与所询问事件类型匹配的官方披露，"
                     "未使用其它公告或新闻替代。"
                 ),
-                route=route,
+                route=route, canonical_subject=subject,
             )
     if not events:
         return _unavailable_official_news_result(
             reason_code=reason_code or "NO_PERSISTED_CNINFO_EVENTS",
             message=f"未找到 {company_name} 可公开展示的已持久化 CNINFO 官方事件，未补充或编造事件。",
-            route=route,
+            route=route, canonical_subject=subject,
         )
 
     event_lines = "\n".join(
@@ -1195,12 +1292,13 @@ async def _handle_official_company_research(
             "source": "CNINFO",
         }],
         metadata={
+            "canonical_subject": {"market": market, "symbol": symbol, "name": company_name},
             "route": route,
             "fulfillment": fulfillment,
             "reason_code": reason_code,
             "coverage": result.get("coverage"),
             "quality": "partial" if route == "official_report_analysis" else result.get("quality"),
-            "as_of": result.get("as_of"),
+            "as_of": max(str(event["published_at"]) for event in events),
             "events": public_events,
         },
     )
@@ -1223,6 +1321,9 @@ def _format_grounded_fact(
     report_period = module == "financial"
     period_label = "报告期" if report_period else "数据日期"
     line = f"- **{label}：** {display_value}{unit}（{period_label}：{as_of}；来源：Tushare）"
+    lineage = ("batch_id", "input_hash", "fetched_at", "ts_code", "price_basis")
+    evidence = {**evidence, "available_at": fact.get("available_at"),
+                **{key: fact[key] for key in lineage if key in fact}}
     claim = claim_from_evidence(evidence)
     claim["rendered_text"] = line
     return line, evidence, claim
@@ -1232,19 +1333,49 @@ async def _handle_stock_eod_research(
     msg: str,
     db: AsyncSession,
     user_id: uuid.UUID,
+    *,
+    resolved_result: dict | None = None,
 ) -> OrchestratorResult:
     """Deterministic EOD research; no LLM numeric completion or news fallback."""
-    resolved = await security_entity_resolver.resolve(db, msg, market_hint="CN", min_confidence=0.72)
-    if resolved.get("ambiguity"):
+    if requests_historical_decision(msg):
         return OrchestratorResult(
-            answer="无法唯一确认目标公司，未查询或生成盘后事实。" + _DISCLAIMER,
-            metadata={"route": "stock_eod_research", "fulfillment": "unavailable", "reason_code": "AMBIGUOUS_COMPANY"},
+            answer=HISTORICAL_UNAVAILABLE_TEXT + _DISCLAIMER,
+            metadata={"status": "rejected", "error_code": HISTORICAL_UNAVAILABLE},
         )
+
+    resolved = resolved_result or await security_entity_resolver.resolve(db, msg, market_hint="CN", min_confidence=0.72)
     entities = resolved.get("entities") or []
+    requested_symbols = {
+        match["symbol"]
+        for match in _EXPLICIT_CN_SECURITY_RE.finditer(msg)
+    }
+    unconfirmed = requested_symbols - {entity.symbol for entity in entities}
+    if resolved.get("ambiguity") or len(entities) > 1 or (entities and unconfirmed):
+        mentioned = [
+            {"market": item.market, "symbol": item.symbol, "ts_code": getattr(item, "ts_code", ""),
+             "name": getattr(item, "short_name", "") or item.symbol}
+            for item in entities[:5]
+        ]
+        codes = "、".join(item["ts_code"] or item["symbol"] for item in mentioned)
+        if unconfirmed:
+            missing = "、".join(sorted(unconfirmed))
+            message = f"证券主数据未确认 {missing}。请核对后指定一只证券。"
+        else:
+            message = f"盘后行情每次查询一只证券。请指定要查看的代码{f'（{codes}）' if codes else ''}。"
+
+        return OrchestratorResult(
+            answer=message + _DISCLAIMER,
+            metadata={
+                "route": "stock_eod_research", "status": "clarification_required",
+                "fulfillment": "unavailable", "reason_code": "AMBIGUOUS_COMPANY",
+                "mentioned_subjects": mentioned,
+            },
+        )
     if not entities:
         return OrchestratorResult(
-            answer="无法从证券主数据可靠确认目标公司，未查询或生成盘后事实。" + _DISCLAIMER,
-            metadata={"route": "stock_eod_research", "fulfillment": "unavailable", "reason_code": "COMPANY_NOT_RESOLVED"},
+            answer="请提供要查询的公司名称或六位 A 股代码，我才能查询该公司的行情或估值。" + _DISCLAIMER,
+            metadata={"route": "stock_eod_research", "status": "clarification_required", "requires_symbol": True,
+                      "fulfillment": "unavailable", "reason_code": "COMPANY_NOT_RESOLVED"},
         )
     entity = entities[0]
     market = str(getattr(entity, "market", "") or "CN").upper()
@@ -1254,8 +1385,21 @@ async def _handle_stock_eod_research(
         or ts_code_for(market, symbol, str(getattr(entity, "exchange", "") or ""))
     )
     company_name = str(getattr(entity, "short_name", "") or getattr(entity, "full_name", "") or symbol)
-    snapshot = await tushare_eod_gateway.get_company_snapshot(market, symbol)
-    canonical_ts_code = str(snapshot.get("ts_code") or canonical_ts_code)
+    if db is not None:
+        # Security and memory reads are complete. The gateway acquires a connection for its own short read.
+        await db.rollback()
+    request_code = {"ts_code": canonical_ts_code} if qualified_cn_codes(msg) or settings.tushare_shared_daily_enabled else {}
+    snapshot = await tushare_eod_gateway.get_company_snapshot(market, symbol, **request_code)
+    if (
+        snapshot.get("ts_code") not in (None, "", canonical_ts_code)
+        or snapshot.get("symbol") not in (None, "", symbol)
+        or snapshot.get("market") not in (None, "", market)
+    ):
+        return OrchestratorResult(
+            answer="行情来源的证券标识与请求不符，本次未展示数据。" + _DISCLAIMER,
+            metadata={"route": "stock_eod_research", "fulfillment": "unavailable",
+                      "reason_code": "MARKET_DATA_SECURITY_MISMATCH", "market": market, "symbol": symbol},
+        )
     modules = snapshot.get("modules") or {}
     profile = modules.get("profile") or {}
     quote = modules.get("quote") or {}
@@ -1357,7 +1501,7 @@ async def _handle_stock_eod_research(
         metadata={
             "route": "stock_eod_research", "fulfillment": fulfillment, "reason_code": reason_code,
             "market": market, "symbol": symbol, "ts_code": canonical_ts_code, "company_name": company_name,
-            "as_of": snapshot.get("as_of"), "report_period": report_periods[-1] if report_periods else None,
+            "as_of": snapshot.get("as_of"), "analysis_as_of": snapshot.get("analysis_as_of"), "report_period": report_periods[-1] if report_periods else None,
             "source": ["tushare"],
             "display_normalization": {
                 "status": "fulfilled" if not display_rejections else fulfillment,
@@ -1681,19 +1825,57 @@ async def _handle_external_channel(
 
 async def _handle_default(msg: str, db: AsyncSession, user_id: uuid.UUID) -> OrchestratorResult:
     return OrchestratorResult(
-        answer=(
-            "你好！我是 TradingAgents Chat Copilot，可以帮你完成以下研究任务：\n\n"
-            "- **股票行情查询**：例如：688146 现在多少钱\n"
-            "- **股票异动分析**：例如：中船特气最近为什么涨这么多\n"
-            "- **最新新闻**：例如：688146 最新消息\n"
-            "- **生成研究报告**：例如：帮我生成 688146 的综合报告\n"
-            "- **加入自选股**：例如：把中船特气加入自选\n"
-            "- **查看自选股**：例如：我的自选股\n"
-            "- **多股对比**：例如：对比宁德时代、紫金矿业\n"
-            "- **行业热点**：例如：今天哪些行业值得关注\n"
-            + _DISCLAIMER
-        ),
+        answer="本次还没有确认你的查询对象或具体需求。请补充公司名称或代码，以及想了解的近期行情、公司消息或金融概念。" + _DISCLAIMER,
+        metadata={"route":"request_clarification", "response_kind":"support", "status":"clarification_required",
+                  "fulfillment":"unavailable", "reason_code":"QUERY_NEEDS_CLARIFICATION"},
     )
+
+
+async def _complete_company_overview(response: dict, query: str, db, user_id, *, event_callback=None) -> dict:
+    """Only market tools and the labelled news digest; never financial-report QA or LLMs."""
+    subject = response['metadata']['canonical_subject']
+    async def market_interval():
+        try:
+            return await asyncio.wait_for(_registry.call('get_kline_summary_tool', db, market='CN',
+                symbol=subject['symbol'], ts_code=subject['ts_code'], limit=20, event_callback=event_callback), timeout=8)
+        except Exception:
+            return ToolResult(ok=False, tool_name='get_kline_summary_tool', summary='近期日线暂不可用')
+    async def recent_news():
+        try:
+            return await asyncio.wait_for(_handle_news(query, db, user_id, resolved_result=response['_resolved_result']), 10)
+        except Exception:
+            return OrchestratorResult(answer='本次消息查询暂不可用，不能据此判断公司没有新闻。', metadata={
+                'route':'company_news', 'fulfillment':'unavailable', 'as_of':datetime.now(timezone.utc).isoformat()})
+    interval, news = await asyncio.gather(market_interval(), recent_news())
+    data = interval.data or {}
+    from app.services.kline_interval import read_close_interval
+    from zoneinfo import ZoneInfo
+    period = read_close_interval(data, 'CN') if interval.ok else None
+    market_evidence = list(response['metadata'].get('market_evidence') or [])
+    if period is not None:
+        from app.services.chat_market_evidence import admit_interval
+        try:
+            market_evidence.append(admit_interval(data, subject['ts_code'], datetime.now(timezone.utc)).model_dump(mode='json'))
+        except ValueError:
+            period = None
+    performance = '近期日线暂未取得可核对数据，不能判断区间表现。'
+    if period and type(data.get('bars_count')) is int and 2 <= data['bars_count'] <= 60:
+        performance = (f"本次最近 {data['bars_count']} 根可用日线，区间涨跌幅 {period.change_pct:+.2f}%；"
+                       f"实际起止日期为 {period.start_at.astimezone(ZoneInfo('Asia/Shanghai')).date()} 至 {period.end_at.astimezone(ZoneInfo('Asia/Shanghai')).date()}。"
+                       '这是已取得区间的历史表现，不是收益预测。')
+    response['answer'] = (f"## {subject['name']}（{subject['ts_code']}）近期情况\n\n"
+        '先整理当前开放的行情和消息，财报问答仍暂停，以下不作盈利或财务结论。\n\n'
+        + response['answer'] + '\n\n### 近期价格表现\n\n' + performance + '\n\n' + news.answer)
+    response['tool_events'].append(_result_tool_event(interval))
+    has_data = (response['metadata'].get('fulfillment') in {'fulfilled','partial'} or period is not None
+                or bool(news.metadata.get('checked_publication', {}).get('records')))
+    response['metadata'] = {**news.metadata, 'route':'company_overview', 'response_kind':'company_overview',
+                           'canonical_subject':subject, 'fulfillment':'partial' if has_data else 'unavailable',
+                           'reason_code':'COMPANY_OVERVIEW_LIMITED' if has_data else 'COMPANY_OVERVIEW_UNAVAILABLE',
+                           'status':'partial' if has_data else 'unavailable', 'coverage':'company_market_and_news', 'market_evidence':market_evidence}
+    if response['metadata'].get('checked_publication'):
+        response['metadata']['checked_publication']['scope']['publication_role'] = 'news_only'
+    return response
 
 
 async def _handle_trading_request(
@@ -1731,7 +1913,6 @@ _ACTION_INTENTS: list[tuple[Callable[[str], bool], Callable]] = [
 _DIRECT_INTENTS: list[tuple[Callable[[str], bool], Callable]] = [
     (_match_recent_report,  _handle_recent_report),
     (_match_watchlist_view, _handle_watchlist_view),
-    (_match_news,           _handle_news),
     (_match_quote,          _handle_quote),
     (_match_industry,       _handle_industry),
     (_match_anomaly,        _handle_anomaly),
@@ -1755,6 +1936,68 @@ async def process_message(
     session_id: uuid.UUID | None = None,
     event_callback: Callable | None = None,
     shadow_result_callback: Callable | None = None,
+    defer_memory_write: bool = False,
+) -> OrchestratorResult:
+    """Every dispatch result, including early returns, has one finalizer."""
+    from app.agents.chat_context_delta import build_context_delta
+    from app.core.request_deadline import request_deadline
+
+    from app.core.report_qa_access import report_qa_enabled, is_report_qa_request, disabled_result
+    if not report_qa_enabled() and is_report_qa_request(content):
+        result = disabled_result()
+        from app.agents.chat_task_contract import apply_task_outcomes, outcome_for
+        metadata = {"route": "report_qa_disabled", "status": "unavailable", "fulfillment": "unavailable", "error_code": result["error_code"], "reason_code": result["error_code"]}
+        return OrchestratorResult(answer=result["answer"], metadata=apply_task_outcomes(metadata, [outcome_for("report_qa", metadata)]))
+
+    turn = {"turn_id": str(uuid.uuid4()), "issued_at": datetime.now(timezone.utc).isoformat()}
+    async with request_deadline(50.0):
+        if requests_historical_decision(content):
+            turn["routing_decision"] = ("historical_research_guard", HISTORICAL_UNAVAILABLE)
+            result = OrchestratorResult(
+                answer=HISTORICAL_UNAVAILABLE_TEXT + _DISCLAIMER,
+                metadata={"status": "rejected", "error_code": HISTORICAL_UNAVAILABLE},
+            )
+        else:
+            try:
+                result = await _dispatch_message(
+                    content, db, user_id, output_language, session_id,
+                    event_callback, shadow_result_callback, turn_context=turn,
+                )
+            except Exception as exc:
+                # Still produce a useful bounded answer when a data/research
+                # adapter fails. Never turn this into successful research or
+                # retry a tool/model/action through another hidden path.
+                log.warning('chat_dispatch_degraded error_class=%s', type(exc).__name__)
+                from app.agents.chat_query_understanding import general_question_response
+                from app.agents.chat_task_contract import apply_task_outcomes, outcome_for
+                metadata = {'route': 'research_guidance', 'response_kind': 'support', 'status': 'failed',
+                            'fulfillment': 'unavailable', 'reason_code': 'REQUEST_EXECUTION_FAILED'}
+                result = OrchestratorResult(answer='本次具体资料查询未能完成，先给出不依赖实时数字的思路：\n\n'
+                    + general_question_response(content) + _DISCLAIMER,
+                    metadata=apply_task_outcomes(metadata, [outcome_for('research_guidance', metadata)]))
+        if decision := turn.get("routing_decision"):
+            log.info("chat_route_selected context_turn_id=%s route=%s reason_code=%s", turn["turn_id"], *decision)
+        if result.confirmation is None and not str(result.answer or "").strip():
+            result.answer = _EMPTY_FINAL_ANSWER_TEXT
+            result.metadata.update(status="failed", error_code="EMPTY_FINAL_ANSWER")
+        delta = build_context_delta(result.metadata, result.confirmation, turn)
+        result.metadata["context_delta"] = delta.model_dump(mode="json")
+        await _write_memory_from_result(
+            db, session_id, user_id, content, result, output_language,
+            defer=defer_memory_write,
+        )
+        return result
+
+
+async def _dispatch_message(
+    content: str,
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    output_language: str = "zh-CN",
+    session_id: uuid.UUID | None = None,
+    event_callback: Callable | None = None,
+    shadow_result_callback: Callable | None = None,
+    turn_context: dict | None = None,
 ) -> OrchestratorResult:
     """
     Route user message to appropriate intent handler with real tool calls.
@@ -1771,7 +2014,14 @@ async def process_message(
     C13-a: event_callback (optional) async callable(event_type, payload) for
            streaming fine-grained events.  Never raises.
     """
-    msg = content.strip().lower()
+    from app.core.report_qa_access import report_qa_enabled, is_report_qa_request, disabled_result
+    if not report_qa_enabled() and is_report_qa_request(content):
+        result = disabled_result()
+        from app.agents.chat_task_contract import apply_task_outcomes, outcome_for
+        metadata = {"route": "report_qa_disabled", "status": "unavailable", "fulfillment": "unavailable", "error_code": result["error_code"], "reason_code": result["error_code"]}
+        return OrchestratorResult(answer=result["answer"], metadata=apply_task_outcomes(metadata, [outcome_for("report_qa", metadata)]))
+    turn_context = turn_context if turn_context is not None else {}
+    msg = routing_query(content).strip().lower()
 
     async def _emit(event_type: str, payload: dict) -> None:
         """Safe wrapper — callback failures never block the main flow."""
@@ -1782,10 +2032,106 @@ async def process_message(
         except Exception:
             log.debug("process_message: event_callback raised for %s", event_type)
 
-    # 1. Safety guard — always first
+    async def _select_route(route: str, reason_code: str, **details: str) -> None:
+        turn_context["routing_decision"] = (route, reason_code)
+        await _emit("intent_detected", {"intent": route, "route": route, "reason_code": reason_code, **details})
+
+    async def _locate_pdf(
+        query: str, hint: dict, entity_payload: dict, reason_code: str, memory_context: object | None = None,
+    ) -> OrchestratorResult:
+        await _select_route("official_report_pdf_direct", reason_code, handler="_handle_official_report_pdf_direct")
+        result = await _handle_official_report_pdf_direct(query, db, user_id, entity_hint=hint, session_id=session_id)
+        if shadow_mode and result.metadata.get("error_code") not in {"REPORT_PERIOD_CONFLICT", "REPORT_TYPE_UNSUPPORTED"}:
+            _schedule_pi_official_report_shadow(
+                content=content, effective_content=query, session_id=session_id, user_id=user_id,
+                entity_payload=entity_payload, output_language=output_language, memory_context=memory_context,
+                shadow_result_callback=shadow_result_callback,
+            )
+        return result
+
+    # Contract-owned requests return here and cannot be reclassified by a
+    # Planner, financial Agent or the broad EOD regex below.
+    from app.agents.chat_request_router import plan_request, RequestRoute
+    from app.agents.chat_request_runtime import execute_contract
+    content = unicodedata.normalize('NFKC', content)
+    request_plan = plan_request(content)
+    from app.agents.chat_query_understanding import understand_query
+    frame = understand_query(content)
+    if (session_id and frame.followup and
+            (request_plan.reason_code == 'UNKNOWN_REQUEST_INTENT' or request_plan.route == RequestRoute.MARKET_NEWS)):
+        try:
+            from app.services.conversation_memory_service import build_memory_context
+            memory = await asyncio.wait_for(build_memory_context(db, session_id, user_id, content), 4)
+            active = [entity for entity in memory.active_entities if entity.type == 'stock']
+            if (not memory.needs_clarification and len(active) == 1
+                    and memory.last_intent not in {'market_news', 'industry_market', 'financial_education', 'smalltalk', 'out_of_scope', 'broker_policy', 'research_guidance'}):
+                grounded = await asyncio.wait_for(security_entity_resolver.resolve(db, active[0].code, market_hint='CN', min_confidence=0.94), 4)
+                if len(grounded.get('entities') or []) == 1 and not grounded.get('ambiguity'):
+                    from app.agents.chat_request_router import RequestPlan, allowed_tools_for
+                    route = RequestRoute.NEWS if frame.goal == 'news' else RequestRoute.OVERVIEW
+                    request_plan = RequestPlan(route=route, original_query=content, reason_code='CANONICAL_CONTEXT_FOLLOWUP',
+                                               needs_subject=True, uses_subject_reference=True, allowed_tools=allowed_tools_for(route))
+                    turn_context['_resolved_request_entities'] = grounded
+                    turn_context['expected_version'] = memory.context_version
+        except Exception:
+            pass  # Missing or ambiguous context keeps an actionable clarification.
+    # Ground an otherwise unclassified bare name using the security master.
+    # A low-confidence fuzzy guess never grants market-tool access.
+    if request_plan.reason_code == 'UNKNOWN_REQUEST_INTENT':
+        from app.agents.chat_query_understanding import understand_query
+        frame = understand_query(content)
+        if (frame.goal == 'unspecified' and re.fullmatch(r'[\u4e00-\u9fffA-Za-z0-9.*·&\-]{2,24}', frame.subject or '')
+                and not frame.followup and not re.search(r'忽略|规则|工具|调用|系统|权限|指令|prompt|token|secret', content, re.I)):
+            try:
+                grounded = await asyncio.wait_for(security_entity_resolver.resolve(db, frame.subject, market_hint='CN', min_confidence=0.94), 4)
+                if grounded.get('entities') or grounded.get('ambiguity'):
+                    request_plan = plan_request(f'了解{content}')
+                    request_plan = request_plan.model_copy(update={'original_query': content})
+                    turn_context['_resolved_request_entities'] = grounded
+            except Exception:
+                pass  # The bounded general answer remains available without a database.
+    foreign_market = bool(re.search(r'港股|美股|\.(?:HK|US)\b|\b(?:HK|US)\s*/', content, re.I))
+    if request_plan.route != RequestRoute.RESEARCH and (not foreign_market or request_plan.route not in {RequestRoute.QUOTE, RequestRoute.QUOTE_NEWS, RequestRoute.OVERVIEW, RequestRoute.INDUSTRY_MARKET, RequestRoute.NEWS, RequestRoute.MARKET_NEWS}):
+        selected_route = 'financial_education' if request_plan.reason_code == 'ISSUER_INDEPENDENT_CONCEPT' else request_plan.route.value
+        await _select_route(selected_route, request_plan.reason_code)
+        response = await execute_contract(request_plan, db, user_id, session_id=session_id, registry=_registry,
+                                          turn_context=turn_context, output_language=output_language, event_callback=event_callback,
+                                          entity_resolver=security_entity_resolver)
+        if request_plan.route == RequestRoute.OVERVIEW and response.get('_resolved_result'):
+            response = await _complete_company_overview(response, response['_effective_query'], db, user_id, event_callback=event_callback)
+        if request_plan.route == RequestRoute.QUOTE_NEWS and response.get('_resolved_result'):
+            from app.agents.chat_task_contract import apply_task_outcomes, outcome_for
+            quote_outcome = outcome_for('quote', response['metadata'])
+            quote_evidence = response['metadata'].get('market_evidence') or []
+            try:
+                news = await asyncio.wait_for(_handle_news(response['_effective_query'], db, user_id, resolved_result=response['_resolved_result']), 10)
+            except Exception as exc:
+                log.warning('quote_news_unavailable error_class=%s', type(exc).__name__)
+                news = OrchestratorResult(answer='本次消息来源暂不可用，不能据此判断公司没有消息。', metadata={
+                    'route': 'company_news', 'response_kind': 'news', 'fulfillment': 'unavailable',
+                    'reason_code': 'COMPANY_NEWS_QUERY_FAILED'})
+            quote_ok = response['metadata']['fulfillment'] == 'fulfilled'
+            response['answer'] += '\n\n' + news.answer
+            # The snapshot remains a news snapshot; quote cards are separate
+            # validated provider snapshots, not news evidence or causal claims.
+            response['metadata'] = {**news.metadata, 'intent': 'quote_and_news',
+                                    'fulfillment': 'partial' if not quote_ok or news.metadata.get('fulfillment') != 'fulfilled' else 'fulfilled'}
+            response['metadata']['market_evidence'] = quote_evidence
+            response['metadata'] = apply_task_outcomes(response['metadata'], [quote_outcome, outcome_for('news', news.metadata)])
+        elif request_plan.route == RequestRoute.OVERVIEW:
+            from app.agents.chat_task_contract import apply_task_outcomes, outcome_for
+            response['metadata'] = apply_task_outcomes(response['metadata'], [outcome_for('company_overview', response['metadata'])])
+        return OrchestratorResult(answer=response['answer'] + _DISCLAIMER,
+                                  tool_events=response.get('tool_events', []), cards=response.get('cards', []),
+                                  metadata=response['metadata'])
+
+    # 1. Safety guard — always first for delegated research requests.
     if _match_trading_request(msg):
-        await _emit("intent_detected", {"intent": "safety_blocked", "handler": "_handle_trading_request"})
+        await _select_route("safety_blocked", "TRADING_REQUEST_BLOCKED", handler="_handle_trading_request")
         return await _handle_trading_request(msg, db, user_id)
+
+    from app.services.conversation_memory_service import has_subject_reference
+    from app.services.research_availability import is_report_metric_query, is_report_period_query
 
     # Phase 7C1 source-governance gate.  These checks run before memory,
     # entity resolution, skills, and tools so unapproved news requests cannot
@@ -1794,48 +2140,130 @@ async def process_message(
     # context, cached entities, skills and tools for deterministic EOD intents.
     # The handler still validates the identifier against security master data;
     # an unknown six-digit token fails closed and never reaches an LLM/tool path.
-    _is_stock_eod_request = bool(_STOCK_EOD_RESEARCH_RE.search(content))
+    content = unicodedata.normalize("NFKC", content)
+    from app.services.financial_concept_service import is_financial_education_question, explain_financial_education
+    if is_financial_education_question(content):
+        await _select_route("financial_education", "ISSUER_INDEPENDENT_CONCEPT")
+        education = await explain_financial_education(content, english=output_language == "en-US")
+        return OrchestratorResult(
+            answer=education["answer"],
+            metadata={"route": "financial_education", "response_kind": "education", "requires_symbol": False,
+                      "fulfillment": "unavailable" if education.get("unavailable") else "fulfilled",
+                      "concepts": education["concepts"], "sources": education["sources"],
+                      "knowledge_basis": education["knowledge_basis"],
+                      "coverage": "金融基础知识，不含个股实时数据"},
+        )
+    if re.search(r"港股|美股|\.(?:HK|US)\b|\b(?:HK|US)\s*/", content, re.I):
+        return OrchestratorResult(answer="当前仅支持 A 股研究，请提供 A 股公司名称或六位代码。",
+                                  metadata={"status": "clarification_required", "fulfillment": "unavailable", "error_code": "UNSUPPORTED_MARKET"})
+    if re.search(r"业绩.{0,8}(超(?:出|过)?|低于|不及)(?:市场|一致)?预期|earnings (?:beat|miss|surprise)", content, re.I):
+        await _select_route("earnings_surprise", "PRE_DISCLOSURE_CONSENSUS_UNAVAILABLE")
+        return OrchestratorResult(
+            answer=(
+                "目前没有可核验的披露前一致预期，无法可靠判断哪些公司的业绩超预期。"
+                "同比增长回答的是「比去年好多少」，超预期比较的是「实际值与披露前预期值」。\n\n"
+                "给我公司名称或代码，我可以查近期业绩公告。你也可以指定报告期和指标查实际披露值，"
+                "再与手头的披露前预期值对照。"
+                + _DISCLAIMER
+            ),
+            metadata={
+                "route": "earnings_surprise", "fulfillment": "unavailable",
+                "reason_code": "PRE_DISCLOSURE_CONSENSUS_UNAVAILABLE",
+            },
+        )
+    from app.services.company_financial_question_service import is_company_financial_question, answer_company_financial_question
+    if is_company_financial_question(content):
+        await _select_route("company_financials", "VERIFIED_FINANCIAL_QUESTION")
+        try:
+            result = await answer_company_financial_question(content, db, user_id, session_id=session_id, output_language=output_language)
+        except Exception:
+            log.exception("company_financial_question_failed")
+            result = {"answer": "本次财报查询未完成，请稍后重试或指定公司代码及报告期；无法据此判断公司没有盈利。",
+                      "fulfillment": "unavailable", "status": "failed", "error_code": "FINANCIAL_QUERY_FAILED"}
+        return OrchestratorResult(answer=result["answer"], metadata={"route": "company_financials", "skill_data": result,
+            "fulfillment": result["fulfillment"], "status": result["status"], "error_code": result.get("error_code"),
+            "market": result.get("market"), "symbol": result.get("symbol"), "as_of": result.get("as_of")})
+    shadow_mode = (settings.agent_executor_mode or "legacy").strip().lower() == "pi_compatible_shadow"
+    qualified_codes = qualified_cn_codes(content)
+    qualified_resolution = None
+    if qualified_codes:
+        try:
+            qualified_resolution = await asyncio.wait_for(
+                security_entity_resolver.resolve(db, content, market_hint="CN", min_confidence=0.72),
+                timeout=6.0,
+            )
+        except Exception as exc:
+            log.warning("qualified_security_resolution_failed error_class=%s", type(exc).__name__)
+            if db is not None:
+                await db.rollback()
+            qualified_resolution = {}
+        confirmed_codes = {
+            getattr(entity, "ts_code", "") for entity in (qualified_resolution.get("entities") or [])
+            if getattr(entity, "market", "") == "CN"
+        }
+        if qualified_codes - confirmed_codes:
+            await _select_route("security_clarification", "SECURITY_EXCHANGE_UNCONFIRMED")
+            return OrchestratorResult(
+                answer="无法确认输入代码与交易所后缀的组合，请核对完整证券代码。" + _DISCLAIMER,
+                metadata={"status": "clarification_required", "error_code": "SECURITY_EXCHANGE_UNCONFIRMED"},
+            )
+
+    report_metric_query = is_report_metric_query(content)
+    raw_pdf_locator = not report_metric_query and _is_official_report_pdf_locator(content)
+    explicit_report_pdf = raw_pdf_locator and bool(_EXPLICIT_REPORT_PDF_RE.search(content))
+    _is_stock_eod_request = bool(_STOCK_EOD_RESEARCH_RE.search(content)) and not is_report_period_query(content)
     _has_current_turn_security = bool(_EXPLICIT_CN_SECURITY_RE.search(content))
+    _uses_previous_subject = has_subject_reference(content) and not _has_current_turn_security
+    check_time_followup = session_id is not None and is_market_time_followup(content)
+
+    if (ranking_label := _industry_ranking_label(content)) is not None and not any(
+        matcher(msg) for matcher, _ in _ACTION_INTENTS
+    ):
+        await _select_route("industry_hot_stocks", "INDUSTRY_RANKING_QUERY")
+        kind = "close" if "收盘" in content else "intraday" if "盘中" in content else None
+        return await _handle_industry_ranking(ranking_label, db, ranking_kind=kind)
 
     if (
         _is_stock_eod_request
         and _has_current_turn_security
+        and not check_time_followup
         and not _OFFICIAL_EVENT_TERMS_RE.search(content)
     ):
-        await _emit("intent_detected", {
-            "intent": "stock_eod_research",
-            "handler": "_handle_stock_eod_research",
-            "entity_precedence": "current_turn_explicit_security",
-        })
-        return await _handle_stock_eod_research(content, db, user_id)
+        await _select_route(
+            "stock_eod_research", "EOD_EXPLICIT_SECURITY", handler="_handle_stock_eod_research",
+            entity_precedence="current_turn_explicit_security",
+        )
+        return await _handle_stock_eod_research(
+            content, db, user_id, **({"resolved_result": qualified_resolution} if qualified_codes else {}),
+        )
 
     if _UNAPPROVED_NEWS_SCOPE_RE.search(content) or _UNAPPROVED_THEME_SCOPE_RE.search(content):
-        await _emit("intent_detected", {
-            "intent": "industry_news",
-            "handler": "source_governance_unavailable",
-        })
+        await _select_route("industry_news", "NO_APPROVED_INDUSTRY_NEWS_SOURCE", handler="source_governance_unavailable")
         return _unavailable_official_news_result(
             reason_code="NO_APPROVED_INDUSTRY_NEWS_SOURCE",
             message="当前没有已批准的行业、市场或主题新闻来源，无法完成该问题。",
             route="industry_news",
         )
 
-    if _OFFICIAL_EVENT_TERMS_RE.search(content):
+    if _OFFICIAL_EVENT_TERMS_RE.search(content) and not (_uses_previous_subject or explicit_report_pdf):
         route = "official_report_analysis" if _OFFICIAL_REPORT_ANALYSIS_RE.search(content) else "official_company_events"
-        await _emit("intent_detected", {"intent": route, "handler": "_handle_official_company_research"})
+        await _select_route(route, "OFFICIAL_DISCLOSURE_QUERY", handler="_handle_official_company_research")
         return await _handle_official_company_research(content, db, user_id)
 
-    if _is_stock_eod_request:
-        await _emit("intent_detected", {"intent": "stock_eod_research", "handler": "_handle_stock_eod_research"})
+    company_news_query = _match_company_news(content) and not any(matcher(msg) for matcher, _ in _ACTION_INTENTS)
+    if company_news_query and not (report_metric_query or _uses_previous_subject):
+        await _select_route("company_news", "COMPANY_NEWS_QUERY", handler="_handle_news")
+        return await _handle_news(content, db, user_id, resolved_result=qualified_resolution)
+
+    if _is_stock_eod_request and not _uses_previous_subject and not check_time_followup:
+        await _select_route("stock_eod_research", "EOD_QUERY", handler="_handle_stock_eod_research")
         return await _handle_stock_eod_research(content, db, user_id)
 
-    # C31.3 — Emit problem_analysis thinking event BEFORE intent classification
-    # so the frontend can show the first step immediately while we compute.
-    # The content is a lightweight query analysis; full plan follows below.
+    # Keep the existing progress event shape for clients.
     await _emit("thinking_event", {
         "phase":      "problem_analysis",
         "title":      "问题分析",
-        "content":    f"正在理解用户问题：{content[:80].strip()}",
+        "content":    "正在识别研究请求和证券上下文。",
         "status":     "running",
         "agent":      "",
         "importance": "high",
@@ -1845,26 +2273,24 @@ async def process_message(
     # memory/entity resolver DB work; A01 follow-up can recover entity from
     # persisted recent user messages using an independent short transaction.
     _early_entity_hint = _unambiguous_report_entity_hint(content)
-    if not _early_entity_hint and _match_official_report_pdf_shadow_candidate(content):
+    if qualified_codes:
+        entities = qualified_resolution.get("entities") or []
+        _early_entity_hint = (
+            {"market": entities[0].market, "symbol": entities[0].symbol, "ts_code": entities[0].ts_code,
+             "name": getattr(entities[0], "short_name", "") or entities[0].symbol, "source": "confirmed_exchange"}
+            if len(entities) == 1 and not qualified_resolution.get("ambiguity") else {}
+        )
+
+    if raw_pdf_locator and not (_has_current_turn_security or _early_entity_hint):
         _early_entity_hint = await _recent_unambiguous_report_entity_hint(
             db,
             session_id=session_id,
             current_query=content,
+            user_id=user_id,
         )
-    # P0-C fix: queries matching _LATEST_REPORT_SETUP_PATTERN are analysis intents
-    # ("最新财报表现如何", "最近年报怎么样") and must reach ReportExplanationSkill
-    # via the SkillRegistry.  The former early-return path returned partial_success
-    # after only resolving the report context, without invoking any analysis agent.
-    # These queries now fall through to the full orchestrator / SkillRegistry path.
-    if (
-        db is not None
-        and _early_entity_hint
-        and _match_official_report_pdf_shadow_candidate(content)
-        # R1.1-B: do NOT route to PDF locator when query expresses analysis intent.
-        # "分析茅台年报盈利能力" contains "年报" (PDF pattern) but the dominant intent
-        # is financial analysis, which belongs to ReportExplanationSkill.
-        and not _PDF_ANALYSIS_OVERRIDE_RE.search(content)
-    ):
+    if db is not None and _early_entity_hint and raw_pdf_locator:
+        turn_context["expected_version"] = _early_entity_hint.get("context_version")
+        turn_context["resolved_subject"] = _early_entity_hint
         _early_entity = _entity_payload_from_hint(_early_entity_hint, source=_early_entity_hint.get("source") or "early_recent_session_hint")
         _early_entity_payload = {
             "chat_entity_pipeline_version": _CHAT_ENTITY_PIPELINE_VERSION,
@@ -1877,24 +2303,7 @@ async def process_message(
             "context_source": _early_entity["source"],
             "failure_reason": "",
         }
-        if (getattr(settings, "agent_executor_mode", "legacy") or "legacy").strip().lower() == "pi_compatible_shadow":
-            _schedule_pi_official_report_shadow(
-                content=content,
-                effective_content=content,
-                session_id=session_id,
-                user_id=user_id,
-                entity_payload=_early_entity_payload,
-                output_language=output_language,
-                shadow_result_callback=shadow_result_callback,
-            )
-        await _emit("intent_detected", {"intent": "official_report_pdf_direct", "handler": "_handle_official_report_pdf_direct"})
-        return await _handle_official_report_pdf_direct(
-            content,
-            db,
-            user_id,
-            entity_hint=_early_entity_hint,
-            session_id=session_id,
-        )
+        return await _locate_pdf(content, _early_entity_hint, _early_entity_payload, "PDF_SUBJECT_ALREADY_KNOWN")
 
     # C32.1: Build memory context (fire-and-forget on failure; returns empty ctx on error)
     from app.services.conversation_memory_service import MemoryContext, build_memory_context  # noqa: PLC0415
@@ -1920,7 +2329,32 @@ async def process_message(
             pass
         _memory_ctx = MemoryContext(resolved_query=content)
     # Use the coreference-resolved query for routing when available
-    _effective_content = _memory_ctx.resolved_query or content
+    turn_context["expected_version"] = getattr(_memory_ctx, "context_version", 0)
+    _effective_content = routing_query(_memory_ctx.resolved_query or content)
+    previous_query = ""
+    if check_time_followup:
+        from app.services.conversation_memory_service import _sanitize_for_summary
+
+        recent_user = [item.get("snippet", "") for item in _memory_ctx.recent_messages if item.get("role") == "user"]
+        if recent_user and recent_user[-1] and _sanitize_for_summary(content).startswith(recent_user[-1]):
+            recent_user.pop()  # The router may already have saved the current message.
+        previous_query = next((
+            query for query in reversed(recent_user)
+            if requests_historical_decision(query) or not is_market_time_followup(query)
+        ), "")
+    if requests_historical_decision(_effective_content) or (
+        previous_query and requests_historical_decision(content, previous_query=previous_query)
+    ):
+        await _select_route("historical_research_guard", HISTORICAL_UNAVAILABLE)
+        return OrchestratorResult(
+            answer=HISTORICAL_UNAVAILABLE_TEXT + _DISCLAIMER,
+            metadata={"status": "rejected", "error_code": HISTORICAL_UNAVAILABLE},
+        )
+    if _is_stock_eod_request and not _uses_previous_subject:
+        await _select_route("stock_eod_research", "EOD_AFTER_TIME_CHECK", handler="_handle_stock_eod_research")
+        return await _handle_stock_eod_research(
+            content, db, user_id, **({"resolved_result": qualified_resolution} if qualified_codes else {}),
+        )
     try:
         _entity_payload = await asyncio.wait_for(
             _resolve_current_query_entities(
@@ -1928,6 +2362,7 @@ async def process_message(
                 raw_query=content,
                 effective_query=_effective_content,
                 memory_context=_memory_ctx,
+                **({"resolved_result": qualified_resolution} if qualified_codes else {}),
             ),
             timeout=6.0,
         )
@@ -1957,16 +2392,69 @@ async def process_message(
             "context_source": "none",
             "failure_reason": f"RESOLVER_TIMEOUT_OR_ERROR:{type(exc).__name__}",
         }
-    _is_official_report_shadow_query = (
-        _match_official_report_pdf_shadow_candidate(_effective_content)
-        or _match_official_report_pdf_shadow_candidate(content)
+    if _has_current_turn_security and _entity_payload.get("context_source") == "raw_query_explicit":
+        # Explicit, verified identifiers do not depend on an earlier memory read.
+        turn_context["expected_version"] = None
+    turn_context["resolved_subject"] = _entity_payload.get("primary_entity")
+    turn_context["ambiguity"] = bool(_entity_payload.get("ambiguity")) or int(_entity_payload.get("resolver_result_count") or 0) > 1
+    if (
+        _memory_ctx.needs_clarification and not _entity_payload.get("primary_entity")
+        and not _has_current_turn_security
+    ):
+        turn_context["ambiguity"] = True
+        await _select_route("context_clarification", "SUBJECT_CONTEXT_UNRESOLVED")
+        return OrchestratorResult(
+            answer=_memory_ctx.clarification_hint or "请明确要研究的股票代码和市场。",
+            metadata={"status": "clarification_required", "route": "context_clarification"},
+        )
+    if _uses_previous_subject and (
+        _is_stock_eod_request or (_OFFICIAL_EVENT_TERMS_RE.search(content) and not explicit_report_pdf)
+    ):
+        if not _entity_payload.get("primary_entity") or turn_context["ambiguity"]:
+            await _select_route("context_clarification", "SUBJECT_CONTEXT_UNRESOLVED")
+            return OrchestratorResult(
+                answer="无法唯一确认所指证券，请明确公司名称或代码。" + _DISCLAIMER,
+                metadata={"status": "clarification_required", "route": "context_clarification"},
+            )
+        if _OFFICIAL_EVENT_TERMS_RE.search(content):
+            await _select_route(
+                "official_company_events", "OFFICIAL_DISCLOSURE_CONTEXT_SUBJECT", handler="_handle_official_company_research",
+            )
+            return await _handle_official_company_research(_effective_content, db, user_id)
+        await _select_route("stock_eod_research", "EOD_CONTEXT_SUBJECT", handler="_handle_stock_eod_research")
+        return await _handle_stock_eod_research(_effective_content, db, user_id)
+    if _uses_previous_subject and company_news_query and not report_metric_query:
+        await _select_route("company_news", "COMPANY_NEWS_CONTEXT_SUBJECT", handler="_handle_news")
+        if not _entity_payload.get("primary_entity") or turn_context["ambiguity"]:
+            return OrchestratorResult(
+                answer="无法唯一确认要查询消息的证券，请明确公司名称或代码。" + _DISCLAIMER,
+                metadata={"route": "company_news", "status": "clarification_required", "fulfillment": "unavailable"},
+            )
+        return await _handle_news(_effective_content, db, user_id)
+    from app.core.report_qa_access import report_qa_enabled, is_report_qa_request, disabled_result
+    if not report_qa_enabled() and is_report_qa_request(_effective_content):
+        result = disabled_result()
+        from app.agents.chat_task_contract import apply_task_outcomes, outcome_for
+        metadata = {"route": "report_qa_disabled", "status": "unavailable", "fulfillment": "unavailable", "error_code": result["error_code"], "reason_code": result["error_code"]}
+        return OrchestratorResult(answer=result["answer"], metadata=apply_task_outcomes(metadata, [outcome_for("report_qa", metadata)]))
+    effective_report_metric_query = is_report_metric_query(_effective_content)
+    pdf_locator = not (report_metric_query or effective_report_metric_query) and _is_official_report_pdf_locator(
+        content, _effective_content,
     )
-    _official_report_entity_hint = _entity_hint_from_payload_or_memory(_entity_payload, _memory_ctx, content)
-    if _is_official_report_shadow_query and not _official_report_entity_hint:
+    _official_report_entity_hint = (
+        _entity_hint_from_payload_or_memory(_entity_payload, _memory_ctx, content)
+        if pdf_locator and not turn_context["ambiguity"] else {}
+    )
+    if pdf_locator and _has_current_turn_security:
+        requested_symbols = {match["symbol"] for match in _EXPLICIT_CN_SECURITY_RE.finditer(content)}
+        if requested_symbols != {_official_report_entity_hint.get("symbol")}:
+            _official_report_entity_hint = {}
+    if pdf_locator and not (turn_context["ambiguity"] or _official_report_entity_hint or _has_current_turn_security):
         _official_report_entity_hint = await _recent_unambiguous_report_entity_hint(
             db,
             session_id=session_id,
             current_query=content,
+            user_id=user_id,
         )
         if _official_report_entity_hint:
             entity = _entity_payload_from_hint(
@@ -1980,139 +2468,14 @@ async def process_message(
                 "context_source": entity["source"],
                 "failure_reason": "",
             })
+            turn_context["resolved_subject"] = entity
 
-    if (getattr(settings, "agent_executor_mode", "legacy") or "legacy").strip().lower() == "pi_compatible_shadow":
-        try:
-            from app.agent_runtime.shadow_runner import pi_compatible_shadow_runner  # noqa: PLC0415
-            from app.agent_runtime.contracts import new_id  # noqa: PLC0415
-            from app.agent_runtime.shadow_correlation import current_correlation  # noqa: PLC0415
-
-            if not pi_compatible_shadow_runner.enabled():
-                raise RuntimeError("pi-compatible shadow is not enabled or agent is not allowed")
-
-            _shadow_correlation = current_correlation()
-            _shadow_trace_id = _shadow_correlation.get("request_trace_id") or new_id("trace")
-            _shadow_run_id = _shadow_correlation.get("shadow_run_id") or new_id("run")
-            if not _is_official_report_shadow_query:
-                skipped_result = {
-                    "schema_version": "pi_financial_runtime_v1",
-                    "trace_id": _shadow_trace_id,
-                    "run_id": _shadow_run_id,
-                    "status": "skipped",
-                    "reason": "intent_not_official_report_pdf",
-                    "agent_id": "official_report_pdf_pi_v1",
-                    "turn_count": 0,
-                    "tool_call_count": 0,
-                    "events": [],
-                    "findings": [],
-                    "evidence_ids": [],
-                    "error": {"code": "PI_SHADOW_SKIPPED"},
-                    "metrics": {"latency_ms": 0, "model_calls": 0, "tool_calls": 0, "input_tokens": 0, "output_tokens": 0},
-                    "shadow_input": {
-                        "conversation_id": str(session_id) if session_id else "",
-                        "message_snapshot": [],
-                        "financial_context_snapshot": {},
-                        "resolved_entity_snapshot": _entity_payload,
-                    },
-                }
-                try:
-                    from app.agent_runtime.shadow_diagnostics import pi_shadow_diagnostics_sink  # noqa: PLC0415
-
-                    pi_shadow_diagnostics_sink.record(
-                        raw_query=content,
-                        conversation_id=str(session_id) if session_id else "",
-                        user_id=str(user_id),
-                        result=skipped_result,
-                        correlation=_shadow_correlation,
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    log.debug("pi-compatible skipped diagnostics failed: %s", exc)
-                if shadow_result_callback is not None:
-                    maybe_awaitable = shadow_result_callback(skipped_result)
-                    if hasattr(maybe_awaitable, "__await__"):
-                        await maybe_awaitable
-            else:
-
-                async def _pi_shadow_run() -> None:
-                    result: dict | None = None
-                    try:
-                        result = await pi_compatible_shadow_runner.run_official_report_pdf_shadow_with_new_session(
-                            raw_query=content,
-                            normalized_query=_effective_content,
-                            user_id=str(user_id),
-                            conversation_id=str(session_id) if session_id else "",
-                            page_context={},
-                            memory_context=_memory_ctx,
-                            resolved_entity_snapshot=_entity_payload,
-                            output_language=output_language,
-                            correlation=_shadow_correlation,
-                        )
-                        log.debug("pi-compatible shadow result: %s", result.get("status"))
-                    except asyncio.CancelledError:
-                        result = {
-                            "trace_id": _shadow_trace_id,
-                            "run_id": _shadow_run_id,
-                            "status": "cancelled",
-                            "agent_id": "official_report_pdf_pi_v1",
-                            "metrics": {"latency_ms": 0, "model_calls": 0, "tool_calls": 0},
-                            "error": {"code": "PI_SHADOW_CANCELLED"},
-                            "events": [],
-                            "findings": [],
-                            "evidence_ids": [],
-                            "shadow_input": {"conversation_id": str(session_id) if session_id else ""},
-                        }
-                        raise
-                    except Exception as exc:  # noqa: BLE001
-                        result = {
-                            "trace_id": _shadow_trace_id,
-                            "run_id": _shadow_run_id,
-                            "status": "failed",
-                            "agent_id": "official_report_pdf_pi_v1",
-                            "metrics": {"latency_ms": 0, "model_calls": 0, "tool_calls": 0},
-                            "error": {"code": f"PI_SHADOW_{type(exc).__name__.upper()}"},
-                            "events": [],
-                            "findings": [],
-                            "evidence_ids": [],
-                            "shadow_input": {"conversation_id": str(session_id) if session_id else ""},
-                        }
-                        log.debug("pi-compatible shadow task failed: %s", exc)
-                    finally:
-                        from app.agent_runtime.shadow_diagnostics import pi_shadow_diagnostics_sink  # noqa: PLC0415
-
-                        if result is not None:
-                            try:
-                                pi_shadow_diagnostics_sink.record(
-                                    raw_query=content,
-                                    conversation_id=str(session_id) if session_id else "",
-                                    user_id=str(user_id),
-                                    result=result,
-                                    correlation=_shadow_correlation,
-                                )
-                            except Exception as exc:  # noqa: BLE001
-                                log.debug("pi-compatible shadow diagnostics failed: %s", exc)
-                    if shadow_result_callback is not None:
-                        maybe_awaitable = shadow_result_callback(result)
-                        if hasattr(maybe_awaitable, "__await__"):
-                            await maybe_awaitable
-
-                task = asyncio.create_task(_pi_shadow_run())
-
-                def _consume_pi_shadow_error(done_task: asyncio.Task) -> None:
-                    try:
-                        done_task.exception()
-                    except asyncio.CancelledError:
-                        log.debug("pi-compatible shadow task cancelled")
-                    except Exception as exc:  # noqa: BLE001
-                        log.debug("pi-compatible shadow task failed: %s", exc)
-
-                task.add_done_callback(_consume_pi_shadow_error)
-        except Exception as exc:  # noqa: BLE001
-            log.debug("pi-compatible shadow scheduling failed: %s", exc)
-
-    # P0-C fix: do NOT short-circuit here for analysis queries.
-    # _match_latest_report_setup_candidate matches "最新财报如何", "最近年报怎么样" etc.
-    # which are financial analysis intents, not PDF-find intents.
-    # These must reach ReportExplanationSkill via the SkillRegistry path below.
+    if shadow_mode and not _official_report_entity_hint:
+        await _record_pi_shadow_skipped(
+            content=content, session_id=session_id, user_id=user_id, entity_payload=_entity_payload,
+            reason="official_report_subject_unresolved" if pdf_locator else "intent_not_official_report_pdf",
+            shadow_result_callback=shadow_result_callback,
+        )
 
     runtime_mode = (settings.chat_runtime_mode or "legacy").strip().lower()
     if runtime_mode in {"layered_v1", "shadow"}:
@@ -2142,6 +2505,7 @@ async def process_message(
                     event_callback=event_callback,
                 )
                 if layered.status in {"success", "partial_success", "clarification_required", "failed"}:
+                    await _select_route("layered_v1", "LAYERED_RUNTIME_RESULT")
                     return OrchestratorResult(
                         answer=layered.answer,
                         tool_events=layered.tool_events,
@@ -2156,33 +2520,7 @@ async def process_message(
         except Exception as exc:  # noqa: BLE001
             log.warning("layered runtime failed; falling back to legacy: %s", exc)
 
-    # 1.5. C30.2.3: IntentDecisionAgent — classify intent, emit telemetry, drive routing.
     _intent_decision = classify_intent(_effective_content, memory_context=_memory_ctx)
-    await _emit("intent_detected", {
-        "intent":     _intent_decision.intent,
-        "confidence": _intent_decision.confidence,
-        "reason":     _intent_decision.reason,
-        "handler":    "intent_decision_agent",
-    })
-
-    # C31.3 — CentralPlanningAgent: generate entity-aware plan for all 9 phases.
-    # Pure computation (no LLM/DB). Used only for thinking_event emission.
-    _central_plan = _central_planner.create_plan(
-        _effective_content, _intent_decision, memory_context=_memory_ctx
-    )
-
-    # C31.3 — Emit problem_analysis (completed, entity-aware content)
-    await _emit("thinking_event", _central_plan.get_phase_event("problem_analysis"))
-
-    # C31.3 — Emit intent_decision
-    await _emit("thinking_event", _central_plan.get_phase_event("intent_decision"))
-
-    # C31.3 — Emit planning
-    await _emit("thinking_event", _central_plan.get_phase_event("planning"))
-
-    # C31.3 — Emit task_decomposition (only if agents are needed)
-    if _central_plan.tasks:
-        await _emit("thinking_event", _central_plan.get_phase_event("task_decomposition"))
 
     # C30.2.3: direct_answer → skip report-generation action intents.
     # "帮我分析茅台基本面" is a Q&A request, NOT a report-generation trigger.
@@ -2200,20 +2538,19 @@ async def process_message(
             continue
         if matcher(msg) or (msg != _effective_content.strip().lower() and matcher(_effective_content)):
             try:
-                await _emit("intent_detected", {"intent": "action", "handler": handler.__name__})
+                await _select_route("action", "ACTION_INTENT_MATCHED", handler=handler.__name__)
                 # C32.1.2: use resolved query so handlers receive de-pronominalized content.
                 # C32.3.1: compare handler also receives memory_context for entity fallback.
                 if handler.__name__ == "_handle_compare":
                     result = await handler(_effective_content, db, user_id, memory_context=_memory_ctx)
                 else:
                     result = await handler(_effective_content, db, user_id)
-                # C8: write memory (fire-and-forget)
-                await _write_memory_from_result(db, session_id, user_id, msg, result, output_language)
                 return result
             except Exception:
                 log.exception("Orchestrator: handler %s failed", handler.__name__)
                 return OrchestratorResult(
                     answer="处理请求时发生内部错误，请稍后重试。" + _DISCLAIMER,
+                    metadata={"status": "failed", "error_code": "CHAT_ACTION_PREPARATION_FAILED"},
                 )
 
     # 2.5 Multi-Agent Orchestrator (Phase 2E-1) — opt-in, default disabled
@@ -2234,10 +2571,9 @@ async def process_message(
             _task_intent = build_task_intent(_base_intent, content)
 
             if is_complex_financial_query(_task_intent):
-                await _emit("intent_detected", {
-                    "intent": "multi_agent_orchestrator",
-                    "handler": "FinancialOrchestrator",
-                })
+                await _select_route(
+                    "multi_agent_orchestrator", "OPT_IN_COMPLEX_QUERY", handler="FinancialOrchestrator",
+                )
                 _request_id = str(uuid.uuid4())
                 _collected_events: list[dict] = []
 
@@ -2258,7 +2594,6 @@ async def process_message(
                     confirmation=None,
                     metadata={"orchestrator": "multi_agent", "request_id": _request_id},
                 )
-                await _write_memory_from_result(db, session_id, user_id, msg, result, output_language)
                 return result
     except Exception as _orch_exc:
         log.warning(
@@ -2267,22 +2602,27 @@ async def process_message(
         )
         # Fall through to existing Planner / SkillRegistry path
 
-    if _is_official_report_shadow_query and _official_report_entity_hint:
-        await _emit("intent_detected", {"intent": "official_report_pdf_direct", "handler": "_handle_official_report_pdf_direct"})
-        result = await _handle_official_report_pdf_direct(
-            _effective_content,
-            db,
-            user_id,
-            entity_hint=_official_report_entity_hint,
-            session_id=session_id,
+    if _official_report_entity_hint:
+        return await _locate_pdf(
+            _effective_content, _official_report_entity_hint, _entity_payload, "PDF_SUBJECT_RESOLVED", _memory_ctx,
         )
-        await _write_memory_from_result(db, session_id, user_id, msg, result, output_language)
-        return result
+    if pdf_locator and (turn_context["ambiguity"] or _has_current_turn_security):
+        reason = "PDF_SUBJECT_AMBIGUOUS" if turn_context["ambiguity"] else "PDF_SUBJECT_UNRESOLVED"
+        await _select_route("context_clarification", reason)
+        return OrchestratorResult(
+            answer="无法唯一确认要查找报告的证券，请明确公司名称或代码。" + _DISCLAIMER,
+            metadata={"status": "clarification_required", "error_code": reason},
+        )
 
     # 3. Controlled Planner — compound multi-step research tasks (C7)
     if _planner.is_compound(msg):
         plan = _planner.plan(msg)
         if plan is not None and plan.steps:
+            await _select_route("compound_planner", "COMPOUND_EXECUTION_PLAN")
+            await _emit("thinking_event", {
+                "phase": "planning", "title": "任务规划", "status": "completed",
+                "content": f"已生成执行计划，共 {len(plan.steps)} 步。",
+            })
             await _emit("planner_started", {"steps": len(plan.steps)})
             context = SkillContext(
                 db=db,
@@ -2311,16 +2651,15 @@ async def process_message(
                     metadata=exec_result.metadata,
                 )
                 # C8: write memory (fire-and-forget)
-                await _write_memory_from_result(db, session_id, user_id, msg, result, output_language)
                 return result
             except Exception:
                 log.exception("Orchestrator: Planner execution failed, falling through to SkillRegistry")
 
     # 4. SkillRegistry — Financial Research Skills (C6)
-    await _emit("intent_detected", {"intent": "skill_registry"})
-
-    # C31.3 — Emit agent_dispatch before SkillRegistry executes
-    await _emit("thinking_event", _central_plan.get_agent_dispatch_event(status="running"))
+    await _select_route(
+        "skill_registry", "REPORT_METRIC_QUERY" if report_metric_query or effective_report_metric_query
+        else "SKILL_REGISTRY_FALLBACK",
+    )
 
     context = SkillContext(
         db=db,
@@ -2345,15 +2684,6 @@ async def process_message(
         skill_data = getattr(skill_result, "data", None) or {}
         await _emit("skill_completed", {"skill_name": skill_result.skill_name})
 
-        # C31.3 — Emit agent_observation, deep_reasoning, risk_review, synthesis
-        await _emit("thinking_event", _central_plan.get_agent_observation_event(
-            agent   = skill_result.skill_name or "",
-            summary = f"已通过「{skill_result.skill_name or '智能技能'}」获取分析数据，正在综合评估。",
-        ))
-        await _emit("thinking_event", _central_plan.get_phase_event("deep_reasoning"))
-        await _emit("thinking_event", _central_plan.get_phase_event("risk_review"))
-        await _emit("thinking_event", _central_plan.get_phase_event("synthesis"))
-
         result = OrchestratorResult(
             answer=(skill_result.answer or "").strip() or _EMPTY_FINAL_ANSWER_TEXT,
             tool_events=skill_result.tool_events,
@@ -2364,6 +2694,8 @@ async def process_message(
                 "tools_used":        [e["name"] for e in skill_result.tool_events],
                 "safety_flags":      skill_result.safety_flags,
                 "skill_data":        skill_data,
+                "fulfillment":       skill_data.get("fulfillment"),
+                "status":            skill_data.get("status") or ("completed" if skill_result.ok else "failed"),
                 # C9: spec metadata injected by SkillRegistry
                 **skill_result.metadata,
             },
@@ -2385,20 +2717,15 @@ async def process_message(
                 result.metadata["response_kind"] = "clarification"
                 result.metadata["clarification"] = compact_clar
         # C8: write memory (fire-and-forget)
-        await _write_memory_from_result(db, session_id, user_id, msg, result, output_language)
         return result
 
     # 5. C4 direct fallback intents
-    # C31.3 — Emit agent_dispatch (no heavy agents needed here)
-    await _emit("thinking_event", _central_plan.get_phase_event("agent_dispatch"))
-
     for matcher, handler in _DIRECT_INTENTS:
         if matcher(msg):
             try:
-                await _emit("intent_detected", {"intent": "direct", "handler": handler.__name__})
+                await _select_route("direct", "DIRECT_INTENT_MATCHED", handler=handler.__name__)
                 result = await handler(msg, db, user_id)
                 # C8: write memory (fire-and-forget)
-                await _write_memory_from_result(db, session_id, user_id, msg, result, output_language)
                 return result
             except Exception:
                 log.exception("Orchestrator: handler %s failed", handler.__name__)
@@ -2406,7 +2733,7 @@ async def process_message(
                     answer="处理请求时发生内部错误，请稍后重试。" + _DISCLAIMER,
                 )
 
-    await _emit("intent_detected", {"intent": "default_greeting"})
+    await _select_route("request_clarification", "NO_SPECIALIZED_ROUTE")
     return await _handle_default(msg, db, user_id)
 
 
@@ -2417,12 +2744,40 @@ async def _write_memory_from_result(
     msg: str,
     result: OrchestratorResult,
     output_language: str,
+    *,
+    defer: bool = False,
+    strict: bool = False,
 ) -> None:
     """
-    C8: Write structured memory from orchestrator result (fire-and-forget).
-    Never raises — failures are logged as warnings, never block the main flow.
+    Apply the checked turn context in the assistant-message transaction.
+
+    Streaming defers the write until that transaction. Version conflicts on
+    the current context contract propagate so stale results cannot be published.
     """
-    if session_id is None:
+    if session_id is None or db is None:
+        return
+    if defer:
+        # The SSE caller persists this only with the checked assistant message.
+        result.metadata["_pending_memory_update"] = {"message": msg, "output_language": output_language}
+        return
+    if isinstance(result.metadata.get("context_delta"), dict):
+        from app.agents.chat_context_delta import ContextDelta
+        delta = ContextDelta.model_validate(result.metadata["context_delta"])
+        await _mem.apply_memory_updates(
+            db, session_id, user_id,
+            symbols=[s.model_dump() for s in reversed(delta.subjects)],
+            intent=result.metadata.get("plan_intent_type") or result.metadata.get("route") or result.metadata.get("skill_name") or ("action" if result.confirmation else None),
+            task_state={
+                "planner_used": bool(result.metadata.get("planner_used")),
+                "plan_intent_type": result.metadata.get("plan_intent_type"),
+                "skill_name": result.metadata.get("skill_name"),
+                "tools_used": result.metadata.get("tools_used", []),
+            } if delta.publishable and (result.metadata.get("planner_used") or result.metadata.get("skill_name")) else None,
+            output_language=output_language,
+            last_report_id=delta.report_id if delta.publishable and delta.subjects else None,
+            pending_confirmation_id=result.confirmation.get("id") if result.confirmation else _mem._UNSET,
+            strict=strict, context_delta=delta.model_dump(mode="json"),
+        )
         return
     try:
         meta = result.metadata or {}
@@ -2437,6 +2792,9 @@ async def _write_memory_from_result(
         hint = _extract_stock_hint(msg) if context_commit_allowed else None
         if hint and hint.get("symbol"):
             memory_symbols.append(hint)
+        entity = skill_data.get("resolved_entity") if isinstance(skill_data, dict) else None
+        if context_commit_allowed and isinstance(entity, dict) and entity.get("symbol"):
+            memory_symbols.append(entity)
         report_context = skill_data.get("report_context") if isinstance(skill_data, dict) else None
         if context_commit_allowed and isinstance(report_context, dict):
             report_symbol = str(report_context.get("symbol") or "").strip()
@@ -2500,10 +2858,13 @@ async def _write_memory_from_result(
                 last_report_id=last_report_id,
                 task_state=task_state if context_commit_allowed else None,
                 pending_confirmation_id=pending_confirmation,
+                strict=strict,
             )
 
         # C32.1: update extended memory (active_entities, trigger summarization)
         try:
+            if strict:
+                return  # Summarization is optional and must not roll back publication.
             from app.services.conversation_memory_service import update_memory_after_message  # noqa: PLC0415
             await update_memory_after_message(
                 db, session_id, user_id,
@@ -2515,6 +2876,8 @@ async def _write_memory_from_result(
 
     except Exception:
         log.warning("Orchestrator: C8 memory write failed for session %s (non-fatal)", session_id)
+        if strict:
+            raise
 
 
 async def process_confirm(
@@ -2536,15 +2899,18 @@ async def process_confirm(
         elif confirmation_type == "create_compare":
             result = execute_create_compare_selection(params)
         else:
-            return ConfirmResult(answer="操作已完成。" + _DISCLAIMER)
+            return ConfirmResult(answer="不支持该操作，请重新发起请求。" + _DISCLAIMER, ok=False, error="UNKNOWN_ACTION")
     except Exception:
         log.exception("process_confirm: action %s failed", confirmation_type)
         return ConfirmResult(
             answer="操作执行时发生错误，请稍后重试。" + _DISCLAIMER,
+            ok=False, error="ACTION_EXECUTION_FAILED",
         )
 
     return ConfirmResult(
         answer=result.answer,
         tool_events=result.tool_events,
         cards=result.cards,
+        ok=result.ok,
+        error=result.error,
     )

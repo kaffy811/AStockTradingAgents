@@ -13,7 +13,6 @@ FundamentalAnalystAgent — 基本面快照分析师。
   - latest_report_date 必须在报告中披露，区分季报/中报/年报。
   - PE/PB 缺失时不评价估值水平。
   - industry/business_summary 缺失时不做行业分析。
-  - HK 财报字段大多缺失时，生成"数据不足型报告"，不编造数据。
   - 不给确定性投资建议。
   - 输出为标准 Markdown，章节结构固定。
 """
@@ -45,7 +44,7 @@ log = logging.getLogger(__name__)
 # ── System Prompt ─────────────────────────────────────────────────────────────
 
 _SYSTEM_PROMPT = """\
-你是一位专业的基本面分析师，专注于 A 股和港股市场的单股基本面快照分析。
+你是一位专业的基本面分析师，专注于 A 股市场的单股基本面快照分析。
 
 【严格禁止事项】
 以下内容一律禁止，违反即为无效输出：
@@ -65,12 +64,7 @@ _SYSTEM_PROMPT = """\
 6. 无同行数据时，不得进行任何同行比较。
 7. 季报数据（报告期不以 12-31 结尾）不得写成"全年表现"或"全年数据"。
    必须使用"最新报告期数据显示""截至该报告期"等表达。
-8. 港股（HK）财报字段大多标记为 [缺失] 时：
-   不得编造任何港股财务指标（PE、ROE、现金流等）；
-   应生成"数据不足型基本面报告"；
-   应明确说明 HK 基本面数据源暂未完善，相关分析受到限制。
 
-【分析准则】
 1. 只能基于用户提供的 fundamentals 快照数据进行分析。
 2. 分析结论必须忠实反映数据：数据显示下降时不能描述为增长。
 3. 对缺失字段必须明确写"[字段] 数据缺失，暂不评价"，不得跳过不提。
@@ -158,7 +152,7 @@ class FundamentalAnalystAgent:
         生成 Markdown 基本面分析报告。
 
         Args:
-            market:          "CN" 或 "HK"
+            market:          "CN"
             symbol:          股票代码
             output_language: 报告输出语言代码（默认 zh-CN）。
 
@@ -170,8 +164,8 @@ class FundamentalAnalystAgent:
             ValueError:   market / symbol 参数非法。
         """
         market = market.upper()
-        if market not in {"CN", "HK"}:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{market}'")
+        if market not in {"CN"}:
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{market}'")
         symbol = symbol.strip()
         if not symbol:
             raise ValueError("symbol 不能为空")
@@ -235,7 +229,7 @@ class FundamentalAnalystAgent:
         fh       = snapshot.get("financial_health", {})
 
         # ── 基本信息 ──────────────────────────────────────────────────────────
-        market_cn       = "A股" if market == "CN" else "港股"
+        market_cn       = "A股"
         company_name    = company.get("name") or "[缺失]"
         latest_date     = dq.get("latest_report_date")
         report_type_str = _report_type(latest_date)
@@ -295,7 +289,6 @@ class FundamentalAnalystAgent:
             for m in extra_missing:
                 missing.append(f"  {m}: [缺失]（service 层报告）")
 
-        # ── HK / 数据不足判断 ─────────────────────────────────────────────────
         financial_fields = [
             prof.get("roe"), prof.get("gross_margin"), prof.get("net_margin"),
             growth.get("revenue_growth_yoy"), growth.get("net_profit_growth_yoy"),

@@ -60,6 +60,8 @@
                 :query="msg._query ?? ''"
                 :thinkingContent="msg.thinkingContent ?? ''"
                 :fulfillment="msg.research?.status ?? ''"
+                :reasonCode="msg.research?.reasonCode ?? ''"
+                :taskCompletion="msg.research?.taskCompletion ?? ''"
               />
 
               <!-- C29.1.1: Full reasoning panel (debug mode only) -->
@@ -123,19 +125,33 @@
               </div>
 
               <!-- Text content (markdown rendered) -->
-              <div v-if="msg.content" class="msg-text-md" v-html="renderMarkdown(stripStandardDisclaimer(msg.content))"></div>
+              <div v-if="msg.content" class="msg-text-md" v-html="renderMarkdown(stripStandardDisclaimer(publicResearchText(msg.content)))"></div>
 
               <!-- Typing indicator when no content yet -->
               <div v-else-if="msg.isStreaming && !SHOW_THINKING_MINI" class="msg-typing">
                 <span></span><span></span><span></span>
               </div>
 
+              <a v-if="!msg.isStreaming && originalReportLink(msg.content)" :href="originalReportLink(msg.content)" target="_blank" rel="noopener noreferrer">
+                {{ t('chat_evidence_report_document') }}
+              </a>
+              <ChatEvidencePanel
+                v-if="!msg.isStreaming && msg.evidenceAvailable && sessionId && msg.persistedMessageId"
+                :key="`${sessionId}:${msg.persistedMessageId}`"
+                :session-id="sessionId"
+                :message-id="msg.persistedMessageId"
+              />
+
               <!-- Confirmation card -->
               <ChatConfirmationCard
                 v-if="msg.confirmation"
                 :confirmation="msg.confirmation"
+                :disabled="isSending"
+                :pending="msg.confirmationPending"
+                :uncertain="msg.confirmationUncertain"
                 @confirm="(c) => $emit('confirm', msg.id, c)"
                 @cancel="(c) => $emit('cancel', msg.id, c)"
+                @refresh="$emit('refresh-confirmation', msg.id)"
               />
 
               <!-- Result card -->
@@ -153,46 +169,45 @@
                 @select="(cand) => $emit('select-candidate', msg.id, cand)"
               />
 
-              <ChatResearchStatusCard
-                v-if="msg.research"
-                :research="msg.research"
-                @retry="$emit('retry-ai', msg.id)"
-              />
-
               <!-- C29.1.6: Data quality card — debug only -->
               <DataQualityCard
                 v-if="SHOW_DATA_QUALITY && (msg.dataQuality || msg.finalAnswer?.data_quality)"
                 :dq="msg.dataQuality ?? msg.finalAnswer?.data_quality"
               />
 
-              <!-- C29.1.6: Source list — debug only -->
-              <ChatSourceList
-                v-if="SHOW_SOURCES"
-                :sources="msg.finalAnswer?.sources?.length
-                  ? msg.finalAnswer.sources
-                  : (msg.skillSources ?? [])"
-              />
 
             </div>
           </div>
 
           <!-- C29.2.1: action bar — copy always; retry only for latest assistant msg -->
-          <div v-if="!msg.isStreaming && msg.content" class="msg-action-bar msg-action-bar--ai">
+          <div v-if="!msg.isStreaming && (msg.content || msg.clientTurnId)" class="msg-action-bar msg-action-bar--ai">
             <button
+              v-if="msg.content"
               class="msg-action-btn"
-              @click="onCopy(msg.id, msg.content)"
+              @click="onCopy(msg.id, publicResearchText(msg.content))"
               :title="t('chat_copy')"
             >
               <span v-if="copiedId === msg.id">{{ t('chat_copied') }}</span>
               <span v-else>{{ t('chat_copy') }}</span>
             </button>
             <button
-              v-if="msg.id === latestAssistantMsgId && (!msg.research || msg.research.retryable)"
+              v-if="msg.clientTurnId && msg.turnState !== 'completed'"
               class="msg-action-btn"
-              :disabled="isSending"
+              :disabled="isSending || msg.recovering"
               @click="$emit('retry-ai', msg.id)"
-              :title="t('chat_retry')"
-            >{{ t('chat_retry') }}</button>
+            >{{ t('chat_restore_turn') }}</button>
+            <button
+              v-if="msg.turnState === 'not_registered' && allowTurnResend"
+              class="msg-action-btn"
+              :disabled="isSending || msg.recovering"
+              @click="$emit('resend-turn', msg.id)"
+            >{{ t('chat_resend_turn') }}</button>
+            <button
+              v-if="msg.id === latestAssistantMsgId && msg.turnState !== 'running' && (!msg.research || msg.research.retryable)"
+              class="msg-action-btn"
+              :disabled="isSending || msg.recovering"
+              @click="$emit('regenerate-ai', msg.id)"
+            >{{ t('chat_regenerate') }}</button>
           </div>
         </template>
 
@@ -205,20 +220,19 @@
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useI18n } from '../../utils/i18n.js'
+import { originalReportLink, publicResearchText } from '../../utils/publicResearchText.js'
 import ChatThinkingMiniPanel from './ChatThinkingMiniPanel.vue'
 import ChatReasoningPanel    from './ChatReasoningPanel.vue'
 import ChatResultCard        from './ChatResultCard.vue'
+import ChatEvidencePanel     from './ChatEvidencePanel.vue'
 import ChatClarificationCard from './ChatClarificationCard.vue'
-import ChatResearchStatusCard from './ChatResearchStatusCard.vue'
 import ChatConfirmationCard  from './ChatConfirmationCard.vue'
 import DataQualityCard       from './DataQualityCard.vue'
-import ChatSourceList        from './ChatSourceList.vue'
 
 // C29.1 display flags
 import {
   SHOW_THINKING_MINI,
   SHOW_DATA_QUALITY,
-  SHOW_SOURCES,
   SHOW_REASONING_PANEL,
   SHOW_STREAM_DEBUG,
 } from '../../config/chatUiFlags.js'
@@ -226,11 +240,13 @@ import {
 const props = defineProps({
   messages:     { type: Array,   default: () => [] },
   isSending:    { type: Boolean, default: false },
+  allowTurnResend: { type: Boolean, default: false },
   // C32.3: id of the message currently being highlighted by ConversationMarkers
   highlightedId: { type: String, default: null },
+  sessionId:    { type: String,  default: null },
 })
 
-const emit = defineEmits(['confirm', 'cancel', 'action', 'edit-user', 'retry-ai', 'select-candidate'])
+const emit = defineEmits(['confirm', 'cancel', 'refresh-confirmation', 'action', 'edit-user', 'retry-ai', 'resend-turn', 'regenerate-ai', 'select-candidate'])
 
 const { t } = useI18n()
 const listRef = ref(null)

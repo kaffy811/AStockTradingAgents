@@ -1,0 +1,14 @@
+[Unit]
+Description=First controlled collection on 2026-11-17 Asia/Shanghai only
+
+[Timer]
+OnCalendar=2026-11-17 16:10:00 Asia/Shanghai
+OnCalendar=2026-11-17 16:20:00 Asia/Shanghai
+OnCalendar=2026-11-17 16:30:00 Asia/Shanghai
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=panxiao-shared-daily-e1fc.service
+
+[Install]
+WantedBy=timers.target

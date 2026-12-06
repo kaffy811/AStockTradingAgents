@@ -9,11 +9,11 @@ describe('CompanyV2ReportRagIndexManager', () => {
     expect(raw.default).toContain('question.value =')
   })
 
-  it('uses selected report id for query/index/status/job', async () => {
+  it('uses selected report id for preparation, query and status', async () => {
     const raw = await import('../components/company-v2/reports/CompanyV2ReportQaPanel.vue?raw')
     expect(raw.default).toContain('selectedReport')
     expect(raw.default).toContain('reportId.value')
-    expect(raw.default).toContain('getCompanyV2ReportRagJob')
+    expect(raw.default).toContain('prepareCompanyV2Report')
   })
 
   it('has index manager operations and delete confirmation', async () => {
@@ -27,7 +27,7 @@ describe('CompanyV2ReportRagIndexManager', () => {
   it('index manager is not mounted by default', async () => {
     const raw = await import('../components/company-v2/CompanyV2ReportDocuments.vue?raw')
     expect(raw.default).toContain('showIndexManager = ref(false)')
-    expect(raw.default).toContain('v-if="debugMode && showIndexManager"')
+    expect(raw.default).toContain('v-if="REPORT_QA_UI_ENABLED && debugMode && showIndexManager"')
     expect(raw.default).toContain('report-rag-manager-toggle')
   })
 

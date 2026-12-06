@@ -81,13 +81,8 @@ def _to_ts_code(symbol: str) -> str:
     """将6位代码转为 Tushare 格式。"""
     if "." in symbol:
         return symbol
-    if symbol.startswith(("6", "5", "9")):
-        return f"{symbol}.SH"
-    elif symbol.startswith(("0", "3", "2")):
-        return f"{symbol}.SZ"
-    elif symbol.startswith(("4", "8")):
-        return f"{symbol}.BJ"
-    return f"{symbol}.SH"
+    from app.services.security_entity_resolver import ts_code_for
+    return ts_code_for("CN", symbol)
 
 
 def _to_bs_code(ts_code: str) -> str:
@@ -244,6 +239,12 @@ async def _load_stock_basic_uncached(
     code = _extract_code(symbol)
     today_str = date.today().isoformat()
 
+    from app.services.a_share_market_store import profile_for_page
+    collected = await asyncio.to_thread(profile_for_page, code)
+    if collected is not None:
+        from app.services.cninfo_company_profile import fetch_profile, supplement_profile
+        return supplement_profile(collected, await fetch_profile(code))
+
     # 尝试 BaoStock
     bs_info = await _fetch_baostock_stock_basic(ts_code)
     if bs_info and bs_info.get("list_date"):
@@ -326,7 +327,8 @@ async def _load_stock_basic_uncached(
     profile["source_metadata"] = {
         "primary": source,
         "company_profile": (ak_info or {}).get("source") or None,
-        "as_of_date": today_str,
+        "as_of_date": None,
+        "observed_at": datetime.now().astimezone().isoformat(),
     }
     return profile
 
@@ -344,7 +346,7 @@ async def get_stock_basic(
         "company_profile",
         "CN",
         code,
-        version="v2",
+        version="v4",
     )
     cached, swr_status, _status = (None, "miss", "")
     if use_cache:
@@ -370,8 +372,8 @@ async def get_stock_basic(
     try:
         profile = await _load_stock_basic_uncached(code, force_refresh=force_refresh)
         has_profile = bool(profile.get("company_name") or profile.get("short_name") or profile.get("list_date"))
-        fresh_ttl = 3 * 24 * 3600 if has_profile else 60
-        stale_ttl = 4 * 24 * 3600 if has_profile else 60
+        fresh_ttl = 15 * 60 if has_profile else 60
+        stale_ttl = 45 * 60 if has_profile else 60
         await company_v2_snapshot_cache_service.set_swr(cache_key, profile, fresh_ttl=fresh_ttl, stale_ttl=stale_ttl)
         profile["cache_status"] = "miss"
         return profile
@@ -385,8 +387,8 @@ async def _refresh_stock_basic_cache(cache_key: str, token: str, symbol: str) ->
     try:
         profile = await _load_stock_basic_uncached(symbol, force_refresh=True)
         has_profile = bool(profile.get("company_name") or profile.get("short_name") or profile.get("list_date"))
-        fresh_ttl = 3 * 24 * 3600 if has_profile else 60
-        stale_ttl = 4 * 24 * 3600 if has_profile else 60
+        fresh_ttl = 15 * 60 if has_profile else 60
+        stale_ttl = 45 * 60 if has_profile else 60
         await company_v2_snapshot_cache_service.set_swr(cache_key, profile, fresh_ttl=fresh_ttl, stale_ttl=stale_ttl)
     except Exception as exc:
         log.debug("background stock basic refresh failed [%s]: %s", symbol, exc)

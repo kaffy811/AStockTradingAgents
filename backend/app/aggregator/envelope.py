@@ -174,7 +174,7 @@ def build_api_response(
 
     Args:
         envelope:    DataEnvelope from tool or cache
-        market:      Market code (CN / HK / US)
+        market:      Market code (CN)
         symbol:      Stock symbol
         ts_code:     Tushare ts_code (e.g. 600519.SH)
         module_key:  Module identifier

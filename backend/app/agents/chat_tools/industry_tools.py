@@ -105,6 +105,24 @@ class GetIndustryHotTool(BaseTool):
         )
 
 
+class GetIndustryMarketTool(BaseTool):
+    from app.agents.chat_tools.arguments import IndustryMarketArguments
+    arguments_model = IndustryMarketArguments
+    timeout_seconds = 8.0
+
+    @property
+    def name(self) -> str:
+        return 'get_industry_market_tool'
+
+    async def run(self, db: AsyncSession, **kwargs: Any) -> ToolResult:
+        from datetime import datetime, timezone
+        from app.services.industry_market_brief import read_industry_market
+        result = await read_industry_market(db, datetime.now(timezone.utc))
+        return ToolResult(ok=bool(result['records']), tool_name=self.name,
+                          summary='读取同一批次的行业行情样本' if result['records'] else '行业行情批次暂不可用',
+                          data=result, source='tushare_daily')
+
+
 class GetIndustryStocksTool(BaseTool):
     @property
     def name(self) -> str:

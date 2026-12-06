@@ -1,5 +1,6 @@
 import { readJsonResponse } from './response.js'
 import { useAuthStore } from '../stores/auth.js'
+import { getSettings } from '../utils/settings.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000/api/v1'
 const API_ROOT = API_BASE.replace(/\/api\/v1\/?$/, '')
@@ -45,19 +46,29 @@ export function refreshCompanyV2Debug(market, symbol) {
 
 export function getCompanyV2Reports(market, symbol, options = {}) {
   const params = new URLSearchParams()
+  params.set('report_type', options.report_type || 'all')
   if (options.start_year) params.set('start_year', String(options.start_year))
   if (options.end_year) params.set('end_year', String(options.end_year))
   const qs = params.toString()
-  return v2Fetch(`/api/v2/company/${market}/${symbol}/reports${qs ? '?' + qs : ''}`)
+  return v2Fetch(`/api/v2/company/${market}/${symbol}/reports${qs ? '?' + qs : ''}`, { signal: options.signal })
 }
 
 export function discoverCompanyV2Reports(market, symbol, options = {}) {
   const params = new URLSearchParams()
+  params.set('report_type', options.report_type || 'all')
   if (options.start_year) params.set('start_year', String(options.start_year))
   if (options.end_year) params.set('end_year', String(options.end_year))
   if (options.force_refresh) params.set('force_refresh', 'true')
   const qs = params.toString()
-  return v2Fetch(`/api/v2/company/${market}/${symbol}/reports/discover${qs ? '?' + qs : ''}`, { method: 'POST' })
+  return v2Fetch(`/api/v2/company/${market}/${symbol}/reports/discover${qs ? '?' + qs : ''}`, { method: 'POST', signal: options.signal })
+}
+
+export async function prepareCompanyV2Report(market, symbol, reportId, options = {}) {
+  const result = await v2Fetch(`/api/v2/company/${market}/${symbol}/reports/${reportId}/prepare`, {
+    method: 'POST', signal: options.signal,
+  })
+  if (result.ok) window.dispatchEvent(new CustomEvent('panxiao-report-prepared', { detail: { market, symbol, reportId } }))
+  return result
 }
 
 export function addManualReport(market, symbol, body) {
@@ -118,7 +129,7 @@ export function getCompanyV2ReportRagStatus(market, symbol, reportId) {
 export function queryCompanyV2ReportRag(market, symbol, reportId, body) {
   return v2Fetch(`/api/v2/company/${market}/${symbol}/reports/${reportId}/rag/query`, {
     method: 'POST',
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, ...(getSettings().language === 'en-US' ? { language: 'en' } : {}) }),
   })
 }
 

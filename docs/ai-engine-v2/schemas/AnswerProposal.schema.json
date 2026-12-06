@@ -1,0 +1,162 @@
+{
+  "$defs": {
+    "ClaimBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Block Id",
+          "type": "string"
+        },
+        "contract_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Contract Id",
+          "type": "string"
+        },
+        "task_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "subject_id": {
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "observation",
+            "interpretation",
+            "counter",
+            "limitation"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "predicate": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Predicate",
+          "type": "string"
+        },
+        "template_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Template Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 700,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "conflict_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Conflict Id"
+        },
+        "required_capabilities": {
+          "items": {
+            "enum": [
+              "knowledge",
+              "quotes",
+              "daily_factors",
+              "official_events",
+              "media_mentions",
+              "industry_ranking",
+              "stock_ranking",
+              "screen_preview",
+              "plan_simulation",
+              "financial_factors",
+              "report_qa",
+              "full_report",
+              "backtest_win_rate"
+            ],
+            "type": "string"
+          },
+          "title": "Required Capabilities",
+          "type": "array"
+        }
+      },
+      "required": [
+        "block_id",
+        "contract_id",
+        "task_id",
+        "subject_id",
+        "kind",
+        "predicate",
+        "template_id",
+        "text",
+        "evidence_refs",
+        "conflict_id",
+        "required_capabilities"
+      ],
+      "title": "ClaimBlock",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "assistant_answer.v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "context_id": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "title": "Context Id",
+      "type": "string"
+    },
+    "blocks": {
+      "items": {
+        "$ref": "#/$defs/ClaimBlock"
+      },
+      "maxItems": 24,
+      "minItems": 1,
+      "title": "Blocks",
+      "type": "array"
+    },
+    "missing_reason_codes": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+        "type": "string"
+      },
+      "title": "Missing Reason Codes",
+      "type": "array"
+    },
+    "action_ids": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+        "type": "string"
+      },
+      "maxItems": 3,
+      "title": "Action Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "context_id",
+    "blocks",
+    "missing_reason_codes",
+    "action_ids"
+  ],
+  "title": "AnswerProposal",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

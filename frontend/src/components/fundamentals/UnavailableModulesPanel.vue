@@ -36,7 +36,7 @@ const expanded = ref(false)
 
 // Phase 6N-8B: reason-aware hint per section
 const REASON_HINTS = {
-  FREE_MODE_UNAVAILABLE:    '该模块在 Free Mode 下不可用（需 Tushare Pro）',
+  FREE_MODE_UNAVAILABLE:    '该模块在当前配置下不可用',
   PROVIDER_EMPTY:           '免费数据源暂未返回数据',
   ALL_NULL_ROWS:            '返回记录但核心字段均为空，且低成本来源暂无法补齐',
   SHARE_CAPITAL_MISSING:    '免费源未返回股本，无法计算总市值',
@@ -52,12 +52,9 @@ const defaultHintText = computed(() => {
   // If any module has ALL_NULL_ROWS reason, show a clear message
   const hasAllNull = Object.values(props.sectionReasons).some(r => r === 'ALL_NULL_ROWS')
   if (hasAllNull) {
-    return '部分模块返回了记录，但核心字段均为空值，已自动隐藏以避免展示无意义的"—"表格。' +
-      '免费模式下，BaoStock 覆盖盈利/成长/偿债/杜邦等季频数据；估值分位、主营构成、分红历史依赖 Tushare Pro 接口。'
+    return '部分模块缺少核心字段，已隐藏空表格。'
   }
-  return '免费模式（Free Mode）下，BaoStock 覆盖盈利/成长/偿债/杜邦等季频数据；' +
-    '估值分位、主营构成、分红历史依赖 Tushare Pro 接口，免费模式下暂不可用。' +
-    '接入 Tushare Pro Token（TUSHARE_TOKEN）可解锁全部模块。'
+  return '部分季度财务数据可用，估值分位、主营构成和分红历史暂不可用。'
 })
 </script>
 

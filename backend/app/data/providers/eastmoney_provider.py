@@ -170,6 +170,9 @@ class EastmoneyDirectProvider(BaseStockDataProvider):
                 f"EastmoneyDirect quote 返回异常 [{symbol}]: rc={rc}, data={data}"
             )
 
+        if str(data.get("f57") or "") != symbol:
+            raise ValueError("Eastmoney quote response identifier mismatch")
+
         price      = _div100(data.get("f43"))
         prev_close = _div100(data.get("f60"))
 
@@ -183,7 +186,7 @@ class EastmoneyDirectProvider(BaseStockDataProvider):
             change = round(price - prev_close, 3)
 
         return {
-            "symbol":     str(data.get("f57", symbol)),
+            "symbol":     str(data["f57"]),
             "name":       data.get("f58"),
             "price":      price,
             "high":       _div100(data.get("f44")),
@@ -207,7 +210,6 @@ class EastmoneyDirectProvider(BaseStockDataProvider):
 class EastmoneyKlineProvider(BaseStockDataProvider):
     """
     直连东方财富历史 K 线接口，支持 CN A股。
-    HK kline 暂未实现（P2 阶段添加）。
     """
 
     def get_quote(self, *args, **kwargs) -> dict:
@@ -225,7 +227,7 @@ class EastmoneyKlineProvider(BaseStockDataProvider):
     ) -> list[dict]:
         if market.upper() != "CN":
             raise NotImplementedError(
-                f"EastmoneyKlineProvider 暂不支持 '{market}' 市场 K线，HK kline 为 P2 阶段。"
+                f"EastmoneyKlineProvider 暂不支持 '{market}' 市场 K线，当前仅支持 A 股。"
             )
         if not symbol:
             raise ValueError("symbol 不能为空。")

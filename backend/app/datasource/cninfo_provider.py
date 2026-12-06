@@ -24,6 +24,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -37,9 +38,9 @@ _ALLOWED_PDF_HOSTS = frozenset([
 ])
 
 # ── CNINFO API ──────────────────────────────────────────────────────────────
-_QUERY_URL = "http://www.cninfo.com.cn/new/hisAnnouncement/query"
-_QUERY_ENDPOINT_SCHEME_REASON = "CNINFO hisAnnouncement endpoint rejects HTTPS in some environments; PDF URLs remain HTTPS-only"
-_FULLTEXT_URL = "http://www.cninfo.com.cn/new/fulltextSearch/full"
+_QUERY_URL = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
+_QUERY_ENDPOINT_SCHEME_REASON = "CNINFO official announcement queries and PDF sources use authenticated HTTPS"
+_FULLTEXT_URL = "https://www.cninfo.com.cn/new/fulltextSearch/full"
 _PDF_BASE = "https://static.cninfo.com.cn/"
 _TIMEOUT_SECONDS = 10.0
 _RATE_LIMIT_SECONDS = 1.5
@@ -51,7 +52,7 @@ _USER_AGENT = (
 )
 _HEADERS = {
     "User-Agent": _USER_AGENT,
-    "Referer": "http://www.cninfo.com.cn/",
+    "Referer": "https://www.cninfo.com.cn/",
     "Accept": "application/json, text/javascript, */*; q=0.01",
     "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
     "X-Requested-With": "XMLHttpRequest",
@@ -69,17 +70,18 @@ _ANNUAL_EXCLUDE = [
 _SEMI_INCLUDE = ["半年度报告", "半年报", "中期报告"]
 _SEMI_EXCLUDE = ["摘要", "更正", "取消", "社会责任", "英文版"]
 
-_Q1_INCLUDE = ["第一季度报告", "一季报", "第1季度"]
+_Q1_INCLUDE = ["第一季度报告", "一季度报告", "一季报", "第1季度"]
 _Q1_EXCLUDE = ["摘要", "更正", "取消", "英文版"]
 
-_Q3_INCLUDE = ["第三季度报告", "三季报", "第3季度"]
+_Q3_INCLUDE = ["第三季度报告", "三季度报告", "三季报", "第3季度"]
 _Q3_EXCLUDE = ["摘要", "更正", "取消", "英文版"]
 
 # 全局排除词（适用所有报告类型）
 # Phase 6T-E: "英文版"不作为中文主报告；"已取消"公告不展示
 _GLOBAL_EXCLUDE = [
     "债券", "可转债", "公司债", "理财产品", "非公开发行", "配股",
-    "股票期权", "定向增发", "承诺事项", "英文版",
+    "股票期权", "定向增发", "承诺事项", "英文版", "提示性公告", "披露提示",
+    "说明会", "致投资者", "董事会决议", "股东大会决议",
 ]
 
 # ── CNINFO 报告类目编码（可配置） ─────────────────────────────────────────────
@@ -215,6 +217,10 @@ def classify_report_type(title: str) -> str | None:
     从标题识别报告类型。
     Returns: "annual" | "semi_annual" | "q1" | "q3" | None（无法识别）
     """
+    from app.services.report_document_classifier import formal_report_title
+    formal = formal_report_title(title)
+    if formal:
+        return formal[1]
     title_low = title.lower()
     # 全局排除
     if any(kw in title for kw in _GLOBAL_EXCLUDE):
@@ -231,13 +237,7 @@ def classify_report_type(title: str) -> str | None:
 
 def _is_report_of_type(title: str, report_type: str) -> bool:
     """检查标题是否匹配指定报告类型。"""
-    if report_type not in _REPORT_TYPE_CONFIG:
-        return False
-    cfg = _REPORT_TYPE_CONFIG[report_type]
-    title_low = title.lower()
-    has_include = any(kw.lower() in title_low for kw in cfg["include_kws"])
-    has_exclude = any(kw.lower() in title_low for kw in cfg["exclude_kws"])
-    return has_include and not has_exclude
+    return classify_report_type(title) == report_type
 
 
 def validate_pdf_url(url: str) -> tuple[bool, str]:
@@ -280,7 +280,7 @@ async def search_announcements_with_diagnostics(
     """Canonical CNINFO query with structured provider diagnostics."""
     column = _exchange_column(symbol)
     form_data: dict[str, str] = {
-        "stock":     symbol,
+        "stock":     f"{symbol},{org_id}" if org_id and org_id != "ORG_ID_NOT_FOUND" else symbol,
         "tabName":   "fulltext",
         "pageNum":   str(page),
         "pageSize":  str(page_size),
@@ -392,7 +392,7 @@ def extract_report_metadata(
     ann_date = ""
     if ann_time_ms:
         try:
-            dt = datetime.fromtimestamp(ann_time_ms / 1000, tz=timezone.utc)
+            dt = datetime.fromtimestamp(ann_time_ms / 1000, tz=timezone.utc).astimezone(ZoneInfo("Asia/Shanghai"))
             ann_date = dt.strftime("%Y-%m-%d")
         except (OSError, OverflowError, ValueError):
             pass
@@ -464,6 +464,7 @@ async def search_announcements(
     category: str = "category_ndbg_szsh",
     page: int = 1,
     page_size: int = 20,
+    strict: bool = False,
 ) -> list[dict[str, Any]]:
     """
     调用 CNINFO 公告查询接口，返回原始公告记录列表。
@@ -498,6 +499,8 @@ async def search_announcements(
             symbol,
             diagnostics.get("errors") or diagnostics.get("reason_code"),
         )
+        if strict:
+            raise RuntimeError(diagnostics.get("reason_code") or "PROVIDER_FAILED")
     return result.get("announcements") or []
 
 
@@ -622,7 +625,6 @@ async def discover_reports(
     Returns:
         结构化报告记录列表，按年份/类型/置信度降序排列
     """
-    import random
     report_types = report_types or ["annual", "semi_annual", "q1", "q3"]
     results: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
@@ -631,48 +633,50 @@ async def discover_reports(
         cfg = _REPORT_TYPE_CONFIG.get(rtype)
         if not cfg:
             continue
-        categories = cfg["categories"]
-
-        for year in range(end_year, start_year - 1, -1):
-            # 年末期和发布期窗口
-            search_start = f"{year}-01-01"
-            search_end = f"{year + 1}-12-31"
-            matched_from_his_query = False
-
-            for category in categories:
-                # 随机延迟 0.5-2s（防止过快请求）
-                await asyncio.sleep(0.5 + random.random() * 1.5)
+        matched = False
+        for category in cfg["categories"]:
+            for page in range(1, 4):
                 announcements = await search_announcements(
-                    symbol,
-                    org_id=org_id,
-                    start_date=search_start,
-                    end_date=search_end,
-                    category=category,
-                    page_size=30,
+                    symbol, org_id=org_id,
+                    start_date=f"{start_year}-01-01", end_date=f"{end_year + 1}-12-31",
+                    category=category, page=page, page_size=100, strict=True,
                 )
                 for ann in announcements:
-                    meta = extract_report_metadata(ann, symbol, year, rtype)
-                    # 过滤：标题必须匹配当前报告类型
-                    if not _is_report_of_type(meta.get("title") or "", rtype):
+                    if ann.get("secCode") and ann["secCode"] != symbol:
                         continue
-                    # 过滤摘要/社会责任等
-                    if meta.get("is_summary"):
+                    # The batched query spans years, so a yearless title must use
+                    # its disclosure date rather than the end of the query window.
+                    metadata = extract_report_metadata(ann, symbol, end_year, rtype)
+                    if not re.search(r"(?:19|20)\d{2}", metadata["title"]):
+                        if not metadata["announcement_date"]:
+                            continue
+                        inferred_year = int(metadata["announcement_date"][:4]) - (rtype == "annual")
+                        metadata["report_year"] = inferred_year
+                    meta = metadata
+                    if (not _is_report_of_type(meta.get("title") or "", rtype) or meta.get("is_summary")
+                            or not start_year <= meta["report_year"] <= end_year):
                         continue
+                    matched = True
                     pdf_url = meta.get("pdf_url") or ""
                     if pdf_url and pdf_url in seen_urls:
                         continue
                     if pdf_url:
                         seen_urls.add(pdf_url)
                     results.append(meta)
-                    matched_from_his_query = True
-
-            if not matched_from_his_query:
+                if len(announcements) < 100:
+                    break
+            if matched:
+                break
+        if not matched:
+            # Bound the fallback to recent filings; do not retry every historical year.
+            for year in range(end_year, max(start_year, end_year - 1) - 1, -1):
                 announcements = await fulltext_search_announcements(symbol, report_year=year, report_type=rtype)
                 for ann in announcements:
-                    meta = extract_report_metadata(ann, symbol, year, rtype)
-                    if not _is_report_of_type(meta.get("title") or "", rtype):
+                    if ann.get("secCode") and ann["secCode"] != symbol:
                         continue
-                    if meta.get("is_summary"):
+                    meta = extract_report_metadata(ann, symbol, year, rtype)
+                    if (not _is_report_of_type(meta.get("title") or "", rtype) or meta.get("is_summary")
+                            or not start_year <= meta["report_year"] <= end_year):
                         continue
                     pdf_url = meta.get("pdf_url") or ""
                     if pdf_url and pdf_url in seen_urls:
@@ -701,8 +705,7 @@ async def discover_reports(
             best[key] = r
 
     final = sorted(best.values(), key=lambda r: (
-        -(r.get("report_year") or 0),
-        r.get("report_type") or "",
+        -int(period_from_type_year(r.get("report_type") or "annual", r.get("report_year") or 0)),
         -(r.get("confidence") or 0),
     ))
     for r in final:

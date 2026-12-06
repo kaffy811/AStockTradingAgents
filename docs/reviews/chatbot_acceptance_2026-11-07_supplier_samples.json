@@ -1,0 +1,224 @@
+{
+  "captured_at_utc": "2026-11-07T19:55:01.733964+00:00",
+  "symbol": "600519.SH",
+  "eastmoney": {
+    "quote": {
+      "received": true,
+      "adapter_fields": [
+        "amount",
+        "change",
+        "change_pct",
+        "high",
+        "low",
+        "name",
+        "open",
+        "prev_close",
+        "price",
+        "symbol",
+        "volume"
+      ],
+      "sha256": "f3b74facb2f364e973d51e2378b5d59e920d3b8c650c99f86e81e07feccd0c1d",
+      "data": {
+        "symbol": "600519",
+        "price": "1453.0",
+        "change_pct": "0.07"
+      },
+      "qualified": false,
+      "qualification_reason": "MARKET_DATA_OBSERVATION_UNAVAILABLE"
+    },
+    "kline_none": {
+      "received": true,
+      "adjustment_requested": "none",
+      "bars_returned": 150,
+      "selected_close": {
+        "2026-06-25": "1212.1",
+        "2026-06-26": "1168.63"
+      },
+      "adapter_response_sha256": "64f8bf178de29e83dad1b009caeca30c0a73f0d566c982cfee0f7709a3eabcaf",
+      "interval": {
+        "start_at": "2026-06-25T15:59:59.999999+00:00",
+        "end_at": "2026-06-26T15:59:59.999999+00:00",
+        "start_close": "1212.1",
+        "end_close": "1168.63"
+      },
+      "change_pct": "-3.59"
+    },
+    "kline_qfq": {
+      "received": true,
+      "adjustment_requested": "qfq",
+      "bars_returned": 150,
+      "selected_close": {
+        "2026-06-25": "1184.08",
+        "2026-06-26": "1168.63"
+      },
+      "adapter_response_sha256": "dbfd7ece6c4fb578faa17efc38886097185b400e2ec4696c03d5ab43768149b7",
+      "interval": {
+        "start_at": "2026-06-25T15:59:59.999999+00:00",
+        "end_at": "2026-06-26T15:59:59.999999+00:00",
+        "start_close": "1184.08",
+        "end_close": "1168.63"
+      },
+      "change_pct": "-1.30"
+    }
+  },
+  "tushare": {
+    "fina_indicator_2025_h1": {
+      "received": true,
+      "rows": [
+        {
+          "ts_code": "600519.SH",
+          "ann_date": "20250813",
+          "end_date": "20250630",
+          "roe": "19.2486",
+          "roe_waa": "17.89",
+          "roe_dt": "19.2432",
+          "ocfps": "10.4435"
+        }
+      ],
+      "sha256": "202b3c7b1e286fc64841e20eb2590877d9113f1e6bb84c94c899d1bd0352a714"
+    },
+    "fina_indicator_2025_fy": {
+      "received": true,
+      "rows": [
+        {
+          "ts_code": "600519.SH",
+          "ann_date": "20260417",
+          "end_date": "20251231",
+          "roe": "34.462",
+          "roe_waa": "32.53",
+          "roe_dt": "34.4507",
+          "ocfps": "49.1285"
+        }
+      ],
+      "sha256": "0d71d753573f495bbe3dabb89d4485663493c7ffeb5e06ecfacbf455ff72943c"
+    },
+    "adj_factor": {
+      "received": true,
+      "rows": [
+        {
+          "ts_code": "600519.SH",
+          "trade_date": "20260626",
+          "adj_factor": "8.6463"
+        },
+        {
+          "ts_code": "600519.SH",
+          "trade_date": "20260625",
+          "adj_factor": "8.4464"
+        }
+      ],
+      "sha256": "dcd59966863e61cc73ef7c16ad3e7d3f0f7366350c04ffa178a1f96858f7941b"
+    },
+    "disclosure_2025_h1": {
+      "received": true,
+      "rows": [
+        {
+          "ts_code": "600519.SH",
+          "end_date": "20250630",
+          "ann_date": "20250626",
+          "pre_date": "20250813",
+          "actual_date": "20250813",
+          "modify_date": null
+        }
+      ],
+      "sha256": "e80305cb20c7042aeaf908e513bc1e0a1d39d0b449c326b4fa75b9ef5701a6af"
+    },
+    "disclosure_2025_fy": {
+      "received": true,
+      "rows": [
+        {
+          "ts_code": "600519.SH",
+          "end_date": "20251231",
+          "ann_date": "20251225",
+          "pre_date": "20260417",
+          "actual_date": "20260417",
+          "modify_date": null
+        }
+      ],
+      "sha256": "87a95b4c31d61ed27999f8f4b870dff044278c1e9e8a8256f2cfedc8077a5f46"
+    },
+    "cashflow_2025_h1": {
+      "received": true,
+      "rows": [
+        {
+          "ts_code": "600519.SH",
+          "end_date": "20250630",
+          "ann_date": "20250813",
+          "f_ann_date": "20250813",
+          "report_type": "1",
+          "comp_type": "1",
+          "n_cashflow_act": "13119061031.33",
+          "update_flag": "1"
+        }
+      ],
+      "sha256": "e5f7dec303ce05948a1f54fab2fb61e4756aa4cd45e6466dce0ce36c6090ce3b"
+    },
+    "cashflow_2025_fy": {
+      "received": true,
+      "rows": [
+        {
+          "ts_code": "600519.SH",
+          "end_date": "20251231",
+          "ann_date": "20260417",
+          "f_ann_date": "20260417",
+          "report_type": "1",
+          "comp_type": "1",
+          "n_cashflow_act": "61522204989.35",
+          "update_flag": "1"
+        }
+      ],
+      "sha256": "4615c44d0808b685735fc40e63d15e4bc57c69f8f5980a10dd62aa209b13b848"
+    },
+    "daily_basic": {
+      "received": true,
+      "rows": [
+        {
+          "ts_code": "600519.SH",
+          "trade_date": "20261106",
+          "close": "1453.0",
+          "pe": "22.0647",
+          "pe_ttm": "22.1075"
+        }
+      ],
+      "sha256": "ea9eb0bb2de8d2d6186924900c5a71bf528ab1b15c56de0b4c3ab3e4b77451a7"
+    }
+  },
+  "verification": {
+    "sources": {
+      "sse_half_year_report": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2025-08-13/600519_20250813_TU6Y.pdf",
+      "sse_annual_report": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-04-17/600519_20260417_9QS4.pdf",
+      "sse_corporate_action": "https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=600519",
+      "tushare_fina_indicator": "https://tushare.pro/document/2?doc_id=79",
+      "tushare_disclosure_date": "https://tushare.pro/document/2?doc_id=162",
+      "tushare_adj_factor": "https://tushare.pro/document/2?doc_id=28"
+    },
+    "official_financial_crosscheck": {
+      "h1": {
+        "source": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2025-08-13/600519_20250813_TU6Y.pdf",
+        "report_end": "20250630",
+        "actual_disclosure_date": "20250813",
+        "weighted_roe_pct": "17.89",
+        "operating_cashflow_cny": "13119061031.33",
+        "observed_revision_history": false
+      },
+      "fy": {
+        "source": "https://big5.sse.com.cn/site/cht/www.sse.com.cn/disclosure/listedinfo/announcement/c/new/2026-04-17/600519_20260417_9QS4.pdf",
+        "report_end": "20251231",
+        "actual_disclosure_date": "20260417",
+        "weighted_roe_pct": "32.53",
+        "operating_cashflow_cny": "61522204989.35",
+        "observed_revision_history": false,
+        "q2_operating_cashflow_cny": "4309865384.95"
+      }
+    },
+    "corporate_action_crosscheck": {
+      "ex_date": "2026-06-26",
+      "cash_dividend_cny_per_share": "28.02423",
+      "factor_normalized_close": "1184.08",
+      "factor_revision_history_verified": false
+    },
+    "pending": [
+      "Verified Eastmoney quote observation field in the production adapter",
+      "Point-in-time revision histories of adjustment factors and filings"
+    ]
+  }
+}

@@ -13,11 +13,13 @@ app/routers/report_discovery.py — 报告自动发现 API（Phase 6D）
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import re
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,7 +27,9 @@ from app.agents.report_discovery_agent import report_discovery_agent, HIGH_CONFI
 from app.core.database import get_db
 from app.datasource.tushare_client import _to_ts_code
 from app.services.report_document_service import report_document_service
+from app.services.report_fact_publication import official_report_url
 from app.services.report_pdf_download_service import report_pdf_download_service
+from app.services.report_pdf_storage import read_report_evidence_pdf
 from app.services.report_text_extract_service import report_text_extract_service
 
 log = logging.getLogger(__name__)
@@ -54,6 +58,13 @@ _ALLOWED_DOMAINS = [
 ]
 
 
+def _report_ts_code(market: str, code: str) -> str:
+    """Preserve an explicit exchange; never append another suffix to it."""
+    if market.upper() == "CN" and re.fullmatch(r"[0-9]{6}\.(?:SH|SZ|BJ)", code):
+        return code
+    return _to_ts_code(market, code)
+
+
 class DiscoverRequest(BaseModel):
     report_type: str = "annual"   # annual/semi/q1/q3
     report_year: int = 2024
@@ -69,7 +80,7 @@ class DiscoverRequest(BaseModel):
 )
 async def discover_reports(
     body: DiscoverRequest,
-    market: str = Path(..., description="市场代码：CN / HK / US"),
+    market: str = Path(..., description="市场代码：CN"),
     code: str = Path(..., description="股票代码，如 600519"),
     db: AsyncSession = Depends(get_db),
 ) -> JSONResponse:
@@ -254,7 +265,7 @@ async def get_report_pdf(
         raise HTTPException(status_code=404, detail="报告文件不存在")
 
     # Verify the report belongs to the requested stock code
-    ts_code = _to_ts_code(market, code)
+    ts_code = _report_ts_code(market, code)
     if doc.ts_code != ts_code:
         raise HTTPException(status_code=403, detail="报告不属于指定股票")
 
@@ -271,6 +282,37 @@ async def get_report_pdf(
         raise HTTPException(status_code=403, detail="PDF 链接来源不在可信域名列表，禁止跳转")
 
     return RedirectResponse(url=pdf_url, status_code=302)
+
+
+@router.get("/{market}/{code}/reports/{report_id}/pdf/{sha256}.pdf", summary="查看财报证据对应的归档版本")
+async def get_report_evidence_pdf(
+    market: str = Path(pattern=r"^CN$"),
+    code: str = Path(pattern=r"^[0-9]{6}(?:\.(?:SH|SZ|BJ))?$"),
+    report_id: int = Path(ge=1, le=2_147_483_647),
+    sha256: str = Path(pattern=r"^[a-f0-9]{64}$"),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Serve only a checked local copy of a public filing for this security."""
+    unavailable = HTTPException(
+        status_code=404, detail="该答案对应的财报归档版本暂不可用。", headers={"Cache-Control": "no-store"},
+    )
+    doc = await report_document_service.get_by_id(report_id, db)
+    if not doc or doc.ts_code != _report_ts_code(market, code):
+        raise unavailable
+    source = official_report_url(doc.pdf_url)
+    if not source or urlparse(source).scheme != "https" or not urlparse(source).path.lower().endswith(".pdf"):
+        raise unavailable
+    content = await asyncio.to_thread(
+        read_report_evidence_pdf, report_id, sha256,
+        registered_path=doc.local_path if doc.file_sha256 == sha256 else None,
+    )
+    if content is None:
+        raise unavailable
+    return Response(content, media_type="application/pdf", headers={
+        "Content-Disposition": f'inline; filename="report-{report_id}-{sha256[:12]}.pdf"',
+        "Cache-Control": "public, max-age=86400, immutable",
+        "X-Content-Type-Options": "nosniff",
+    })
 
 
 # ── POST /api/v1/stocks/{market}/{code}/reports/{report_id}/download ──────────

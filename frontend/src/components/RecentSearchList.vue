@@ -41,6 +41,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { getRecentSearches, clearRecentSearches } from '../utils/recentSearches.js'
 import { useI18n } from '../utils/i18n.js'
+import { onlyAshares } from '../utils/researchMarket.js'
 
 const { t } = useI18n()
 
@@ -61,7 +62,7 @@ const visibleItems = computed(() =>
 const canExpand = computed(() => items.value.length > props.defaultLimit)
 
 function refresh() {
-  items.value = getRecentSearches()
+  items.value = onlyAshares(getRecentSearches())
   // Reset expand state when list is refreshed (e.g. after clear)
   if (items.value.length <= props.defaultLimit) expanded.value = false
 }

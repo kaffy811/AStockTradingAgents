@@ -46,7 +46,7 @@ _ACTION_OR_COMPARE_INTENT = re.compile(
     re.IGNORECASE,
 )
 _FINANCIAL_SIGNAL = re.compile(
-    r"股票|股价|行情|价格|走势|技术|K线|成交量|涨跌|表现|公司|行业|板块|资金|"
+    r"股票|股价|行情|报价|价格|走势|技术|K线|成交量|涨跌|表现|公司|行业|板块|资金|"
     r"财报|年报|季报|中报|半年报|营收|利润|现金流|毛利率|估值|PE|PB|ROE|分红|盈利|基本面|市场|研究|分析|"
     r"\b\d{6}\b|\b[A-Z]{1,5}\b|茅台|贵州茅台|宁德时代|中船特气|紫金矿业|腾讯|阿里|美团|苹果|英伟达|特斯拉",
     re.IGNORECASE,
@@ -175,20 +175,8 @@ class GeneralFinancialAnswerSkill(BaseSkill):
         return bool(self._fallback_evidence_from_events(events)) or bool(rag_docs)
 
     def _no_evidence_fallback_answer(self, message: str, reason: str) -> str:
-        return (
-            "### 研究摘要\n\n"
-            "当前通用金融问答主链遇到技术失败，且没有可用的工具结果或已审核参考资料，因此不能生成具体股票事实、价格、涨跌幅或财务数字。\n\n"
-            "### 关键依据\n\n"
-            "- 本次没有可靠 evidence 可用于事实回答。\n\n"
-            "### 风险与不确定性\n\n"
-            f"- 技术失败原因已降级处理：{reason}。\n"
-            "- 工具失败不等于公司没有相关数据。\n\n"
-            "### 后续观察\n\n"
-            "- 可以稍后重试，或补充明确股票代码、市场和具体问题维度。\n\n"
-            "### 资料来源与可信度\n\n"
-            "- 证据不足：未获得可靠来源，本回答不能视为完整工具分析。\n\n"
-            "_仅供研究参考，不构成投资建议。_"
-        )
+        from app.services.research_guidance import research_guidance
+        return research_guidance(message) + _DISCLAIMER
 
     async def run(self, message: str, context: SkillContext) -> SkillResult:
         events: list = []
@@ -219,6 +207,21 @@ class GeneralFinancialAnswerSkill(BaseSkill):
                 metadata={"routing_decision": {"action": decision.action, "reason": decision.reason}},
             )
 
+        from app.agents.chat_context_delta import canonical_subject
+        from app.services.security_entity_resolver import qualified_cn_codes
+
+        metadata = context.metadata or {}
+        security = canonical_subject(metadata.get("primary_entity"))
+        qualified = qualified_cn_codes(message) | qualified_cn_codes(decision.effective_query)
+        if metadata.get("ambiguity") or len(metadata.get("resolved_entities") or []) > 1 or (
+            qualified and (security is None or qualified != {security.ts_code})
+        ):
+            return SkillResult(
+                ok=False, skill_name=self.name,
+                answer="请核对交易所后缀并指定一只证券。" + _DISCLAIMER,
+                data={"status": "clarification_required", "error_code": "SECURITY_CLARIFICATION_REQUIRED"},
+            )
+        verified_facts: list[dict] = []
         # ── Route through FinancialAgent for real tool calls + streaming ──────
         try:
             from app.agents.financial_agent import FinancialAgent
@@ -232,14 +235,16 @@ class GeneralFinancialAnswerSkill(BaseSkill):
                 output_language=context.output_language,
                 event_callback=context.event_callback,
                 timeout_seconds=40.0,
+                **({"security": security} if security is not None else {}),
             )
             answer = response.answer_text
+            verified_facts = getattr(response, "verified_facts", []) or []
 
             # Record tool calls as tool events for audit trail
             for tc in response.tool_calls:
                 events.append(self._tool_event(
                     tc.tool_name,
-                    tc.result_summary or "",
+                    "",
                     "success" if tc.status == "success" else "error",
                 ))
 
@@ -261,11 +266,13 @@ class GeneralFinancialAnswerSkill(BaseSkill):
         })
 
         return SkillResult(
-            ok=True,
+            ok=bool(verified_facts),
             skill_name=self.name,
             answer=answer,
             tool_events=events,
             cards=cards,
+            data={"verified_facts": verified_facts, "status": "completed" if verified_facts else "failed",
+                  "fulfillment": "fulfilled" if verified_facts else "unavailable"},
             metadata={"routing_decision": {"action": decision.action, "reason": decision.reason}},
         )
 

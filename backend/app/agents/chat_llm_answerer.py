@@ -8,7 +8,7 @@ Never raises to callers — returns a safe fallback string on any LLM failure.
 """
 from __future__ import annotations
 
-import asyncio
+from app.agents.grounded_financial_answer import FinancialFact, apply_grounded_draft, draft_contract, fact_catalog_json
 import logging
 from typing import Any
 
@@ -35,7 +35,7 @@ _BANNED_PHRASES: list[tuple[str, str]] = [
     ("假设为年报分红", "工具未提供完整公告依据，无法确认分配年度"),
     ("假设为年报", "工具数据未明确报告年度"),
     ("假设为", "工具未提供该数据依据"),
-    ("推测为", "工具数据显示"),
+    ("推测为", "（该推测未经工具核实）"),
     ("可能是某年财报", "工具未返回具体报告类型"),
     # Also block internal report type enum strings from appearing in output
     ("latest_periodic_report", "最新已披露定期报告"),
@@ -61,7 +61,7 @@ _BANNED_PHRASES: list[tuple[str, str]] = [
     ("在名单中", "（工具上下文未提供完整名单正文，无法确认）"),
 ]
 
-_SYSTEM_PROMPT = """你是 TradingAgents 金融研究助理，专注于 A 股和港股的数据解读与研究辅助。
+_SYSTEM_PROMPT = """你是 TradingAgents 金融研究助理，专注于 A 股的数据解读与研究辅助。
 
 核心原则：
 1. 你只提供研究性观察，绝不给出投资建议或交易指令
@@ -145,13 +145,21 @@ def _build_rag_summary(rag_documents: list[dict]) -> str:
 
 
 def _filter_banned_phrases(text: str) -> str:
+    from app.agents.chat_answer_guard import ACTION_WORDS, guard_generated_research
+    guarded = guard_generated_research(text)
+    if guarded != text:
+        return guarded
     for phrase, replacement in _BANNED_PHRASES:
-        text = text.replace(phrase, replacement)
+        if phrase not in ACTION_WORDS:
+            text = text.replace(phrase, replacement)
     return text
 
 
 def _has_evidence(tool_results: list[dict], rag_documents: list[dict]) -> bool:
-    return any(t.get("status") == "success" or t.get("detail") or t.get("summary") for t in tool_results) or bool(rag_documents)
+    return any((t.get("status") == "success" or t.get("ok") is True)
+               and t.get("status") not in {"error", "failed", "timeout"}
+               and t.get("ok") is not False and bool(t.get("data") or t.get("detail") or t.get("summary"))
+               for t in tool_results) or bool(rag_documents)
 
 
 def _no_evidence_fallback(output_language: str = "zh-CN") -> str:
@@ -187,23 +195,23 @@ async def generate_answer(
     memory_context: object | None = None,  # MemoryContext | None — C32.1.1
     data_quality: dict | None = None,
     fallback_mode: bool = False,
+    verified_facts: list[FinancialFact] | None = None,
 ) -> str:
-    """
-    Generate a DeepSeek-backed financial research answer.
-
-    Returns the answer string (always ends with _DISCLAIMER, never empty).
-    Raises ValueError if DEEPSEEK_API_KEY is not set.
-    Raises asyncio.TimeoutError if generation exceeds timeout_seconds.
-    Raises RuntimeError on LLM API error or empty response.
-
-    C32.1.1: When memory_context is provided, injects conversation history
-    and entity context into the messages array so DeepSeek can understand
-    multi-turn coreferences (「它」「这个行业」「上份报告」).
-    """
+    """Render an answer only from validated structured facts."""
     from app.llm.factory import get_llm_client
 
-    if fallback_mode and not _has_evidence(tool_results, rag_documents):
+    if fallback_mode and not _has_evidence(tool_results, rag_documents) and not verified_facts:
         return _no_evidence_fallback(output_language)
+
+    # Unstructured snippets cannot authorize financial assertions. The generic
+    # fallback has no fact extractor: publish a fixed scope statement instead
+    # of asking a model to invent a narrative in any numeral representation.
+    if not verified_facts:
+        return (
+            "### 研究摘要\n\n当前资料尚未形成可核验的结构化事实，本次不发布模型量化结论。\n\n"
+            "### 风险与不确定性\n\n请核对原始资料；财报问题可使用具备原文证据的报告分析链。"
+            + _DISCLAIMER
+        )
 
     tool_summary = _build_tool_summary(tool_results)
     rag_summary  = _build_rag_summary(rag_documents)
@@ -223,6 +231,9 @@ async def generate_answer(
             )
 
     lang_instruction = _LANG_MAP.get(output_language, "请用简体中文回答。")
+    if output_language == "en-US":
+        from app.agents.language_utils import build_output_language_instruction
+        lang_instruction = build_output_language_instruction(output_language)
 
     user_prompt = (
         f"用户问题：{user_message}{stock_ctx}\n\n"
@@ -253,18 +264,19 @@ async def generate_answer(
 
     llm = get_llm_client()
 
-    def _call_llm() -> str:
-        return llm.chat_flash(messages, temperature=0.3)
-
-    answer = await asyncio.wait_for(
-        asyncio.to_thread(_call_llm),
-        timeout=timeout_seconds,
-    )
+    from app.agents.schemas import FinalAnswer
+    from app.core.request_deadline import request_deadline
+    facts = [FinancialFact.model_validate(f) for f in verified_facts]
+    messages[0]["content"] += "\n" + draft_contract()
+    messages[-1]["content"] += "\nfact_catalog=" + fact_catalog_json(facts)
+    async with request_deadline(timeout_seconds):
+        answer = await llm.achat_flash(messages, temperature=0.3)
 
     if not answer or not answer.strip():
         raise RuntimeError("DeepSeek returned an empty response")
 
-    answer = _filter_banned_phrases(answer)
+    result = apply_grounded_draft(FinalAnswer(summary=""), answer, facts)
+    answer = "### 研究摘要\n\n" + result.summary + "\n\n### 关键依据\n\n" + "\n".join(p.value for p in result.data_points)
     if _DISCLAIMER.strip() not in answer:
         answer = answer + _DISCLAIMER
     return answer

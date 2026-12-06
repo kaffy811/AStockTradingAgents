@@ -29,6 +29,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from tests.report_revision_fixtures import load_fixture_revision
+
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -49,6 +51,7 @@ def _make_selection(report_id: int = 1):
         period_end="2023-12-31",
         title="贵州茅台2023年年度报告",
         disclosure_date="2024-03-30",
+        source_url="https://static.cninfo.com.cn/example.pdf",
         selection_reason="latest_formal_report",
     )
 
@@ -56,6 +59,8 @@ def _make_selection(report_id: int = 1):
 def _make_chunk(content: str, chunk_id: str = "c1") -> dict:
     return {
         "chunk_id": chunk_id,
+        "report_id": 1,
+        "ts_code": "600519.SH",
         "report_type": "annual",
         "report_year": 2023,
         "period": "2023-12-31",
@@ -65,7 +70,7 @@ def _make_chunk(content: str, chunk_id: str = "c1") -> dict:
     }
 
 
-def _run_agent(llm_answer: str, chunks: list[dict]) -> dict:
+def _run_agent(llm_answer: str | None, chunks: list[dict]) -> dict:
     """Run ReportChatCopilotAgent with a fixed LLM response and chunk set."""
     from app.agent.report_chat_copilot_agent import ReportChatCopilotAgent
     agent = ReportChatCopilotAgent()
@@ -80,6 +85,7 @@ def _run_agent(llm_answer: str, chunks: list[dict]) -> dict:
     }, ensure_ascii=False)
 
     with (
+        patch("app.agent.report_chat_copilot_agent.load_verified_report", side_effect=load_fixture_revision),
         patch("app.agent.report_chat_cache.read_cache", new_callable=AsyncMock, return_value=None),
         patch("app.agent.report_chat_cache.write_cache", new_callable=AsyncMock, return_value=False),
         patch("app.agent.report_chat_session_memory.load_memory", new_callable=AsyncMock, return_value=[]),
@@ -101,7 +107,13 @@ def _run_agent(llm_answer: str, chunks: list[dict]) -> dict:
         })
         MockRag.return_value = mock_rag
 
-        MockLLM.return_value.chat = MagicMock(return_value=llm_payload)
+        async def respond(messages, **kwargs):
+            if llm_answer is not None:
+                return llm_payload
+            fact = json.loads(messages[-1]["content"])["facts"][0]
+            return json.dumps({"fact_ids": [fact["fact_id"]]})
+
+        MockLLM.return_value.achat_flash = AsyncMock(side_effect=respond)
 
         return run(agent.chat(
             market="CN",
@@ -165,142 +177,61 @@ class TestCaseAEmptyEvidenceNumericAnswer:
 # Case B — Full evidence, all numbers verified
 # ─────────────────────────────────────────────────────────────────────────────
 
+_QUALIFIED_SOURCE = "2023年1—12月合并口径。单位：亿元 币种：人民币。归母净利润1315.90亿元。"
+
+
 class TestCaseBFullEvidenceAllVerified:
-    """R1.2 Case B: When evidence covers all numbers in the answer,
-    validate_numeric_claims returns valid=True and status can be 'completed'."""
-
     def test_b1_result_is_completed_or_success(self):
-        """Status must be 'completed' when all numbers are in evidence."""
-        evidence_text = "600519 2026-07-28 14:05 净利润 1315.90 亿元 同比增长 1255.19 基准值 1289.94"
-        answer = "600519 截至 2026-07-28 14:05，净利润 1315.90 亿元，同比增长参考 1255.19，历史基准 1289.94。"
-        chunks = [_make_chunk(evidence_text)]
-
-        result = _run_agent(answer, chunks=chunks)
-
-        nv = result.get("numeric_validation", {})
-        assert nv.get("valid") is True, \
-            f"numeric_validation.valid must be True when all numbers in evidence; got {nv}"
-        # "completed" is the success state in this pipeline (vs "partial_success")
-        assert result.get("status") in {"completed", "partial_success"}, \
-            f"Unexpected status: {result.get('status')!r}"
+        result = _run_agent(None, chunks=[_make_chunk(_QUALIFIED_SOURCE)])
+        assert result["numeric_validation"]["valid"] is True
+        assert result["status"] == "completed"
+        assert result["report_facts"][0]["value"] == "131590000000.00"
 
     def test_b2_no_sanitization_artifacts(self):
-        """Clean evidence pass must not produce [path] or 未提供数字 in answer."""
-        evidence_text = "600519 1315.90 1255.19 1289.94"
-        answer = "净利润 1315.90 亿元，对比 1255.19 和 1289.94。"
-        chunks = [_make_chunk(evidence_text)]
-
-        result = _run_agent(answer, chunks=chunks)
-
-        actual_answer = result.get("answer", "")
-        assert "[path]" not in actual_answer
-        assert "未提供数字" not in actual_answer
+        result = _run_agent(None, chunks=[_make_chunk(_QUALIFIED_SOURCE)])
+        assert "[path]" not in result["answer"]
+        assert "未提供数字" not in result["answer"]
 
     def test_b3_numeric_validation_present_and_valid(self):
-        """numeric_validation field must be present and valid=True."""
-        evidence_text = "1315.90 1255.19 1289.94"
-        answer = "净利润 1315.90 亿元，同比 1255.19，基准 1289.94。"
-        chunks = [_make_chunk(evidence_text)]
+        result = _run_agent(None, chunks=[_make_chunk(_QUALIFIED_SOURCE)])
+        assert result["numeric_validation"]["evidence_available"] is True
+        assert result["numeric_validation"]["valid"] is True
 
-        result = _run_agent(answer, chunks=chunks)
-
-        assert "numeric_validation" in result
-        nv = result["numeric_validation"]
-        assert nv["evidence_available"] is True
-        assert nv["valid"] is True
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Case C — One unsupported number
-# ─────────────────────────────────────────────────────────────────────────────
 
 class TestCaseCOneUnsupportedNumber:
-    """R1.2 Case C: Evidence does not include 9999.99 but answer asserts it.
-    validate_numeric_claims must detect it and force partial=True."""
-
     def test_c1_partial_true_when_unsupported_number(self):
-        """Unsupported number must force partial=True."""
-        evidence_text = "净利润 1315.90 亿元"
-        answer = "净利润 1315.90 亿元，但还有虚构数字 9999.99 亿元。"
-        chunks = [_make_chunk(evidence_text)]
-
-        result = _run_agent(answer, chunks=chunks)
-
-        assert result["partial"] is True, \
-            "partial must be True when unsupported number detected"
+        result = _run_agent("净利润为9999.99亿元。", chunks=[_make_chunk(_QUALIFIED_SOURCE)])
+        assert result["partial"] is True
+        assert "9999.99" not in result["answer"]
 
     def test_c2_unsupported_tokens_reported(self):
-        """UNSUPPORTED_NUMBERS error must be present in errors."""
-        evidence_text = "净利润 1315.90 亿元"
-        answer = "净利润 1315.90 亿元，但还有虚构数字 9999.99 亿元。"
-        chunks = [_make_chunk(evidence_text)]
-
-        result = _run_agent(answer, chunks=chunks)
-
-        errors = result.get("errors", [])
-        assert any("UNSUPPORTED_NUMBERS" in str(e) for e in errors), \
-            f"UNSUPPORTED_NUMBERS expected in errors; got {errors}"
+        result = _run_agent("净利润为9999.99亿元。", chunks=[_make_chunk(_QUALIFIED_SOURCE)])
+        assert "REPORT_CLAIMS_UNVERIFIED" in result["errors"]
+        assert "9999.99" not in json.dumps(result, ensure_ascii=False)
 
     def test_c3_numeric_validation_marks_invalid(self):
-        """numeric_validation.valid must be False for unsupported number."""
-        evidence_text = "净利润 1315.90 亿元"
-        answer = "净利润 1315.90 亿元，另有 9999.99 未提供证据数字。"
-        chunks = [_make_chunk(evidence_text)]
+        result = _run_agent("净利润为9999.99亿元。", chunks=[_make_chunk(_QUALIFIED_SOURCE)])
+        nv = result["numeric_validation"]
+        assert nv["valid"] is False
+        assert nv["reason"] == "unbound_report_claims"
+        assert nv["evidence_available"] is True
 
-        result = _run_agent(answer, chunks=chunks)
-
-        nv = result.get("numeric_validation", {})
-        assert nv.get("valid") is False
-        assert nv.get("reason") == "unsupported_numbers_found"
-        assert nv.get("evidence_available") is True
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Case D — Sanitization artifact in answer
-# ─────────────────────────────────────────────────────────────────────────────
 
 class TestCaseDSanitizationArtifact:
-    """R1.2 Case D: Answer artificially contains sanitization markers.
-    has_sanitization_artifacts must detect them and force partial=True."""
-
     def test_d1_path_artifact_forces_partial(self):
-        """'[path]' in answer must force partial=True."""
-        # Simulate a case where sanitizer introduces [path] artifact
-        evidence_text = "MA5 120.5 MA10 118.3"
-        answer = "MA5[path]=120.5，MA10=118.3。"   # [path] from over-eager sanitizer
-        chunks = [_make_chunk(evidence_text)]
-
-        result = _run_agent(answer, chunks=chunks)
-
-        nv = result.get("numeric_validation", {})
-        assert nv.get("has_artifacts") is True, \
-            "'[path]' in answer must set has_artifacts=True"
+        result = _run_agent("MA5[path]=120.5。", chunks=[_make_chunk(_QUALIFIED_SOURCE)])
+        assert "[path]" not in result["answer"]
         assert result["partial"] is True
 
     def test_d2_unprovided_number_artifact_forces_partial(self):
-        """'未提供数字' in answer must force partial=True via has_sanitization_artifacts."""
-        evidence_text = "净利润 100 亿元"
-        # Simulate: remove_unsupported_numbers replaced something with 未提供数字
-        answer = "净利润 未提供数字 亿元，同比 未提供数字%。"
-        chunks = [_make_chunk(evidence_text)]
-
-        result = _run_agent(answer, chunks=chunks)
-
-        nv = result.get("numeric_validation", {})
-        assert nv.get("has_artifacts") is True
+        result = _run_agent("净利润 未提供数字 亿元。", chunks=[_make_chunk(_QUALIFIED_SOURCE)])
+        assert "未提供数字" not in result["answer"]
         assert result["partial"] is True
 
     def test_d3_artifact_error_code_in_errors(self):
-        """SANITIZATION_ARTIFACTS_IN_ANSWER must appear in errors."""
-        evidence_text = "100"
-        answer = "利润 未提供数字 亿元。"
-        chunks = [_make_chunk(evidence_text)]
-
-        result = _run_agent(answer, chunks=chunks)
-
-        errors = result.get("errors", [])
-        assert any("SANITIZATION_ARTIFACTS" in str(e) for e in errors), \
-            f"SANITIZATION_ARTIFACTS expected in errors; got {errors}"
+        result = _run_agent("利润 未提供数字 亿元。", chunks=[_make_chunk(_QUALIFIED_SOURCE)])
+        assert "REPORT_CLAIMS_UNVERIFIED" in result["errors"]
+        assert result["report_facts"][0]["value"] == "131590000000.00"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -342,7 +273,7 @@ class TestNumericValidationCallSite:
             MockRag.return_value.query = AsyncMock(return_value={
                 "chunks": [], "partial": False, "errors": [],
             })
-            MockLLM.return_value.chat = MagicMock(side_effect=RuntimeError("LLM down"))
+            MockLLM.return_value.achat_flash = AsyncMock(side_effect=RuntimeError("LLM down"))
 
             result = run(agent.chat(
                 market="CN", symbol="600519",

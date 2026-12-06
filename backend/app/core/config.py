@@ -1,5 +1,9 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
+
+GOOGLE_MAIL_DOMAINS = frozenset({'gmail.com', 'googlemail.com'})
 
 
 class Settings(BaseSettings):
@@ -16,6 +20,8 @@ class Settings(BaseSettings):
     app_title: str = "TradingAgents API"
     app_version: str = "1.1.0-free-rc1"
     debug: bool = False
+    dynamic_english_mode: Literal["off"] = "off"
+    deployment_release_id: str = Field(default="", max_length=80, pattern=r"^[a-zA-Z0-9._-]*$")
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://localhost:3001",
@@ -46,7 +52,7 @@ class Settings(BaseSettings):
     auth_refresh_user_per_minute: int = Field(default=20, gt=0, le=10000)
 
     # LLM
-    llm_provider: str = "deepseek"
+    llm_provider: str = "gemini"
     deepseek_api_key: str | None = None
     deepseek_analysis_max_tokens: int = Field(default=4096, ge=128, le=16384)
     deepseek_base_url: str = "https://api.deepseek.com"
@@ -55,6 +61,11 @@ class Settings(BaseSettings):
     deepseek_reasoner_model: str = "deepseek-flash"  # C32: R1-series reasoning model
     deepseek_model: str = "deepseek-flash"
     openai_api_key: str | None = None
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_max_completion_tokens: int = Field(default=8192, ge=128, le=32768)
+    report_chat_model_provider: Literal["system", "deepseek", "openai", "gemini"] = "system"
+    report_chat_model: str | None = None
     # C32: When True, FinancialAgent uses deepseek-reasoner for streaming responses.
     # The model produces reasoning_content (思维链) which the frontend displays in
     # the collapsible raw-chain drawer.  Set ENABLE_DEEPSEEK_REASONER=false in .env to disable.
@@ -111,6 +122,8 @@ class Settings(BaseSettings):
     company_v2_rag_chunk_batch_size: int = 200
     company_v2_rag_db_run_timeout_seconds: float = 60.0
     chat_runtime_mode: str = "legacy"  # legacy | layered_v1 | shadow
+    broker_policy_corpus_path: str = ""  # Trusted operator JSON; never a path from a chat message.
+    broker_policy_tenant_id: str = "default"
     chat_layered_intents: str = "financial_report,financial_comparison,official_report_pdf,financial_snapshot,quote_query"
     agent_executor_mode: str = "legacy"  # legacy | pi_compatible_shadow | pi_compatible
     pi_agent_max_turns: int = 3
@@ -229,6 +242,11 @@ class Settings(BaseSettings):
     # Tushare Pro token — 申请地址 tushare.pro，免费注册后获取
     # 生产环境通过 Docker secrets 注入，禁止硬编码
     tushare_token: str | None = None
+    tushare_account_ref: str = ""  # Stable approved account scope; not a token hash.
+    tushare_shared_daily_enabled: bool = False
+    industry_publication_read_v2_enabled: bool = False
+    industry_collection_v2_enabled: bool = False
+    industry_dataset_key: str = 'sw2021_l1_pilot_eod_v2'
     # AkShare 备用数据源开关（默认关闭）
     # 设置 ENABLE_AKSHARE=true 后 Tushare 失败时自动降级到 AkShare
     enable_akshare: bool = False
@@ -238,6 +256,7 @@ class Settings(BaseSettings):
     enable_tushare: bool = True   # Set False in free mode to disable Tushare Pro APIs
     enable_baostock: bool = False  # BaoStock primary for free mode
     enable_report_pdf: bool = False  # Report PDF attachment feature
+    enable_report_qa: bool = False  # Emergency quarantine: requires a separately approved release.
     enable_report_rag: bool = False  # Phase 6F: PDF→pgvector RAG
     enable_company_v2_debug_api: bool = True
     debug_company_v2: bool = False
@@ -273,21 +292,31 @@ class Settings(BaseSettings):
     enable_multi_agent_orchestrator: bool = False
 
     # AI Fundamental Analysis Agent (Phase 3)
-    # ai_provider: which LLM provider to use for fundamental analysis
-    #   "deepseek" (default) — uses DEEPSEEK_API_KEY
-    #   "openai"             — uses OPENAI_API_KEY (future)
+    # Fundamental analysis follows the system model unless explicitly overridden.
     # ai_enabled: master switch; set to false to always return partial=true
-    ai_provider: str = "deepseek"
+    ai_provider: str = "system"
     ai_enabled: bool = True
+    stock_analysis_enabled: bool = False
+    stock_analysis_gemini_api_key: str | None = Field(default=None, repr=False)
+    stock_analysis_max_completion_tokens: int = Field(default=4096, ge=128, le=8192)
+    stock_analysis_max_calls_per_run: int = Field(default=8, ge=1, le=16)
+    stock_analysis_global_daily_calls: int = Field(default=100, ge=1, le=10000)
+    stock_analysis_user_daily_calls: int = Field(default=20, ge=1, le=1000)
+    stock_analysis_global_concurrency: int = Field(default=4, ge=1, le=32)
+    stock_analysis_user_concurrency: int = Field(default=2, ge=1, le=8)
+
+    def llm_api_key_for(self, provider: str) -> str | None:
+        if provider in {"gemini", "deepseek", "openai"}:
+            return getattr(self, f"{provider}_api_key")
+        return None
 
     @property
     def ai_api_key(self) -> str | None:
-        """Unified API key lookup based on ai_provider."""
-        if self.ai_provider == "deepseek":
-            return self.deepseek_api_key
-        if self.ai_provider == "openai":
-            return self.openai_api_key
-        return None
+        return self.llm_api_key_for(self.effective_ai_provider)
+
+    @property
+    def effective_ai_provider(self) -> str:
+        return self.llm_provider.lower() if self.ai_provider.lower() == "system" else self.ai_provider.lower()
 
     # Phase 6K: Report Chat Cache
     report_chat_cache_ttl_seconds: int = 1800        # 30 min default
@@ -299,6 +328,37 @@ class Settings(BaseSettings):
     report_chat_rate_limit_per_minute: int = 10
     report_chat_rate_limit_per_hour: int = 100
     enable_report_chat_rate_limit: bool = True
+    report_chat_global_concurrency: int = 12
+    report_chat_user_concurrency: int = 2
+    report_chat_global_per_hour: int = 400
+    # Internal full-document analysis: PostgreSQL reservation and settlement.
+    full_analysis_global_daily_tokens: int = Field(default=12_000_000, ge=1, le=100_000_000)
+    full_analysis_account_daily_tokens: int = Field(default=4_000_000, ge=1, le=100_000_000)
+    full_analysis_run_tokens: int = Field(default=2_000_000, ge=1, le=100_000_000)
+    full_analysis_account_daily_calls: int = Field(default=250, ge=1, le=600)
+    # Read-only Beta publications. This never starts generation or opens internal jobs.
+    full_analysis_beta_enabled: bool = False
+    full_analysis_beta_image_digest: str = Field(default="", pattern=r"^(?:sha256:[a-f0-9]{64})?$")
+    full_analysis_beta_manifest_sha256: str = Field(default="", pattern=r"^(?:[a-f0-9]{64})?$")
+    # Ordinary users have a separate, default-closed capability, never an admin role.
+    full_analysis_user_enabled: bool = False
+    full_analysis_user_open_enrollment: bool = False
+    full_analysis_user_ids: list[str] = Field(default_factory=list)
+    full_analysis_user_build_ids: list[str] = Field(default_factory=list)
+    full_analysis_user_run_tokens: int = Field(default=800_000, ge=1, le=2_000_000)
+    full_analysis_user_followup_tokens: int = Field(default=150_000, ge=1, le=500_000)
+    # A cumulative pilot bucket does not reset at midnight or per user.
+    full_analysis_phase_id: str = Field(default="", pattern=r"^(?:[a-z0-9_-]{1,60})?$")
+    full_analysis_phase_token_cap: int = Field(default=10_000_000, ge=1, le=10_000_000)
+    full_analysis_phase_initial_tokens: int | None = Field(default=None, ge=0, le=10_000_000)
+    full_analysis_paid_execution_enabled: bool = False
+    full_analysis_paid_domain_id: str = Field(default='', pattern=r'^(?:[a-z0-9_-]{1,60})?$')
+    full_analysis_paid_authority_file: str = ''
+    full_analysis_unit_output_tokens: int = Field(default=8192, ge=256, le=8192)
+    full_analysis_chapter_output_tokens: int = Field(default=8192, ge=256, le=8192)
+    full_analysis_support_output_tokens: int = Field(default=8192, ge=256, le=8192)
+    full_analysis_synthesis_output_tokens: int = Field(default=8192, ge=256, le=8192)
+    full_analysis_followup_output_tokens: int = Field(default=8192, ge=256, le=8192)
 
     # Phase 6K: Report Chat Session Memory
     report_chat_memory_ttl_seconds: int = 3600       # 1 hour
@@ -354,10 +414,20 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 30
 
     # Email verification (Phase MVP-R1.3 / MVP-R1.3-sec)
-    # EMAIL_PROVIDER: fake (default) | resend | sendgrid
+    # Self-service requires an explicit deployment choice; verified users are
+    # ordinary accounts. Retain allowlist mode for isolated invitation tests.
+    email_login_enabled: bool = False
+    email_login_admission_mode: Literal["allowlist", "self_service"] = "allowlist"
+    email_login_allowlist: str = ""
+    email_login_global_send_hourly_limit: int = Field(default=60, gt=0, le=10000)
+    # EMAIL_PROVIDER: fake (legacy default) | resend | sendgrid | smtp
     email_provider: str = "fake"
     email_from: str = "noreply@tradingagents.ai"
     email_api_key: str | None = None
+    email_smtp_host: str = ""
+    email_smtp_port: int = Field(default=465, gt=0, le=65535)
+    email_smtp_username: str = ""
+    email_smtp_password: str = ""
     email_verification_ttl_seconds: int = 600   # 10 minutes
     # Legacy password registration is retired; retained for rollback/tools.
     email_verification_required: bool = False

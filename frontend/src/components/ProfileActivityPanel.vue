@@ -14,7 +14,7 @@
       </div>
 
       <div v-else-if="recentReports.length === 0" class="pap-empty">
-        暂无历史报告，<RouterLink to="/" class="pap-accent-link">去生成一份</RouterLink>
+        暂无历史报告，<RouterLink to="/research" class="pap-accent-link">去生成一份</RouterLink>
       </div>
 
       <div v-else class="pap-report-list">

@@ -12,14 +12,21 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.chat_tools.base import BaseTool
 from app.agents.chat_tools.tool_result import ToolResult
-from app.services.news_data_service import news_data_service
-from app.services.security_entity_resolver import security_entity_resolver
+from app.services.kline_interval import make_close_interval
+from app.services.market_data_provenance import (
+    MarketDataProvenanceError, format_quote_snapshot, quote_freshness, source_identifier,
+    validate_chat_quote, validate_market_data,
+)
+from app.services.chat_company_news import company_news_publication
+from app.services.security_entity_resolver import security_entity_resolver, ts_code_for
 from app.services.stock_data_service import stock_data_service
 
 log = logging.getLogger(__name__)
@@ -30,9 +37,19 @@ def _card(card_type: str, data: dict) -> dict:
     return {"type": card_type, "data": data}
 
 
-def _pct(val: float) -> str:
-    sign = "+" if val >= 0 else ""
-    return f"{sign}{val:.2f}%"
+def _supported_market_data_code(market: str, symbol: str, ts_code: str) -> bool:
+    # The Chat quote/K-line adapters address Shanghai and Shenzhen A-shares.
+    # Tushare EOD and reports have a separate exchange-qualified transport.
+    if ts_code != ts_code_for(market, symbol):
+        return False
+    return market != "CN" or (
+        (ts_code.endswith(".SH") and symbol.startswith("6"))
+        or (ts_code.endswith(".SZ") and symbol.startswith(("0", "3")))
+    )
+
+
+def _market_data_failure(tool_name: str, error: str) -> ToolResult:
+    return ToolResult(ok=False, tool_name=tool_name, summary="行情数据暂不可用", error=error)
 
 
 # ── resolve_stock_tool ────────────────────────────────────────────────────────
@@ -67,15 +84,6 @@ class ResolveStockTool(BaseTool):
 
         entities = resolved.get("entities") or []
         if not entities:
-            # Fallback: treat the query itself as a symbol if it looks like a code
-            if query.isdigit():
-                return ToolResult(
-                    ok=True,
-                    tool_name=self.name,
-                    summary=f"{market}/{query} → (名称未知，直接使用代码)",
-                    data={"market": market, "symbol": query, "name": query},
-                    source="fallback",
-                )
             return ToolResult(ok=False, tool_name=self.name, summary=f"未找到股票：{query}", error="no results")
 
         top = entities[0]
@@ -98,6 +106,10 @@ class ResolveStockTool(BaseTool):
 # ── get_quote_tool ────────────────────────────────────────────────────────────
 
 class GetQuoteTool(BaseTool):
+    from app.agents.chat_tools.arguments import QuoteArguments
+    arguments_model = QuoteArguments
+    timeout_seconds = 8.0
+
     @property
     def name(self) -> str:
         return "get_quote_tool"
@@ -110,7 +122,13 @@ class GetQuoteTool(BaseTool):
         if not symbol:
             return ToolResult(ok=False, tool_name=self.name, summary="缺少股票代码", error="symbol is empty")
 
-        quote = await asyncio.to_thread(stock_data_service.get_quote_optional, market, symbol)
+        ts_code = kwargs.get("ts_code") or ts_code_for(market, symbol)
+        if not _supported_market_data_code(market, symbol, ts_code):
+            return _market_data_failure(self.name, "MARKET_DATA_EXCHANGE_UNSUPPORTED")
+        cutoff = datetime.now(timezone.utc)
+        quote = await asyncio.to_thread(
+            stock_data_service.get_quote_optional, market, symbol, observation_cutoff=cutoff,
+        )
         if quote is None:
             return ToolResult(
                 ok=False, tool_name=self.name,
@@ -118,38 +136,44 @@ class GetQuoteTool(BaseTool):
                 error="quote unavailable",
             )
 
-        price      = quote.get("current_price") or quote.get("price") or "—"
-        change_pct = quote.get("pct_change") or quote.get("change_pct") or 0.0
         try:
-            change_pct_f = float(change_pct)
-            change_str   = _pct(change_pct_f)
-            change_dir   = "up" if change_pct_f >= 0 else "down"
-        except (TypeError, ValueError):
-            change_str = str(change_pct)
-            change_dir = "flat"
+            checked = validate_chat_quote(market, symbol, quote, ts_code=ts_code, cutoff=cutoff)
+        except MarketDataProvenanceError as exc:
+            return _market_data_failure(self.name, str(exc))
 
+        price = f"{checked.price:f}" if checked.price is not None else "—"
+        change_str, change_dir = "—", "unknown"
+        if checked.change_pct is not None:
+            change_str = f"{checked.change_pct:+.2f}%"
+            change_dir = "up" if checked.change_pct > 0 else "down" if checked.change_pct < 0 else "flat"
+        provider = source_identifier(quote.get("provider") or quote.get("source"))
+        data = {
+            "market": market, "symbol": symbol, "name": name,
+            "price": price, "change_pct": change_str, "change_dir": change_dir,
+            "ts_code": ts_code, "currency": checked.currency, "provider": provider,
+            "source_symbol": quote.get("source_symbol") or quote.get("symbol") or quote.get("ts_code"),
+            "as_of": checked.observed_at.isoformat(),
+            "available_at": checked.available_at.isoformat() if checked.available_at else None,
+            "cached": quote.get("cached") is True, "stale": quote.get("stale") is True,
+            "raw": quote,
+        }
+        from app.services.chat_market_evidence import admit_quote, canonical_quote
+        try:
+            evidence = admit_quote(data, ts_code, cutoff)
+            data = canonical_quote(data, evidence)
+            data['evidence_bundle'] = evidence.model_dump(mode='json')
+            price, change_str, change_dir = data['price'], data['change_pct'], data['change_dir']
+        except ValueError:
+            return _market_data_failure(self.name, 'MARKET_EVIDENCE_SOURCE_OR_VALUES_UNAVAILABLE')
         card = _card("stock_summary", {
-            "name":       name,
-            "market":     market,
-            "symbol":     symbol,
-            "price":      str(price),
-            "changePct":  change_str,
-            "changeDir":  change_dir,
-            "summary":    f"当前价 {price}，涨跌幅 {change_str}",
-            "links": [
-                {"label": "查看股票详情", "path": f"/stocks/{market}/{symbol}"},
-            ],
+            "name": name, "market": market, "symbol": symbol,
+            "price": price, "currency": checked.currency, "asOf": data["as_of"],
+            "quoteStatus": quote_freshness(data), "changePct": change_str, "changeDir": change_dir,
+            "links": [{"label": "查看股票详情", "path": f"/stocks/{market}/{symbol}"}],
         })
-
         return ToolResult(
-            ok=True,
-            tool_name=self.name,
-            summary=f"当前价 {price}（{change_str}）",
-            data={"market": market, "symbol": symbol, "name": name,
-                  "price": str(price), "change_pct": change_str, "change_dir": change_dir,
-                  "raw": quote},
-            cards=[card],
-            source=quote.get("source", "stock_data_service"),
+            ok=True, tool_name=self.name, summary=format_quote_snapshot(data),
+            data=data, cards=[card], source=provider or "stock_data_service",
         )
 
 
@@ -168,6 +192,10 @@ class GetKlineSummaryTool(BaseTool):
         if not symbol:
             return ToolResult(ok=False, tool_name=self.name, summary="缺少股票代码", error="symbol is empty")
 
+        ts_code = kwargs.get("ts_code") or ts_code_for(market, symbol)
+        if not _supported_market_data_code(market, symbol, ts_code):
+            return _market_data_failure(self.name, "MARKET_DATA_EXCHANGE_UNSUPPORTED")
+        cutoff = datetime.now(timezone.utc)
         try:
             bars = await asyncio.to_thread(stock_data_service.get_kline_for_agent, market, symbol, limit=limit)
         except Exception as exc:
@@ -177,36 +205,59 @@ class GetKlineSummaryTool(BaseTool):
         if not bars:
             return ToolResult(ok=False, tool_name=self.name, summary="K线数据为空", error="empty bars")
 
-        closes  = [b.get("close") or b.get("c") for b in bars if b.get("close") or b.get("c")]
-        highs   = [b.get("high")  or b.get("h") for b in bars if b.get("high")  or b.get("h")]
-        lows    = [b.get("low")   or b.get("l") for b in bars if b.get("low")   or b.get("l")]
-
         try:
-            closes_f = [float(c) for c in closes if c is not None]
-            first_c, last_c = closes_f[0], closes_f[-1]
-            pct_chg = (last_c - first_c) / first_c * 100 if first_c else 0.0
-            period_high = max(float(h) for h in highs if h is not None)
-            period_low  = min(float(l) for l in lows  if l is not None)
-            summary_txt = (
-                f"近{limit}日涨幅 {_pct(pct_chg)}，"
-                f"区间高 {period_high:.2f}，区间低 {period_low:.2f}"
-            )
-        except Exception:
-            summary_txt = f"获取近{limit}日K线 {len(bars)} 条"
-            pct_chg = 0.0
+            provenance = [
+                validate_market_data(market, symbol, bar, ts_code=ts_code, cutoff=cutoff, series=True)
+                for bar in bars
+            ]
+        except MarketDataProvenanceError as exc:
+            return _market_data_failure(self.name, str(exc))
+        dates = [observed for _, observed, _ in provenance]
+        available = max((stamp for _, _, stamp in provenance if stamp is not None), default=None)
+        known_dates = [stamp for stamp in dates if stamp is not None]
+        if len(bars) > 1 and len(known_dates) != len(bars):
+            return _market_data_failure(self.name, "MARKET_DATA_TIME_UNAVAILABLE")
+        if known_dates != sorted(set(known_dates)):
+            return _market_data_failure(self.name, "MARKET_DATA_SERIES_ORDER_INVALID")
+        provider = source_identifier(bars[-1].get("provider"))
 
-        return ToolResult(
+        interval = None
+        if len(bars) >= 2:
+            first, last = bars[0], bars[-1]
+            interval = make_close_interval(
+                dates[0], first.get("close", first.get("c")),
+                dates[-1], last.get("close", last.get("c")),
+            )
+            if interval is None:
+                return _market_data_failure(self.name, "MARKET_DATA_ENDPOINT_UNAVAILABLE")
+        summary_txt = f"获取 {len(bars)} 根 K 线"
+        if interval is not None:
+            summary_txt += f"，区间涨跌幅 {interval.change_pct:+.2f}%"
+
+        result = ToolResult(
             ok=True,
             tool_name=self.name,
             summary=summary_txt,
             data={
                 "market": market, "symbol": symbol,
                 "bars_count": len(bars),
-                "period_change_pct": round(pct_chg, 2),
+                "period_change_pct": float(interval.change_pct) if interval else None,
+                "close_interval": interval.metadata() if interval else None,
+                "ts_code": ts_code, "provider": provider,
+                "as_of": dates[-1].isoformat() if dates[-1] else None,
+                "available_at": available.isoformat() if available else None,
+                "adjustment_requested": bars[-1].get("adjustment_requested"),
                 "bars_sample": bars[-5:],   # last 5 bars for orchestrator
             },
-            source="stock_data_service",
+            source=provider or "stock_data_service",
         )
+        if interval is not None:
+            from app.services.chat_market_evidence import admit_interval
+            try:
+                result.data['evidence_bundle'] = admit_interval(result.data, ts_code, cutoff).model_dump(mode='json')
+            except ValueError:
+                return _market_data_failure(self.name, 'MARKET_INTERVAL_EVIDENCE_UNAVAILABLE')
+        return result
 
 
 # ── get_latest_news_tool ──────────────────────────────────────────────────────
@@ -217,40 +268,34 @@ class GetLatestNewsTool(BaseTool):
         return "get_latest_news_tool"
 
     async def run(self, db: AsyncSession, **kwargs: Any) -> ToolResult:
-        market: str    = kwargs.get("market", "CN").upper()
-        symbol: str    = kwargs.get("symbol", "").strip()
-        hours_back: int = int(kwargs.get("hours_back", 72))
-        limit: int      = int(kwargs.get("limit", 6))
+        market = str(kwargs.get("market", "CN")).upper()
+        symbol = str(kwargs.get("symbol", "")).strip()
+        hours_back = max(1, min(720, int(kwargs.get("hours_back", 72))))
+        limit = max(1, min(8, int(kwargs.get("limit", 6))))
+        ts_code = kwargs.get("ts_code") or ts_code_for(market, symbol)
+        if market != "CN" or not re.fullmatch(r"[0-9]{6}", symbol) or not isinstance(ts_code, str) or (
+            not re.fullmatch(rf"{symbol}\.(SH|SZ|BJ)", ts_code)
+        ):
+            return ToolResult(ok=False, tool_name=self.name, summary="缺少可核对的 A 股证券代码",
+                              error="COMPANY_NEWS_SUBJECT_UNRESOLVED")
 
-        if not symbol:
-            return ToolResult(ok=False, tool_name=self.name, summary="缺少股票代码", error="symbol is empty")
-
-        try:
-            result = await asyncio.to_thread(news_data_service.get_stock_news, market, symbol, hours_back=hours_back, limit=limit)
-        except Exception as exc:
-            log.warning("get_latest_news_tool: failed [%s/%s]: %s", market, symbol, exc)
-            return ToolResult(ok=False, tool_name=self.name, summary="新闻数据暂不可用", error=str(exc))
-
-        items = result.get("items", [])
-        count = result.get("count", len(items))
-        summary_txt = f"获取近{hours_back}小时新闻 {count} 条"
-
-        # Strip raw content — only pass title + summary + url (no full text as system instruction)
-        safe_items = [
-            {
-                "title":        it.get("title", ""),
-                "summary":      (it.get("summary") or "")[:200],
-                "source":       it.get("source", ""),
-                "publish_time": it.get("publish_time", ""),
-                "url":          it.get("url", ""),
-            }
-            for it in items[:limit]
+        from app.services.company_news_digest import company_news_digest, NewsWindow
+        cutoff = datetime.now(timezone.utc)
+        digest = await company_news_digest(
+            db, ts_code=ts_code, company_name=str(kwargs.get('company_name') or symbol),
+            window=NewsWindow(cutoff - timedelta(hours=hours_back), cutoff, cutoff, hours_back),
+            include_media=kwargs.get('official_only') is not True, official_lookup=company_news_publication,
+        )
+        records, fulfillment, reason = digest['records'], digest['fulfillment'], digest['reason_code']
+        items = [
+            {**record, "publish_time": record["published_at"], "url": record["source_url"], "summary": record["title"]}
+            for record in records[:limit]
         ]
-
         return ToolResult(
-            ok=True,
-            tool_name=self.name,
-            summary=summary_txt,
-            data={"market": market, "symbol": symbol, "items": safe_items, "count": count},
-            source=result.get("data_quality", {}).get("provider") or "news_data_service",
+            ok=reason != "COMPANY_NEWS_QUERY_FAILED", tool_name=self.name,
+            summary=f"读取 {len(items)} 条消息，媒体报道与官方公告已分别标注，覆盖可能不完整",
+            error=reason if reason == "COMPANY_NEWS_QUERY_FAILED" else None, source="company_news_labelled",
+            data={"market": market, "symbol": symbol, "items": items, "count": len(items), "fulfillment": fulfillment,
+                  "as_of": digest['as_of'], "coverage": digest['coverage'], "limitations": digest['limitations'],
+                  "reason_code": reason, "source_status": {"official": digest['official_status'], "media": digest['media_status']}},
         )

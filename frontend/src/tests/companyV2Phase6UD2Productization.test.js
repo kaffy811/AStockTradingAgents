@@ -29,8 +29,8 @@ describe('CompanyV2 Phase 6U-D2 productization', () => {
     expect(docs.default).toContain('scheduleAutoDiscover')
     expect(docs.default).toContain('autoDiscoverKey')
     expect(docs.default).toContain('v-if="debugMode" class="cv2-rd-toolbar"')
-    expect(timeline.default).toContain('分析此报告')
-    expect(timeline.default).toContain('v-if="debugMode" class="cv2-rt-toolbar"')
+    expect(timeline.default).toContain('定位报告原文')
+    expect(timeline.default).toContain('v-if="REPORT_QA_UI_ENABLED && debugMode" class="cv2-rt-toolbar"')
   })
 
   it('downgrades unsafe charts for single point and dupont mismatch', async () => {

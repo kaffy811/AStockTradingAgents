@@ -399,6 +399,10 @@ class ReportComparisonSkill(BaseSkill):
         return True
 
     async def run(self, message: str, context: SkillContext) -> SkillResult:
+        from app.core.report_qa_access import report_qa_enabled, disabled_result
+        if not report_qa_enabled():
+            result = disabled_result()
+            return SkillResult(ok=False, skill_name=self.name, answer=result["answer"], data=result, error=result["error_code"])
         raw_query = str((context.metadata or {}).get("raw_query") or message or "")
         resolved = await security_entity_resolver.resolve(
             context.db,

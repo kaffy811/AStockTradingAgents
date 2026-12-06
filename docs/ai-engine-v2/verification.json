@@ -1,0 +1,39 @@
+{
+  "document_version": "1.0",
+  "date": "2026-11-24",
+  "verification_scope": "offline_reference_only",
+  "reference_tests_passed": 34,
+  "application_cases_defined": 120,
+  "application_cases_executed": 0,
+  "paid_model_calls": 0,
+  "source_sha256": {
+    "PRDV2.pages": "6cf64466af131ef8bca4a52952d4032506274c002c4292e3350aa1d72107d5af",
+    "repository_prd_v2": "f3ba67d347ba30feaabd5271f1ce462bc404474396182dcddc53ac769c116fe2"
+  },
+  "actual_token_count_verified": false,
+  "production_changed": false,
+  "file_sha256": {
+    "README.md": "2147e1d128c855e4e713b0154d920cb2679d3829515f74386fa1b6365cd4f5b4",
+    "eval/cases.json": "9cd147f4625dbb55bb692339a2608b694d6358c56f84ef9e7d5dffb8440cf53d",
+    "eval/matrix.md": "9960c9d39822d29a9dc8ce1ef6e431dac86a06c201e2a48dce16df802d624ba5",
+    "examples/industry_followup.context.json": "761812a6efe1a47d82046c504eb88f6d8238a1dc392bfcb92d46dcec3277b7e4",
+    "examples/industry_followup.output.json": "074bd275e35db05b9a3579b8930276b1021bf547ae645c943166729fa1441b22",
+    "examples/industry_followup.rendered.json": "376b21104c6d110080b591d569769d27f16dffbf3b68e0579bf035cc477c7616",
+    "examples/stock_conflict.context.json": "2f8722c88b53b0388b1a12344a648b2330509b677b7f56ac4ebb190903f94174",
+    "examples/stock_conflict.output.json": "62ba1606852276b547b0ff9d0bdb96a83973a7dd4c2624391b4cfd8893737c29",
+    "examples/stock_conflict.rendered.json": "303936304c0c0a2b12ca9a4fd8a2a7b2e3875503dd05bc40a2497c974638e404",
+    "prompts/judge.zh.txt": "a618336f4f038f5e8ded86d328bc7c8a3924f1c6a4068150dc466f2fef82cb8a",
+    "prompts/system.zh.txt": "68ee8367652d26cb0ce8d3f9783cbd514c8482d1114da4ead55ee54884967443",
+    "reference/build_eval_matrix.py": "be3f8dd0e78a92e266fc452c5cd87f22828efb2d594e90f9bab149cd60814adb",
+    "reference/build_examples.py": "4e30b4a7cd51139c6c1e7befa25793d084f071b776b638ac658888823e0fcda4",
+    "reference/contracts.py": "317ca479032541208b3f617c5b758b4bf72723e9acb4b991780602a6cb64ba79",
+    "reference/eval_gate.py": "f31eeb192ba8e1b445df91d38b845ccad6feb430ff9f65765475885d7ad8314b",
+    "reference/guardrails.py": "994b9f18e5bb4157eeea9c5260193b65c28bb885f924a38b2dceeed094e30592",
+    "reference/test_contracts.py": "62362a3dd57bd24378be814caa8b48588c8b6a99afb27bbe12c047da90bd50f5",
+    "schemas/AnswerEnvelope.schema.json": "8af4c50d9129faec1063c4bfdb0a1abd508dd72d8f6eaab0a24ee44c2853711a",
+    "schemas/AnswerProposal.schema.json": "7edd96f5b9a8f664759a75d86edfafd7d15d66808d87e97be20b4d8ac2a54837",
+    "schemas/EvidenceContext.schema.json": "458ce9903488a2d671e4b3274309f17a04f43472a97a30f89145b068a993554a",
+    "schemas/RoutePlan.schema.json": "c056f1e8e892ca2e416cd0d73c6906e9bb8d5eb56552d2c220b1a55d611f2626",
+    "盘晓AI引擎详细技术规范与自动化评测方案.md": "ac2d2a131e7d7735f993770c002c074d2759e0782925e5d46819d3707d121f19"
+  }
+}

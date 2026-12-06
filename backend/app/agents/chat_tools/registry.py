@@ -11,6 +11,8 @@ C13-b: call() accepts optional event_callback; emits tool_started / tool_complet
 from __future__ import annotations
 
 import logging
+import asyncio
+from pydantic import ValidationError
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -30,6 +32,11 @@ class ToolRegistry:
 
     def register(self, tool: BaseTool) -> None:
         self._tools[tool.name] = tool
+
+    def schemas(self) -> list[dict]:
+        return [{"name": name, "input_schema": tool.arguments_model.model_json_schema(),
+                 "permission_level": tool.permission_level}
+                for name, tool in self._tools.items() if tool.arguments_model is not None]
 
     async def call(
         self,
@@ -56,6 +63,12 @@ class ToolRegistry:
                 error=f"Tool '{tool_name}' not registered",
             )
 
+        if tool.arguments_model is not None:
+            try:
+                kwargs = tool.arguments_model.model_validate(kwargs).model_dump(exclude_none=True, exclude_unset=True)
+            except ValidationError:
+                return ToolResult(ok=False, tool_name=tool_name, summary="工具参数不符合查询要求", error="TOOL_ARGUMENTS_INVALID")
+
         await safe_emit(event_callback, "tool_started", {
             "tool_name": tool_name,
             "permission_level": tool.permission_level,
@@ -65,17 +78,17 @@ class ToolRegistry:
         started_at = datetime.now(timezone.utc).isoformat()
         t0 = time.monotonic()
         try:
-            result = await tool.run(db=db, **kwargs)
+            call = tool.run(db=db, **kwargs)
+            result = await asyncio.wait_for(call, timeout=tool.timeout_seconds) if tool.timeout_seconds else await call
             duration_ms = int((time.monotonic() - t0) * 1000)
             # Inject audit fields (tool.run returns a fresh ToolResult dataclass)
             result.duration_ms  = duration_ms
             result.started_at   = started_at
             await safe_emit(event_callback, "tool_completed", {
                 "tool_name": tool_name,
-                "status": "success",
-                "ok": True,
+                "status": "success" if result.ok else "failed",
+                "ok": result.ok,
                 "duration_ms": duration_ms,
-                "summary": result.summary or "",
                 "permission_level": tool.permission_level,
                 "source": "tool_registry",
             })
@@ -96,7 +109,7 @@ class ToolRegistry:
                 ok=False,
                 tool_name=tool_name,
                 summary="工具执行异常",
-                error=str(exc),
+                error="TOOL_TIMEOUT" if isinstance(exc, TimeoutError) else "TOOL_EXECUTION_FAILED",
                 duration_ms=duration_ms,
                 started_at=started_at,
             )

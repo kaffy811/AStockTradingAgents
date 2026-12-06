@@ -1,0 +1,278 @@
+{
+  "date": "2026-11-07",
+  "workspace": "/Users/kaffy/Documents/TradingAgents",
+  "branch": "release/demo-staging",
+  "head": "e457475a99acd7c6d475d27abb379854fc741206",
+  "scope": "当前工作树的 R2 修改与直接关联入口。复现基于真实应用逻辑、合成证券主数据或替代数据服务、测试内存数据库及本地前端代码。无真实模型、行情服务或生产库调用。",
+  "linked_file_sha256": {
+    "HKNA/update_report/update_186.md": "0b96af58245118dd835e6cbbf67a9396d1a0fcb2a9683909ecddf49268ceeb89",
+    "backend/alembic/versions/2026_10_27_0001_english_translations.py": "8e5c8067bbd4b65f240c4f414f4088fd47b5498e0f97951f40c26928ca96c795",
+    "backend/alembic/versions/2026_11_07_0001_chat_evidence_snapshots.py": "3cf31d62b8fb68a67c7921ef563e5a77b0273947d4113690a498d56885864de1",
+    "backend/app/agent/report_context.py": "2a6996129093bbb48a0d1bb0ab6fa8afff22ed30ae653a13fd99f026b301b357",
+    "backend/app/agents/chat_context_delta.py": "8ebcf58ba5ba79fad23ddf9f44e474f7c42e3979d18b262afb3934b32d9eae20",
+    "backend/app/agents/chat_orchestrator.py": "86ba8b13e8548a32c73fcff78d016c8306362e1703ee772cb518f681482ba424",
+    "backend/app/agents/chat_skills/general_financial_answer_skill.py": "4b1665be4ca2b91da51a87536598f29b9dcd15764f2f3fe6dbe0bba2264988c4",
+    "backend/app/agents/chat_skills/report_explanation_skill.py": "f3134579e3c5f4ce05dafc98b9f73161c9cc47fd55873acd5491624f74cfab17",
+    "backend/app/agents/chat_streaming.py": "b79c1187b74e498fcb0ee0d3be346f38047961fd6a97f595db4bc56e9e5e9ad1",
+    "backend/app/agents/chat_tools/stock_tools.py": "0a732bfe07b6f91a45db1b2564b6683bb7595a50c73a1de62081ef0962a58420",
+    "backend/app/agents/financial_agent.py": "dedac858e31861473228b49264b890c6fa00aad2301f332270009ee5a7eccdcc",
+    "backend/app/agents/grounded_financial_answer.py": "53011a24a5f2923d3fa76f35cb598a8d6ebc1e8206cf41d1a11642a27bd07bfd",
+    "backend/app/core/config.py": "9142a9fb49f567dee8a572096f75e7b63998ff32b980331f4a6c3f5753e41d34",
+    "backend/app/core/request_deadline.py": "8838dc70dca84e28cc98f96b3b3e27a9dae4b2b659d6eca0226ec715d4db4081",
+    "backend/app/routers/report_chat.py": "94f44ce7926b50a8609c9bac0a9170d52f244a821eb140e011f9839f085ce6ad",
+    "backend/app/services/chat_evidence.py": "3993892cba295945f4e6916cb3f1deaa55de3e9f31bf7b966dcfda53ed8f718c",
+    "backend/app/services/chat_service.py": "69b316fbc3b43bf7999bb568f5fa9f0be2cbceef0a61ee91f3bc4f7b8c0f5cf5",
+    "backend/app/services/report_generation_budget.py": "b954548fa62ce830f095c51ea655efa5ca8c334d3e8881ed683ad54974b31018",
+    "backend/app/services/research_availability.py": "2f7f3605a09f690538c8c251c5adacfef1b79f2a2433fcb57c096c5039671f1b",
+    "backend/app/services/stock_data_service.py": "e74d7db23d9bebd5a529fdcc3bc9649e17e54f7becdd54b6645a02c45ae5d6ab",
+    "backend/app/services/tushare_eod_gateway.py": "2718b99099352d00cadf93c2fe5a72151d366dc9220d7148d86306e18f00ba7a",
+    "backend/tests/test_chat_review_r2.py": "d4f9b17cf038d9dcbc31875e3d2dfd7582d6bc2eb65c179f0a2fb3ba885c8932",
+    "docs/reviews/chatbot_review_2026-11-06_r2.md": "f5303d5dbf57e46656dc2694fee080a270ad0e4af0c395f3beeda6d14bc4cdc6",
+    "frontend/src/components/chat/ChatReasoningPanel.vue": "c53432473d8964fc573624ceefdc6e8287bac23faae885953186d729ef79a183",
+    "frontend/src/utils/chatEventNormalizer.js": "bc1a0a8702de926c79cc36509d332390f5155f2eb2b5d6a97a54d86614d739d6"
+  },
+  "verification": {
+    "backend": {
+      "command": "backend/.venv/bin/python -m pytest -q backend/tests/test_chat_review_hardening.py backend/tests/test_c4_orchestrator.py backend/tests/test_c5_confirmation_manager.py backend/tests/test_c5_action_tools.py backend/tests/test_c6_financial_skills.py backend/tests/test_c6_orchestrator_integration.py backend/tests/test_c7_planner_executor.py backend/tests/test_c7_orchestrator_integration.py backend/tests/test_c8_memory_service.py backend/tests/test_c8_memory_safety.py backend/tests/test_c8_orchestrator_memory_integration.py backend/tests/test_c8_audit_trail.py backend/tests/test_c13_streaming_events.py backend/tests/test_c13_streaming_api.py backend/tests/test_c13_streaming_persistence.py backend/tests/test_c13b_realtime_tool_events.py backend/tests/test_c14_llm_answer_generation.py backend/tests/test_c14_fallback_answer.py backend/tests/test_c16_financial_agent_phase1.py backend/tests/test_c23_financial_orchestrator_phase2e.py backend/tests/test_c24_orchestrator_synthesis_phase2e2.py backend/tests/test_c260_financial_safety_postprocessor.py backend/tests/test_c303_transaction_safety.py backend/tests/test_c3211_memory_llm.py backend/tests/test_c32_conversation_memory.py backend/tests/test_c28_browser_polish.py backend/tests/test_phase7e_p1_6_explicit_symbol_routing.py backend/tests/test_phase7e_p1_9_eod_display_normalization.py backend/tests/fundamental/test_phase7d_p0_6_stock_eod_numeric_validation.py backend/tests/fundamental/test_security_entity_resolver_marketwide.py backend/tests/fundamental/test_phase6j_report_chat_copilot.py backend/tests/fundamental/test_phase6k_report_chat_cache_rate_memory.py backend/tests/fundamental/test_phase6u_e1_3_2_metric_comparability.py backend/tests/test_c14_deepseek_client.py backend/tests/test_chat_review_r2.py backend/tests/fundamental/test_phase7d_p0_2_tushare_eod_gateway.py backend/tests/test_phase6w_r1_1_acceptance.py backend/tests/test_phase6w_r1_2_numeric_pipeline.py backend/tests/test_phase6w_r3_3i2_8_4_provider_error_normalization.py backend/tests/fundamental/test_phase6l_production_hardening.py backend/tests/fundamental/test_phase6u_d6_3_report_entity_resolution.py backend/tests/fundamental/test_phase6u_report_chain_alignment.py --disable-warnings",
+      "files": [
+        "backend/tests/test_chat_review_hardening.py",
+        "backend/tests/test_c4_orchestrator.py",
+        "backend/tests/test_c5_confirmation_manager.py",
+        "backend/tests/test_c5_action_tools.py",
+        "backend/tests/test_c6_financial_skills.py",
+        "backend/tests/test_c6_orchestrator_integration.py",
+        "backend/tests/test_c7_planner_executor.py",
+        "backend/tests/test_c7_orchestrator_integration.py",
+        "backend/tests/test_c8_memory_service.py",
+        "backend/tests/test_c8_memory_safety.py",
+        "backend/tests/test_c8_orchestrator_memory_integration.py",
+        "backend/tests/test_c8_audit_trail.py",
+        "backend/tests/test_c13_streaming_events.py",
+        "backend/tests/test_c13_streaming_api.py",
+        "backend/tests/test_c13_streaming_persistence.py",
+        "backend/tests/test_c13b_realtime_tool_events.py",
+        "backend/tests/test_c14_llm_answer_generation.py",
+        "backend/tests/test_c14_fallback_answer.py",
+        "backend/tests/test_c16_financial_agent_phase1.py",
+        "backend/tests/test_c23_financial_orchestrator_phase2e.py",
+        "backend/tests/test_c24_orchestrator_synthesis_phase2e2.py",
+        "backend/tests/test_c260_financial_safety_postprocessor.py",
+        "backend/tests/test_c303_transaction_safety.py",
+        "backend/tests/test_c3211_memory_llm.py",
+        "backend/tests/test_c32_conversation_memory.py",
+        "backend/tests/test_c28_browser_polish.py",
+        "backend/tests/test_phase7e_p1_6_explicit_symbol_routing.py",
+        "backend/tests/test_phase7e_p1_9_eod_display_normalization.py",
+        "backend/tests/fundamental/test_phase7d_p0_6_stock_eod_numeric_validation.py",
+        "backend/tests/fundamental/test_security_entity_resolver_marketwide.py",
+        "backend/tests/fundamental/test_phase6j_report_chat_copilot.py",
+        "backend/tests/fundamental/test_phase6k_report_chat_cache_rate_memory.py",
+        "backend/tests/fundamental/test_phase6u_e1_3_2_metric_comparability.py",
+        "backend/tests/test_c14_deepseek_client.py",
+        "backend/tests/test_chat_review_r2.py",
+        "backend/tests/fundamental/test_phase7d_p0_2_tushare_eod_gateway.py",
+        "backend/tests/test_phase6w_r1_1_acceptance.py",
+        "backend/tests/test_phase6w_r1_2_numeric_pipeline.py",
+        "backend/tests/test_phase6w_r3_3i2_8_4_provider_error_normalization.py",
+        "backend/tests/fundamental/test_phase6l_production_hardening.py",
+        "backend/tests/fundamental/test_phase6u_d6_3_report_entity_resolution.py",
+        "backend/tests/fundamental/test_phase6u_report_chain_alignment.py"
+      ],
+      "passed": 767,
+      "warnings": 52
+    },
+    "backend_subset": {
+      "command": "backend/.venv/bin/python -m pytest -q backend/tests/test_chat_review_r2.py backend/tests/test_chat_review_hardening.py --disable-warnings",
+      "passed": 66,
+      "included_in_backend_total": true
+    },
+    "frontend": {
+      "cwd": "frontend",
+      "command": "npm test -- src/tests/chatReducer.test.js src/tests/chatStreamingFix.test.js src/tests/chatEventNormalizer.test.js src/tests/chatP168Clarification.test.js src/tests/chatStabilityFixes.test.js src/tests/chatR2AnswerProtocol.test.js",
+      "files": [
+        "src/tests/chatReducer.test.js",
+        "src/tests/chatStreamingFix.test.js",
+        "src/tests/chatEventNormalizer.test.js",
+        "src/tests/chatP168Clarification.test.js",
+        "src/tests/chatStabilityFixes.test.js",
+        "src/tests/chatR2AnswerProtocol.test.js"
+      ],
+      "passed": 107
+    },
+    "build": {
+      "cwd": "frontend",
+      "command": "npm run build",
+      "status": "passed_with_vite_cjs_and_large_chunk_warnings"
+    },
+    "migration": {
+      "cwd": "backend",
+      "commands": [
+        ".venv/bin/alembic heads",
+        ".venv/bin/alembic upgrade t8u9v0w1x2y3:u9v0w1x2y3z4 --sql",
+        ".venv/bin/alembic downgrade u9v0w1x2y3z4:t8u9v0w1x2y3 --sql"
+      ],
+      "status": "offline_passed",
+      "applied": false
+    },
+    "redis": {
+      "status": "not_verified",
+      "reason": "Failed opening Unix socket: bind: Operation not permitted"
+    }
+  },
+  "reproductions": [
+    {
+      "id": "R3-01",
+      "entry": "chat_orchestrator.process_message",
+      "input": "000001.SH K线走势",
+      "fixture": "证券主数据只登记 000001.SZ，替代 K 线工具返回区间涨跌幅 2%",
+      "observed": {
+        "resolved": {
+          "ambiguity": false,
+          "symbols": []
+        },
+        "skill": "general_financial_answer_skill",
+        "tool_calls": [
+          {
+            "name": "get_kline_summary_tool",
+            "symbol": "000001",
+            "market": "CN"
+          }
+        ],
+        "answer_contains_wrongly_scoped_return": true,
+        "report_parse_then_ts_code": {
+          "input": "000001.SH",
+          "parsed": [
+            "CN",
+            "000001"
+          ],
+          "report_lookup_ts_code": "000001.SZ"
+        }
+      },
+      "expected": "显式后缀未确认时澄清，无数据调用。报告入口不得将显式后缀改成另一交易所。"
+    },
+    {
+      "id": "R3-02",
+      "entry": "GetQuoteTool.run → collect_financial_facts",
+      "input": {
+        "market": "CN",
+        "symbol": "600519"
+      },
+      "observed": {
+        "provider_payload": {
+          "symbol": "300750",
+          "market": "CN",
+          "currency": "USD",
+          "price": 123,
+          "change_pct": -1.5,
+          "as_of": "2026-09-09",
+          "source": "synthetic"
+        },
+        "verified_facts": [
+          {
+            "fact_id": "3d66a7c3af8ce446d6bbb6cb58e5d7f7e949533017797d0d44f4a3e5ef22fd74",
+            "entity": "CN/600519",
+            "metric": "price",
+            "period": "2026-09-09T15:59:59.999999+00:00",
+            "unit": "CNY",
+            "value": "123",
+            "source": "stock_quote_tool"
+          },
+          {
+            "fact_id": "0678ef78fa3185d8a8a43f4b18ed2981761f37b12efcf4e0d98ad789d3cb121d",
+            "entity": "CN/600519",
+            "metric": "change_pct",
+            "period": "2026-09-09T15:59:59.999999+00:00",
+            "unit": "%",
+            "value": "-1.50",
+            "source": "stock_quote_tool"
+          }
+        ]
+      },
+      "expected": "证券或币种冲突不进入事实目录。"
+    },
+    {
+      "id": "R3-03",
+      "entry": "chat_orchestrator.process_message",
+      "input": "2024年6月30日 600519 PE是多少？",
+      "fixture": "backend/tests/fixtures/phase7e_p0_1_tushare_600519_eod.json",
+      "observed": {
+        "historical_guard": false,
+        "route": "stock_eod_research",
+        "gateway_calls": [
+          [
+            "CN",
+            "600519"
+          ]
+        ],
+        "answer_data_date": "2026-09-09",
+        "answer_fixture_pe_ttm": 19.82
+      },
+      "expected": "按历史估值意图返回数据不可用或澄清，避免调用当前快照。"
+    },
+    {
+      "id": "R3-04",
+      "entry": "chat_orchestrator.process_message",
+      "input": "600519和300750行情",
+      "observed": {
+        "resolved": {
+          "ambiguity": false,
+          "symbols": [
+            "600519",
+            "300750"
+          ]
+        },
+        "gateway_calls": [
+          [
+            "CN",
+            "600519"
+          ]
+        ],
+        "subjects": [
+          {
+            "market": "CN",
+            "symbol": "600519",
+            "name": "贵州茅台",
+            "ts_code": "600519.SH"
+          }
+        ],
+        "mentioned_subjects": [
+          {
+            "market": "CN",
+            "symbol": "600519",
+            "name": "贵州茅台",
+            "ts_code": "600519.SH"
+          }
+        ],
+        "publishable": true,
+        "requires_clarification": false
+      },
+      "expected": "同时处理两只或澄清，并保留双标的上下文。"
+    },
+    {
+      "id": "R3-05",
+      "entry": "FinancialAgent.run 进度回调",
+      "input": "600519报价",
+      "observed": {
+        "input": {
+          "market": "CN",
+          "symbol": "600519",
+          "price": 999.99,
+          "as_of": "2099-01-01"
+        },
+        "events": [
+          {
+            "tool_name": "stock_quote_tool",
+            "display_name": "查询 600519 实时行情",
+            "status": "success",
+            "result_summary": "合成报价 999.99 元，日期 2099-01-01",
+            "duration_ms": 0
+          }
+        ],
+        "verified_facts": [],
+        "answer_has_price": false,
+        "model_calls": 0
+      },
+      "expected": "不向进度传递未通过事实时间门禁的数值。实际浏览器时序尚未复测。"
+    }
+  ]
+}

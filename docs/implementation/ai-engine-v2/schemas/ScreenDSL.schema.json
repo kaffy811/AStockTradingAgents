@@ -1,0 +1,79 @@
+{
+  "$defs": {
+    "Filter": {
+      "additionalProperties": false,
+      "properties": {
+        "factor": {
+          "enum": [
+            "return_20d",
+            "pe_ttm",
+            "close_above_ma20",
+            "large_order_net_5d"
+          ],
+          "title": "Factor",
+          "type": "string"
+        },
+        "operator": {
+          "enum": [
+            "gt",
+            "ge",
+            "lt",
+            "le"
+          ],
+          "title": "Operator",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 32,
+          "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "factor",
+        "operator",
+        "value"
+      ],
+      "title": "Filter",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "screen_dsl.v2",
+      "default": "screen_dsl.v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "format": "uuid",
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "universe_version": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Universe Version",
+      "type": "string"
+    },
+    "filters": {
+      "items": {
+        "$ref": "#/$defs/Filter"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Filters",
+      "type": "array"
+    }
+  },
+  "required": [
+    "snapshot_id",
+    "universe_version",
+    "filters"
+  ],
+  "title": "ScreenDSL",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -255,14 +255,16 @@ async def _synthesis_node(state: AnalysisState, config: RunnableConfig) -> dict:
         f"\n【输出语言】请使用 {lang_label} 撰写报告，"
         "除股票名称、代码、专有名词、财务字段名称可保留原文外，其余均应使用该语言。\n"
     ) if output_language != "zh-CN" else ""
+    if output_language == "en-US":
+        from app.agents.language_utils import build_output_language_instruction
+        lang_instruction = build_output_language_instruction(output_language)
 
     # ── technical_fundamental ──────────────────────────────────────────────────
     if scope == "technical_fundamental":
         tech_text = _trunc(sections.get("technical",   ""), "技术面", _SECTION_MAX_CHARS)
         fund_text = _trunc(sections.get("fundamental", ""), "基本面", _SECTION_MAX_CHARS)
         hk_note = (
-            "\n注意：港股基本面数据覆盖有限，整合时请明确说明此限制。\n"
-            if market == "HK" else ""
+            ""
         )
         prompt = (
             f"请基于以下技术面与基本面子报告，生成简洁的整合分析摘要报告。{hk_note}\n"
@@ -491,7 +493,7 @@ class LangGraphAnalysisRunner:
 
         Args:
             db:             AsyncSession（FastAPI Depends(get_db) 注入）
-            market:         "CN" 或 "HK"
+            market:         "CN"
             symbol:         股票代码
             analysis_scope: 分析范围（VALID_SCOPES 之一）
 

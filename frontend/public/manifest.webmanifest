@@ -1,7 +1,7 @@
 {
-  "name": "TradingAgents — AI 金融研究",
-  "short_name": "TradingAgents",
-  "description": "AI 驱动的多 Agent 股票研究平台",
+  "name": "盘晓 · A 股看盘",
+  "short_name": "盘晓",
+  "description": "30 秒看懂今天的 A 股行情",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#1a2540",

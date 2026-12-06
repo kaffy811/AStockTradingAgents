@@ -1,5 +1,34 @@
 <template>
-  <div class="rcp-root">
+  <div v-if="REPORT_QA_UI_ENABLED" class="rcp-root">
+    <label v-if="reportOptions.length" class="rcp-report-select">
+      <span>{{ t('rcp_selected_report') }}</span>
+      <select v-model="selectedReportId" :disabled="loading || preparing" @change="switchReport">
+        <option v-for="report in reportOptions" :key="report.report_id" :value="report.report_id">
+          {{ report.title || reportTypeLabel(report.report_type) }} · {{ report.period_end }}
+          <template v-if="report.disclosure_date"> · {{ t('rcp_disclosed_on', { date: report.disclosure_date }) }}</template>
+        </option>
+      </select>
+    </label>
+    <div class="rcp-meta-row" aria-live="polite">
+      <span>{{ t(`rcp_index_${indexStatus}`) }}</span>
+      <button
+        v-if="selectedReportId && ['missing_original', 'not_indexed'].includes(indexStatus)"
+        type="button" class="rcp-clear-btn" :disabled="preparing" @click="prepareReport"
+      >{{ t(preparing ? 'rcp_preparing_report' : 'rcp_prepare_report') }}</button>
+      <button
+        v-if="['empty', 'missing_original', 'not_indexed'].includes(indexStatus)"
+        type="button"
+        class="rcp-clear-btn"
+        @click="$emit('action', indexStatus === 'not_indexed' ? 'build_index' : 'discover_reports')"
+      >{{ t('rcp_index_view_reports') }}</button>
+      <button
+        v-if="!['loading', 'ready', 'unsupported'].includes(indexStatus)"
+        type="button"
+        class="rcp-clear-btn"
+        @click="loadIndexStatus"
+      >{{ t('chat_retry') }}</button>
+    </div>
+    <p v-if="preparationError" role="alert">{{ preparationError }}</p>
     <!-- Conversation history -->
     <div v-if="history.length" class="rcp-history">
       <div
@@ -11,10 +40,9 @@
           <span class="rcp-history-label">Q</span>
           <span class="rcp-history-text">{{ turn.question }}</span>
         </div>
-        <div class="rcp-history-a">
-          <span class="rcp-history-label rcp-history-label--a">A</span>
-          <span class="rcp-history-text rcp-history-a-text">{{ turn.answer }}</span>
-        </div>
+        <button type="button" class="rcp-clear-btn" :disabled="loading" @click="result = turn.result">
+          {{ t('rcp_view_answer') }}
+        </button>
         <div v-if="turn.cacheHit" class="rcp-history-cache-badge">{{ t('rcp_cache_hit') }}</div>
       </div>
     </div>
@@ -25,7 +53,7 @@
         v-model="question"
         class="rcp-textarea"
         :placeholder="t('rcp_placeholder')"
-        :disabled="loading"
+        :disabled="loading || !reportReady"
         maxlength="500"
         rows="2"
         @keydown.enter.exact.prevent="submit"
@@ -34,7 +62,7 @@
       ></textarea>
       <button
         class="rcp-send-btn"
-        :disabled="loading || !question.trim()"
+        :disabled="loading || !reportReady || !question.trim()"
         @click="submit"
       >
         <span v-if="loading" class="rcp-spinner"></span>
@@ -56,14 +84,14 @@
     </div>
 
     <!-- Suggestions -->
-    <div v-if="!result && !loading" class="rcp-suggestions">
+    <div v-if="reportReady && !result && !loading" class="rcp-suggestions">
       <span class="rcp-sugg-label">{{ t('rcp_try') }}</span>
       <button
         v-for="(s, i) in suggestions"
         :key="i"
         class="rcp-sugg-chip"
-        @click="useSuggestion(s)"
-      >{{ s }}</button>
+        @click="useSuggestion(s.question)"
+      >{{ s.label }}</button>
     </div>
 
     <!-- Loading skeleton -->
@@ -96,7 +124,34 @@
       <!-- Normal answer -->
       <template v-else>
         <!-- Answer text -->
-        <div class="rcp-answer">{{ cleanAnswer(result.answer) }}</div>
+        <ul v-if="result.report_facts?.length" class="rcp-facts">
+          <li v-for="fact in result.report_facts" :key="fact.fact_id">
+            <strong>{{ factLabel(fact.metric) }}</strong>
+            <template v-if="fact.evidence?.length && fact.evidence.every(evidenceLink)">
+              <a :href="evidenceLink(fact.evidence[0])" target="_blank" rel="noopener noreferrer">
+                {{ fact.value }} {{ factUnit(fact.unit) }} · {{ t('rcp_original_table') }}
+              </a>
+              <a v-for="source in fact.evidence.slice(1)" :key="source.evidence_id"
+                 :href="evidenceLink(source)" target="_blank" rel="noopener noreferrer">
+                {{ t('rcp_pdf_page', { page: source.page_start }) }}
+              </a>
+            </template>
+            <span v-else>{{ t('rcp_unavailable') }}</span>
+            <small>{{ t(`rcp_basis_${fact.basis}`) }} · {{ fact.period_start ? `${fact.period_start} – ` : '' }}{{ fact.period_end }}
+              · {{ t(`rcp_scope_${fact.scope}`) }}
+            </small>
+          </li>
+        </ul>
+        <div v-else class="rcp-answer"><MarkdownReport :content="cleanAnswer(result.answer)" /></div>
+        <template v-for="source in result.source_chunks || []" :key="source.chunk_id">
+          <a v-if="source.cell_status === 'not_disclosed' && evidenceLink(source)"
+             :href="evidenceLink(source)" target="_blank" rel="noopener noreferrer">
+            {{ t('rcp_original_table') }} · {{ t('rcp_pdf_page', { page: source.page_start }) }}
+          </a>
+        </template>
+        <a v-if="result.originalUrl" :href="result.originalUrl" target="_blank" rel="noopener noreferrer">
+          {{ t('chat_evidence_report_document') }}
+        </a>
 
         <!-- Confidence + RAG status + cache + memory badges -->
         <div class="rcp-meta-row">
@@ -119,13 +174,13 @@
         </div>
 
         <!-- Data limitations -->
-        <div v-if="result.data_limitations?.length" class="rcp-limitations">
-          <span v-for="(l, i) in result.data_limitations" :key="i" class="rcp-limit-item">{{ l }}</span>
+        <div v-if="result.data_limitations?.length && result.error_code !== 'REPORT_CELL_NOT_DISCLOSED'" class="rcp-limitations">
+          <span v-for="(l, i) in result.data_limitations" :key="i" class="rcp-limit-item">{{ publicResearchText(l) }}</span>
         </div>
 
         <!-- Source evidence: collapsed in normal mode, internals only in debug mode -->
         <details v-if="result.source_chunks?.length" class="rcp-chunks">
-          <summary class="rcp-chunks-title">查看数据来源</summary>
+          <summary class="rcp-chunks-title">{{ t('chat_evidence_show') }}</summary>
           <div
             v-for="(chunk, i) in result.source_chunks"
             :key="chunk.chunk_id || i"
@@ -141,12 +196,12 @@
                 {{ (chunk.score * 100).toFixed(0) }}%
               </span>
               <a
-                v-if="chunk.pdf_url"
-                :href="chunk.pdf_url"
+                v-if="evidenceLink(chunk)"
+                :href="evidenceLink(chunk)"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="rcp-pdf-link"
-              >PDF</a>
+              >{{ chunk.page_start ? t('rcp_pdf_page', { page: chunk.page_start }) : 'PDF' }}</a>
             </div>
 
             <!-- Citation -->
@@ -189,32 +244,25 @@
 
     <!-- Empty state (no query yet) — shows RAG index status from diagnostics -->
     <div v-else class="rcp-empty">
-      <template v-if="ragIndexStatus === 'ready'">
+      <template v-if="indexStatus === 'ready'">
         <span class="rcp-empty-icon">💬</span>
         <p class="rcp-empty-text">{{ t('rcp_empty_state') }}</p>
-      </template>
-      <template v-else-if="ragIndexStatus === 'not_indexed'">
-        <span class="rcp-empty-icon">📑</span>
-        <p class="rcp-empty-text">{{ t('rcp_rag_not_indexed') }}</p>
-      </template>
-      <template v-else-if="ragIndexStatus === 'empty'">
-        <span class="rcp-empty-icon">📭</span>
-        <p class="rcp-empty-text">{{ t('rcp_rag_empty') }}</p>
-      </template>
-      <template v-else>
-        <!-- unknown / loading -->
-        <span class="rcp-empty-icon">📄</span>
-        <p class="rcp-empty-text">{{ t('rcp_rag_unknown') }}</p>
       </template>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { REPORT_QA_UI_ENABLED } from '../../utils/researchCapabilities.js'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from '../../utils/i18n.js'
+import { useAuthStore } from '../../stores/auth.js'
+import { originalReportLink, publicResearchText, reportEvidenceLink } from '../../utils/publicResearchText.js'
+import { prepareCompanyV2Report } from '../../api/companyV2.js'
+import MarkdownReport from '../MarkdownReport.vue'
 
 const { t } = useI18n()
+const authStore = useAuthStore()
 
 const props = defineProps({
   market:         { type: String, required: true },
@@ -239,11 +287,108 @@ const isDebugMode    = import.meta.env.VITE_COMPANY_V2_DEBUG === 'true'
 
 // Conversation history for display (not the server-side Redis memory)
 const history = ref([])
+const indexStatus = ref('loading')
+const preparing = ref(false)
+const preparationError = ref('')
+const reportOptions = ref([])
+const selectedReportId = ref(null)
+const reportReady = computed(() => indexStatus.value === 'ready' && Number.isSafeInteger(selectedReportId.value))
+let indexRequest
+let answerRequest
+let preparationRequest
 
-// Stable session ID persisted in localStorage per stock
-const sessionId = computed(() => {
-  if (!props.stockCode) return null
-  const storageKey = `rcp_session_${props.stockCode}`
+async function prepareReport() {
+  if (!REPORT_QA_UI_ENABLED) return
+  if (preparing.value || !selectedReportId.value) return
+  const controller = new AbortController()
+  preparationRequest = controller
+  preparing.value = true
+  preparationError.value = ''
+  const timeout = setTimeout(() => controller.abort(), 110000)
+  try {
+    await prepareCompanyV2Report(props.market, props.stockCode, selectedReportId.value, { signal: controller.signal })
+    if (preparationRequest === controller) await loadIndexStatus()
+  } catch (error) {
+    if (preparationRequest === controller) preparationError.value = error.name === 'AbortError'
+      ? t('rcp_prepare_timeout') : (error.message || t('rcp_prepare_failed'))
+  } finally {
+    clearTimeout(timeout)
+    if (preparationRequest === controller) { preparationRequest = null; preparing.value = false }
+  }
+}
+
+async function loadIndexStatus() {
+  if (!REPORT_QA_UI_ENABLED) return
+  indexRequest?.abort()
+  indexRequest = null
+  if (props.market !== 'CN') {
+    indexStatus.value = 'unsupported'
+    return
+  }
+  const controller = new AbortController()
+  indexRequest = controller
+  indexStatus.value = 'loading'
+  const timeout = setTimeout(() => controller.abort(), 6000)
+  try {
+    const filter = selectedReportId.value ? `include_reports=true&report_id=${selectedReportId.value}` : 'include_reports=true'
+    const resp = await fetch(`/api/v1/stock/${encodeURIComponent(props.stockCode)}/report-chat/status?${filter}`, {
+      signal: controller.signal,
+      headers: authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {},
+    })
+    if (!resp.ok) throw new Error('Report index status unavailable')
+    const payload = await resp.json()
+    if (indexRequest !== controller) return
+    if (Array.isArray(payload.reports)) {
+      reportOptions.value = payload.reports.filter(report => Number.isSafeInteger(report?.report_id) && report.report_id > 0)
+      selectedReportId.value = reportOptions.value.some(report => report.report_id === payload.report_id) ? payload.report_id : null
+    }
+    indexStatus.value = ['ready', 'empty', 'missing_original', 'not_indexed', 'unsupported'].includes(payload.status)
+      ? payload.status
+      : 'unavailable'
+    if (indexStatus.value === 'ready' && (!selectedReportId.value || payload.report_id !== selectedReportId.value)) {
+      indexStatus.value = 'unavailable'
+    }
+  } catch {
+    if (indexRequest === controller) indexStatus.value = 'unavailable'
+  } finally {
+    clearTimeout(timeout)
+    if (indexRequest === controller) indexRequest = null
+  }
+}
+
+watch(() => [props.market, props.stockCode, authStore.token], () => {
+  preparationRequest?.abort()
+  preparationRequest = null
+  preparing.value = false
+  preparationError.value = ''
+  answerRequest?.abort()
+  answerRequest = null
+  loading.value = false
+  selectedReportId.value = null
+  reportOptions.value = []
+  resetView()
+  void loadIndexStatus()
+}, { immediate: true })
+function reportsUpdated(event) {
+  if (event.detail?.market === props.market && event.detail?.symbol === props.stockCode) void loadIndexStatus()
+}
+onMounted(() => window.addEventListener('panxiao-reports-updated', reportsUpdated))
+onBeforeUnmount(() => {
+  window.removeEventListener('panxiao-reports-updated', reportsUpdated)
+  preparationRequest?.abort()
+  preparationRequest = null
+  const pending = indexRequest
+  indexRequest = null
+  pending?.abort()
+  answerRequest?.abort()
+  answerRequest = null
+})
+
+// Keep each report's conversation separate.
+const sessionKey = computed(() => `rcp_session_${props.market}_${props.stockCode}_${selectedReportId.value}`)
+
+function getSessionId() {
+  const storageKey = sessionKey.value
   let id = localStorage.getItem(storageKey)
   if (!id) {
     // Generate a simple UUID-like ID
@@ -251,14 +396,14 @@ const sessionId = computed(() => {
     localStorage.setItem(storageKey, id)
   }
   return id
-})
+}
 
 const suggestions = computed(() => [
-  t('rcp_sugg1'),
-  t('rcp_sugg2'),
-  t('rcp_sugg3'),
-  t('rcp_sugg4'),
-  t('rcp_sugg5'),
+  { label: t('rcp_sugg1'), question: '这份报告的营业收入是多少？' },
+  { label: t('rcp_sugg2'), question: '经营活动现金流量净额是多少？' },
+  { label: t('rcp_sugg3'), question: '归母净利润是多少？' },
+  { label: t('rcp_sugg4'), question: '基本每股收益是多少？' },
+  { label: t('rcp_sugg5'), question: '这份财报的原文在哪？' },
 ])
 
 // ── Computed ──────────────────────────────────────────────────────────────────
@@ -281,7 +426,7 @@ function useSuggestion(s) {
 }
 
 function cleanAnswer(text) {
-  return String(text ?? '')
+  return publicResearchText(text)
     .replace(/\n*\s*_?仅供研究参考，不构成投资建议。?_?\s*/g, '\n')
     .replace(/source_chunks|review_audit|structuredfinancialdata/gi, '')
     .replace(/chunk\s*\d+/gi, '')
@@ -293,18 +438,45 @@ function toggleChunk(i) {
 }
 
 function clearHistory() {
+  resetView()
+  localStorage.removeItem(sessionKey.value)
+}
+
+function resetView() {
   history.value = []
   result.value = null
-  // Reset session ID so server memory also resets next time
-  if (props.stockCode) {
-    const storageKey = `rcp_session_${props.stockCode}`
-    localStorage.removeItem(storageKey)
-  }
+  expandedChunks.value = {}
+  question.value = ''
+  rateLimitHit.value = false
+  retryAfter.value = null
+  forceRefresh.value = false
+}
+
+function switchReport() {
+  resetView()
+  void loadIndexStatus()
+}
+
+function evidenceLink(source) {
+  return reportEvidenceLink(source, props.stockCode)
+}
+
+function factLabel(metric) {
+  const key = `chat_evidence_metric_${metric}`
+  const label = t(key)
+  return label === key ? t('chat_evidence_metric') : label
+}
+
+function factUnit(unit) {
+  return { CNY: '元', CNY_per_share: '元/股', percent: '%' }[unit] || ''
 }
 
 async function submit() {
+  if (!REPORT_QA_UI_ENABLED) return
   const q = question.value.trim()
-  if (!q || loading.value || composing.value) return
+  if (!q || !reportReady.value || loading.value || composing.value) return
+  const controller = new AbortController()
+  answerRequest = controller
 
   loading.value  = true
   result.value   = null
@@ -317,15 +489,21 @@ async function submit() {
     const url = `/api/v1/stock/${encodeURIComponent(code)}/report-chat`
     const resp = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {}),
+      },
       body: JSON.stringify({
         question:      q,
+        report_id:     selectedReportId.value,
         top_k:         6,
         force_refresh: forceRefresh.value,
-        session_id:    sessionId.value,
+        session_id:    getSessionId(),
         use_memory:    true,
       }),
     })
+    if (answerRequest !== controller) return
 
     if (resp.status === 429) {
       rateLimitHit.value = true
@@ -334,10 +512,9 @@ async function submit() {
       return
     }
 
-    if (!resp.ok) {
-      const txt = await resp.text()
+    if (!resp.ok && resp.status !== 422) {
       result.value = {
-        answer: `请求失败（${resp.status}）：${txt.slice(0, 200)}`,
+        answer: t('rcp_unavailable'),
         source_chunks: [],
         review_audit: {},
         rag_status: 'unavailable',
@@ -351,17 +528,21 @@ async function submit() {
     }
 
     const data = await resp.json()
-    result.value = {
+    if (answerRequest !== controller) return
+    const view = {
       ...data,
-      answer: cleanAnswer(data.answer),
+      answer: cleanAnswer(data.answer || t('rcp_unavailable')),
+      originalUrl: originalReportLink(data.answer),
     }
+    result.value = view
+    if (data.error_code === 'NO_VERIFIED_REPORT_FACTS') void loadIndexStatus()
 
     // Append to local conversation display history (only non-rejected answers)
     const audit = data.review_audit || {}
-    if (!audit.investment_advice_blocked && data.answer) {
+    if (resp.ok && !audit.investment_advice_blocked && data.answer) {
       history.value.push({
         question: q,
-        answer: cleanAnswer(data.answer).slice(0, 120) + (cleanAnswer(data.answer).length > 120 ? '…' : ''),
+        result: view,
         cacheHit: !!data.cache_meta?.hit,
       })
       // Keep at most 5 visible history turns
@@ -375,19 +556,23 @@ async function submit() {
     question.value = ''
 
   } catch (err) {
+    if (answerRequest !== controller) return
     result.value = {
-      answer: `网络错误：${err.message}`,
+      answer: t('rcp_unavailable'),
       source_chunks: [],
       review_audit: {},
       rag_status: 'unavailable',
       confidence: 'low',
       data_limitations: [],
-      errors: [err.message],
+      errors: [t('rcp_unavailable')],
       partial: true,
       disclaimer: t('rcp_disclaimer'),
     }
   } finally {
-    loading.value = false
+    if (answerRequest === controller) {
+      answerRequest = null
+      loading.value = false
+    }
   }
 }
 
@@ -431,16 +616,12 @@ function reportTypeClass(type) {
   border: 1px solid var(--border);
   display: flex; flex-direction: column; gap: 4px; font-size: 12px;
 }
-.rcp-history-q, .rcp-history-a { display: flex; gap: 6px; align-items: flex-start; }
+.rcp-history-q { display: flex; gap: 6px; align-items: flex-start; }
 .rcp-history-label {
   font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
   background: var(--accent, #1677ff); color: white; flex-shrink: 0; margin-top: 1px;
 }
-.rcp-history-label--a {
-  background: #389e0d;
-}
 .rcp-history-text { color: var(--text); line-height: 1.5; flex: 1; }
-.rcp-history-a-text { color: var(--muted); }
 .rcp-history-cache-badge {
   font-size: 9px; color: #d46b08; align-self: flex-end;
 }
@@ -551,6 +732,15 @@ function reportTypeClass(type) {
   font-size: 13px; color: var(--text); line-height: 1.7;
   white-space: pre-wrap; word-break: break-word;
 }
+
+.rcp-report-select { display: grid; gap: 6px; font-size: 13px; }
+.rcp-report-select select {
+  width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text); background: var(--surface2, #f8f9fa);
+}
+.rcp-facts { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rcp-facts li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; }
+.rcp-facts small { flex-basis: 100%; color: var(--muted); }
 
 /* Meta row */
 .rcp-meta-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

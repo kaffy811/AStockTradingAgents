@@ -15,7 +15,7 @@
 | uv | 最新版 | Python 包管理器（`curl -LsSf https://astral.sh/uv/install.sh \| sh`） |
 | Node.js | ≥ 20 | 前端本地开发 |
 | Supabase 账号 | — | 云端 PostgreSQL（Transaction Pooler，端口 6543） |
-| DeepSeek API Key | — | LLM 报告生成 |
+| Gemini API Key | — | 系统聊天、综合分析与问财报 |
 
 ---
 
@@ -28,7 +28,7 @@ cd backend
 
 # 复制并填写环境变量
 cp .env.example .env
-# 编辑 .env，填写 DATABASE_URL / SECRET_KEY / DEEPSEEK_API_KEY
+# 编辑 .env，填写 DATABASE_URL 和 SECRET_KEY；按启用的 AI 功能填写模型密钥
 
 # 安装依赖（首次）
 uv sync
@@ -98,7 +98,7 @@ python -m compileall backend/app -q
 
 ## 四、Docker Compose 部署
 
-### 4.1 首次部署
+### 4.1 隔离开发项目初始化
 
 ```bash
 # 在项目根目录
@@ -106,7 +106,6 @@ cp .env.example .env
 # 填写 .env 中的以下字段（必需）：
 #   DATABASE_URL    — Supabase Transaction Pooler URL（port 6543）
 #   SECRET_KEY      — 64位随机字符串（见下方生成命令）
-#   DEEPSEEK_API_KEY— DeepSeek API Key
 
 # 生成 SECRET_KEY
 python3 -c "import secrets; print(secrets.token_hex(32))"
@@ -123,19 +122,12 @@ docker compose up -d backend frontend
 
 访问 `http://localhost`（Nginx 在 80 端口提供服务）。
 
-### 4.2 后续更新部署
+### 4.2 生产发布与恢复
+
+使用 [固定镜像与发布清单](deployment_docker.md#d2-f-私有候选发布门禁)。正常发布及迁移后的显式续跑使用同一入口。
 
 ```bash
-git pull
-docker compose build
-docker compose run --rm migrate   # 仅当有新 migration 时必需
-docker compose up -d
-```
-
-### 4.3 日常重启（无代码/schema 变更）
-
-```bash
-docker compose up -d
+bash scripts/deploy_smoke_check.sh /absolute/path/release-manifest.json
 ```
 
 ### 4.4 服务架构
@@ -199,7 +191,6 @@ uv run alembic downgrade -1
 |------|------|----------|
 | `DATABASE_URL` | Supabase Transaction Pooler URL | `postgresql+asyncpg://user:pass@host:6543/postgres` |
 | `SECRET_KEY` | JWT 签名密钥（≥ 16字符，生产建议 64字符） | `python3 -c "import secrets; print(secrets.token_hex(32))"` |
-| `DEEPSEEK_API_KEY` | DeepSeek LLM API Key | `sk-...` |
 
 ### 可选变量
 
@@ -209,12 +200,15 @@ uv run alembic downgrade -1
 | `DEBUG` | `false` | 调试模式（生产必须 false） |
 | `ENABLE_CREATE_ALL` | `false` | 生产必须 false，用 Alembic 管理 schema |
 | `REDIS_URL` | `redis://redis:6379` | Redis 连接（Docker compose 内部 service name） |
-| `LLM_PROVIDER` | `deepseek` | LLM 提供商 |
-| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | DeepSeek API 基础 URL |
-| `OPENAI_API_KEY` | 空 | OpenAI 备用（留空则不使用） |
+| `LLM_PROVIDER` | `gemini` | 系统文本模型提供商 |
+| `GEMINI_API_KEY` | 空 | 填写在后端私有配置中 |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | 固定并验收实际可用模型 |
+| `OPENAI_API_KEY` | 空 | 问财报使用 `openai` 时填写 |
 | `CORS_ORIGINS` | `["http://localhost"]` | CORS 白名单，**必须为 JSON 数组格式** |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | JWT access token 有效期 |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `30` | JWT refresh token 有效期 |
+
+问财报改用 Gemini 时，按 [问财报接入 Gemini](deployment_docker.md#问财报接入-gemini) 配置独立选择器并验收。
 
 **重要：** `CORS_ORIGINS` 必须是 JSON 数组：
 ```
@@ -229,23 +223,9 @@ CORS_ORIGINS=https://yourdomain.com,http://localhost
 
 ## 七、部署验证
 
-### 快速验证（推荐）
+### 生产验证
 
-```bash
-# 运行完整的 Docker Deploy Smoke Check
-chmod +x scripts/deploy_smoke_check.sh
-./scripts/deploy_smoke_check.sh
-```
-
-该脚本自动检查：
-1. Docker / docker compose 版本
-2. `.env` 存在且无 placeholder 值
-3. `docker compose config` 验证
-4. 镜像构建
-5. Redis healthcheck
-6. Alembic migration
-7. 后端健康检查
-8. 前端 bundle 无硬编码 `localhost:8000`
+由 [发布清单门禁](deployment_docker.md#d2-f-私有候选发布门禁) 执行迁移版本核对、私有候选严格就绪、真实认证、切流和回切验证。以下命令用于隔离开发诊断。
 
 ### 手动验证
 

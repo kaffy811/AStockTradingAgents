@@ -3,7 +3,6 @@ baostock_client.py — BaoStock 免费财务数据客户端（Phase 6A）
 
 BaoStock 是免费 A 股数据源，无需付费订阅。
 提供：季频财务指标、盈利能力、成长能力、偿债能力、营运能力、现金流量。
-不提供：实时行情（用 AkShare）、港股/美股数据。
 
 使用前安装: pip install baostock
 """

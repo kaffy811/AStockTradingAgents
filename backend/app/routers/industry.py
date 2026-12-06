@@ -13,7 +13,8 @@ Industry Router — 行业分类 & 热门股查询。
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
@@ -32,6 +33,7 @@ from app.models.user import User
 from app.services.dynamic_peer_discovery_service import dynamic_peer_discovery_service
 from app.services.industry_classification_service import industry_classification_service
 from app.services.industry_hot_stock_service import industry_hot_stock_service
+from app.services.shared_daily import read_shared_industry_coverage
 
 
 # ── Pydantic schemas for dynamic peer discovery ───────────────────────────────
@@ -94,6 +96,8 @@ async def list_industries(
     market: str = "CN",
     # Public endpoint — no auth required (industry list is market reference data)
     db:     AsyncSession = Depends(get_db),
+    level: int | None = None,
+    ranking_kind: Literal["intraday", "close", "auto"] = "intraday",
 ) -> list[IndustryInfoResponse]:
     """
     查询某市场下所有已录入的申万一级行业，含行业热度摘要。
@@ -102,7 +106,17 @@ async def list_industries(
     无快照的行业返回 hot_score=null，data_quality.status="none"。
     """
     rows = await industry_classification_service.list_industries(db, market)
-    hot_summary = await industry_hot_stock_service.get_industry_hot_summary(db, market)
+    rows = [row for row in rows if level is None or row["industry_level"] == level]
+    codes = {row["industry_code"] for row in rows}
+    cutoff = datetime.now(timezone.utc)
+    hot_summary = await industry_hot_stock_service.get_industry_hot_summary(
+        db, market, industry_codes=codes, cutoff=cutoff,
+    ) if ranking_kind != "close" and codes else {}
+    if ranking_kind != "intraday" and market.upper() == "CN" and codes:
+        close_summaries = await read_shared_industry_coverage(db, codes, cutoff)
+        for code, summary in close_summaries.items():
+            if summary["trade_date"] >= hot_summary.get(code, {}).get("trade_date", ""):
+                hot_summary[code] = summary
 
     result: list[IndustryInfoResponse] = []
     for row in rows:

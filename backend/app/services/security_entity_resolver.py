@@ -24,7 +24,7 @@ from app.services.company_v2_snapshot_cache_service import company_v2_snapshot_c
 
 
 INDEX_VERSION = "v3_d6_4"
-SUPPORTED_MARKETS = ("CN", "HK", "US")
+SUPPORTED_MARKETS = ("CN",)
 _REQUEST_CACHE_KEY = "_security_entity_index_snapshot_cache"
 _CORP_SUFFIX_RE = re.compile(r"(股份有限公司|有限责任公司|有限公司|公司)$")
 _ST_PREFIX_RE = re.compile(r"^\*?ST", re.IGNORECASE)
@@ -35,9 +35,6 @@ _CONTEXT_REFERENCE_RE = re.compile(
 _COMPARISON_QUERY_RE = re.compile(r"对比|比较|相比|和|与|、|VS|vs|比呢|比一下|比一比")
 _TS_CODE_RE = re.compile(r"(?<!\d)(\d{6})\.(SH|SZ|BJ)(?![A-Z0-9])", re.IGNORECASE)
 _CN_CODE_RE = re.compile(r"(?<!\d)\d{6}(?!\d)")
-_HK_CODE_RE = re.compile(r"(?<!\d)0?\d{1,5}(?!\d)")
-_US_TICKER_RE = re.compile(r"\b[A-Z]{1,5}(?:[.-][A-Z])?\b")
-_US_TICKER_STOPWORDS = {"PDF", "URL", "HTTP", "HTTPS", "RAG", "QPDF"}
 
 
 @dataclass(frozen=True)
@@ -136,6 +133,12 @@ def normalize_security_text(text: str | None, *, strip_corp_suffix: bool = True,
     return value
 
 
+def qualified_cn_codes(query: str) -> set[str]:
+    """Read the exchange-qualified identifiers as written, without inferring an exchange."""
+    text = unicodedata.normalize("NFKC", query or "")
+    return {f"{match[1]}.{match[2].upper()}" for match in _TS_CODE_RE.finditer(text)}
+
+
 def _query_terms(text: str) -> list[str]:
     cleaned = _QUERY_NOISE_RE.sub(" ", str(text or ""))
     parts = re.split(r"[\s,，。:：;；、和与/\\()（）]+", cleaned)
@@ -150,16 +153,14 @@ def infer_exchange(market: str, symbol: str) -> str:
     market = (market or "").upper()
     symbol = str(symbol or "")
     if market == "CN":
+        if symbol.startswith("920"):
+            return "BSE"
         if symbol.startswith(("6", "5", "9")):
             return "SSE"
         if symbol.startswith(("0", "2", "3")):
             return "SZSE"
         if symbol.startswith(("4", "8")):
             return "BSE"
-    if market == "HK":
-        return "HKEX"
-    if market == "US":
-        return "US"
     return ""
 
 
@@ -170,10 +171,6 @@ def ts_code_for(market: str, symbol: str, exchange: str = "") -> str:
     if market == "CN":
         suffix = {"SSE": "SH", "SZSE": "SZ", "BSE": "BJ"}.get(exchange, "")
         return f"{symbol}.{suffix}" if suffix else symbol
-    if market == "HK":
-        return f"{symbol.zfill(5)}.HK"
-    if market == "US":
-        return symbol.upper()
     return symbol
 
 
@@ -182,10 +179,6 @@ def normalize_symbol_for_market(market: str, symbol: str) -> str:
     raw = str(symbol or "").strip()
     if market == "CN":
         return raw.zfill(6) if raw.isdigit() else raw.upper()
-    if market == "HK":
-        return raw.lstrip("0").zfill(5) if raw.isdigit() else raw.upper()
-    if market == "US":
-        return raw.upper()
     return raw
 
 
@@ -232,7 +225,9 @@ class SecurityEntityResolver:
         context_entities: list[dict[str, Any]] | None = None,
         min_confidence: float = 0.82,
     ) -> dict[str, Any]:
-        text = str(query or "")
+        text = unicodedata.normalize("NFKC", str(query or ""))
+        if market_hint and market_hint.upper() not in SUPPORTED_MARKETS:
+            return {"query": query, "entities": [], "ambiguity": False, "candidates": [], "failure_reason": "UNSUPPORTED_MARKET"}
         context_rows = list(context_entities or [])
         if context_entity:
             context_rows.insert(0, context_entity)
@@ -272,6 +267,10 @@ class SecurityEntityResolver:
                 selected.append(self._entity_from_row(ctx, confidence=0.95, match_type="context_reference"))
 
         selected = self._dedupe_entities(selected)[:5]
+        if qualified_cn_codes(text) - {entity.ts_code for entity in selected if entity.market == "CN"}:
+            # A name or conversation reference cannot override an explicit exchange.
+            selected = []
+            candidates = []
         ambiguous = False
         is_comparison_query = any(token in text for token in ("对比", "比较", "相比", "和", "与", "、", "VS", "vs"))
         if not selected and candidates:
@@ -315,6 +314,23 @@ class SecurityEntityResolver:
     _ALIAS_MIN_CANDIDATES = 2
     _ALIAS_MAX_MATCHES = 8
 
+    async def resolve_cn_name_mentions(self, db: AsyncSession | None, text: str) -> set[str] | None:
+        """Return exact A-share name mentions, preserving distinct securities sharing a name."""
+        rows = await self._load_index(db, "CN")
+        if not rows:
+            return None
+        normalized = normalize_security_text(text)
+        matches = self._continuous_name_matches(self._compile_index(rows)["name_trie"], normalized, all_positions=True)
+        names = [
+            (row["ts_code"], start, start + length) for row, length, start in matches
+            if length >= 2 and not normalized[start:start + length].isdigit()
+            and normalized[start:start + length] not in self._ALIAS_STOPWORDS
+        ]
+        return {
+            code for code, start, end in names
+            if not any(left <= start and end <= right and right - left > end - start for _, left, right in names)
+        }
+
     async def resolve_short_alias_candidates(
         self,
         db: AsyncSession | None,
@@ -357,7 +373,7 @@ class SecurityEntityResolver:
         return None
 
     def _alias_matches(self, token: str, index: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        market_priority = {"CN": 0, "HK": 1, "US": 2}
+        market_priority = {"CN": 0}
         seen: set[tuple[str, str]] = set()
         scored: list[tuple[int, int, int, str, dict[str, Any]]] = []
         for row in index:
@@ -405,23 +421,13 @@ class SecurityEntityResolver:
             return None
         if _CN_CODE_RE.search(text or "") or _TS_CODE_RE.search(text or ""):
             return None
+        if context_entities[0].get("market", "CN") != "CN":
+            return None
         entity = self._entity_from_row(context_entities[0], confidence=0.99, match_type="context_report_reference")
         return entity if entity.confidence >= min_confidence and entity.symbol else None
 
     def _markets_for_query(self, text: str) -> list[str]:
-        if _TS_CODE_RE.search(text or "") or _CN_CODE_RE.search(text or ""):
-            return ["CN"]
-        has_cjk = bool(re.search(r"[\u4e00-\u9fff]", text or ""))
-        hk_tokens = {token for token in _HK_CODE_RE.findall(text or "") if token.isdigit()}
-        if hk_tokens and not has_cjk:
-            return ["HK"]
-        us_tokens = {
-            token for token in _US_TICKER_RE.findall((text or "").upper())
-            if token not in _US_TICKER_STOPWORDS
-        }
-        if us_tokens and not has_cjk:
-            return ["US"]
-        return list(SUPPORTED_MARKETS)
+        return ["CN"]
 
     async def _load_index(self, db: AsyncSession | None, market: str) -> list[dict[str, Any]]:
         market = market.upper()
@@ -628,7 +634,7 @@ class SecurityEntityResolver:
     def _index_is_usable(self, rows: list[dict[str, Any]], market: str) -> bool:
         if not rows:
             return False
-        minimums = {"CN": 1000, "HK": 10, "US": 1}
+        minimums = {"CN": 1000}
         if len(rows) < minimums.get(market.upper(), 1):
             return False
         named = sum(1 for row in rows if row.get("short_name") and row.get("normalized_names"))
@@ -678,12 +684,6 @@ class SecurityEntityResolver:
         # would also be accepted as its bare code and bypass mismatch checks.
         qualified_codes = {code for code, _suffix in ts_tokens}
         code_tokens = set(_CN_CODE_RE.findall(text)) - qualified_codes
-        hk_tokens = {token for token in _HK_CODE_RE.findall(text) if token.isdigit()}
-        us_tokens = {
-            token for token in _US_TICKER_RE.findall(text.upper())
-            if token not in _US_TICKER_STOPWORDS
-        }
-
         compiled = self._compile_index(index)
 
         def add(row: dict[str, Any] | None, confidence: float, match_type: str, *, rank: int = 0, position: int = 9999) -> None:
@@ -711,12 +711,6 @@ class SecurityEntityResolver:
             row = compiled["cn_code"].get(code)
             if row and row.get("exchange") == suffix_to_exchange.get(suffix):
                 add(row, 1.0, "exact_ts_code", rank=1000, position=max(text.upper().find(f"{code}.{suffix}"), 0))
-        normalized_hk_tokens = {normalize_symbol_for_market("HK", token) for token in hk_tokens}
-        for token in normalized_hk_tokens:
-            add(compiled["hk_code"].get(token), 0.98, "exact_code", rank=1000, position=max(text.find(token.lstrip("0")), 0))
-        for token in us_tokens:
-            add(compiled["us_ticker"].get(token.upper()), 0.98, "exact_ticker", rank=1000, position=max(text.upper().find(token.upper()), 0))
-
         for row in compiled["exact_name"].get(normalized_text, []):
             add(row, 0.99, "exact_short_name", rank=len(normalized_text))
 
@@ -763,8 +757,6 @@ class SecurityEntityResolver:
 
         compiled: dict[str, Any] = {
             "cn_code": {},
-            "hk_code": {},
-            "us_ticker": {},
             "exact_name": {},
             "name_trie": {},
         }
@@ -777,11 +769,6 @@ class SecurityEntityResolver:
                 compiled["cn_code"][symbol] = normalized
                 if normalized.get("ts_code"):
                     compiled["cn_code"][str(normalized["ts_code"]).upper()] = normalized
-            elif market == "HK":
-                compiled["hk_code"][symbol] = normalized
-                compiled["hk_code"][symbol.lstrip("0") or symbol] = normalized
-            elif market == "US":
-                compiled["us_ticker"][symbol.upper()] = normalized
 
             for name in normalized.get("normalized_names") or []:
                 if not name:
@@ -795,9 +782,11 @@ class SecurityEntityResolver:
         self._compiled_indexes[checksum] = compiled
         return compiled
 
-    def _continuous_name_matches(self, trie: dict[str, Any], normalized_text: str) -> list[tuple[dict[str, Any], int, int]]:
+    def _continuous_name_matches(
+        self, trie: dict[str, Any], normalized_text: str, *, all_positions: bool = False,
+    ) -> list[tuple[dict[str, Any], int, int]]:
         matches: list[tuple[dict[str, Any], int, int]] = []
-        seen: set[tuple[str, str]] = set()
+        seen: set[tuple[str, str, int]] = set()
         if not normalized_text or not trie:
             return matches
         for start in range(len(normalized_text)):
@@ -812,7 +801,7 @@ class SecurityEntityResolver:
                     best_rows = node["_rows"]
                     best_len = pos - start + 1
             for row in best_rows:
-                key = (row.get("market", ""), row.get("symbol", ""))
+                key = (row.get("market", ""), row.get("symbol", ""), start if all_positions else 0)
                 if key in seen:
                     continue
                 seen.add(key)

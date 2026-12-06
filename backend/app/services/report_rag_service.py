@@ -195,8 +195,11 @@ class ReportRagService:
         """)
         params["query_vec"] = vec_str
 
-        result = await db.execute(sql, params)
-        chunk_ids = [row[0] for row in result.fetchall()]
+        # Deployments without the pgvector extension still support lexical
+        # retrieval. Roll back only the optional vector probe if it fails.
+        async with db.begin_nested():
+            result = await db.execute(sql, params)
+            chunk_ids = [row[0] for row in result.fetchall()]
 
         if not chunk_ids:
             return []
@@ -252,6 +255,8 @@ class ReportRagService:
             "report_year":   chunk.report_year,
             "period":        chunk.period,
             "chunk_index":   chunk.chunk_index,
+            "page_start":    chunk.page_start,
+            "page_end":      chunk.page_end,
             "section_title": chunk.section_title,
             "content":       content,
             "has_embedding": chunk.embedding is not None,

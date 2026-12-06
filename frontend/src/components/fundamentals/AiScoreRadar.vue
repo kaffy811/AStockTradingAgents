@@ -6,6 +6,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../utils/englishPresentation.js'
+
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 
 const props = defineProps({
@@ -62,7 +64,7 @@ async function initChart() {
   const ec = await getEcharts()
   if (chartInstance) { chartInstance.dispose(); chartInstance = null }
   chartInstance = ec.init(chartEl.value, null, { renderer: 'canvas' })
-  chartInstance.setOption(buildOption(), true)
+  setLocalizedChartOption(chartInstance, buildOption(), true)
 }
 
 let ro = null
@@ -84,7 +86,7 @@ onUnmounted(() => {
 watch(() => props.dimensions, async () => {
   await nextTick()
   if (!hasDimensions.value) return
-  if (!chartInstance) { await initChart() } else { chartInstance.setOption(buildOption(), true) }
+  if (!chartInstance) { await initChart() } else { setLocalizedChartOption(chartInstance, buildOption(), true) }
 }, { deep: true })
 </script>
 

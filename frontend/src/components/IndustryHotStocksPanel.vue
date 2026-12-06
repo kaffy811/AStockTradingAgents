@@ -30,12 +30,12 @@
       <span class="state-text error-text">{{ errorMsg }}</span>
     </div>
 
-    <!-- ── HK / unsupported ────────────────────────────────────────────────── -->
+    <!-- ── Unsupported market ────────────────────────────────────────────────── -->
     <div v-else-if="peerSource === 'unsupported'">
       <EmptyState
         icon="🌏"
         title="当前市场暂不支持行业热门股"
-        message="港股暂不使用申万行业体系，同行与行业热门股数据可能不完整。技术面、基本面和新闻面分析仍可继续参考。"
+        message="当前仅提供 A 股行业数据。"
         :compact="true"
       />
     </div>
@@ -173,7 +173,6 @@ const noneMessage = computed(() => {
 async function fetchDynamicPeers() {
   if (!props.visible || !props.market || !props.symbol) return
 
-  // HK (and any non-CN market without PEER_MAP) won't have SW industry data.
   // Short-circuit with a friendly message instead of making a request that
   // returns an empty peers array with a cryptic message field.
   if (props.market !== 'CN') {
@@ -219,7 +218,7 @@ function goDetail(item) {
 }
 
 function goAnalyze(item) {
-  router.push({ path: '/', query: { market: item.market || props.market, symbol: item.symbol } })
+  router.push({ path: '/research', query: { market: item.market || props.market, symbol: item.symbol } })
 }
 
 // ── Formatting helpers ────────────────────────────────────────────────────────

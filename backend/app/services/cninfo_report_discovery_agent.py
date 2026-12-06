@@ -6,6 +6,7 @@ from CNINFO `adjunctUrl` fields and validated by the provider layer.
 """
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from typing import Any
 
@@ -27,19 +28,21 @@ class CninfoReportDiscoveryAgent:
     ) -> dict[str, Any]:
         current_year = date.today().year
         if end_year is None:
-            end_year = current_year - 1
+            end_year = current_year
         if start_year is None:
             start_year = max(2000, end_year - 10)
 
-        resolved = await resolve_cninfo_stock(market, symbol, company_name)
-        org_id = resolved.get("org_id")
-        reports = await discover_reports(
-            resolved["symbol"],
-            start_year=start_year,
-            end_year=end_year,
-            org_id=org_id,
-            report_types=report_types,
-        )
+        try:
+            async with asyncio.timeout(30):
+                resolved = await resolve_cninfo_stock(market, symbol, company_name)
+                reports = await discover_reports(
+                    resolved["symbol"], start_year=start_year, end_year=end_year,
+                    org_id=resolved.get("org_id"), report_types=report_types,
+                )
+        except (TimeoutError, RuntimeError) as exc:
+            return {"ok": False, "reports": [], "errors": [type(exc).__name__],
+                    "error_code": "REPORT_SOURCE_UNAVAILABLE",
+                    "message": "官方报告来源暂时无法连接，请稍后重试；已获取的报告仍可查看。"}
 
         safe_reports: list[dict[str, Any]] = []
         errors: list[str] = []

@@ -22,6 +22,8 @@ from app.models.user import User
 from app.models.report_document import ReportDocument
 from app.services.report_document_classifier import (
     KIND_ANNUAL_FULL,
+    KIND_SEMI_ANNUAL_FULL,
+    KIND_QUARTERLY,
     classify_report_document,
 )
 from app.services.company_v2_ai_verification_response import (
@@ -320,7 +322,7 @@ def _company_reports_cache_key(market: str, symbol: str, report_type: str) -> st
         market.upper(),
         symbol,
         report_type or "annual",
-        version="v2",
+        version="v3",
     )
 
 
@@ -743,11 +745,14 @@ async def discover_reports(
         report_types=report_types,
         force_refresh=force_refresh,
     )
+    if not result.get("ok"):
+        return _json(result, 503)
     reports = result.get("reports") or []
     try:
         reports = await _persist_report_documents(db, symbol, reports)
     except Exception as exc:
-        result.setdefault("errors", []).append(f"report_persist_failed:{str(exc)[:100]}")
+        await db.rollback()
+        return _json({"ok": False, "error_code": "REPORT_SAVE_FAILED", "message": "报告保存未完成，请稍后重试。"}, 503)
     await _invalidate_company_v2_caches(market, symbol)
     view_model = _reports_view_model(reports, state="discovered" if reports else "empty", errors=result.get("errors", []))
     return _json({
@@ -837,7 +842,8 @@ def _reports_view_model(reports: list[dict[str, Any]], *, state: str, errors: li
 def _ts_code(symbol: str) -> str:
     if "." in symbol:
         return symbol
-    return f"{symbol}.SH" if symbol.startswith(("6", "5", "9")) else f"{symbol}.SZ"
+    from app.services.security_entity_resolver import ts_code_for
+    return ts_code_for("CN", symbol)
 
 
 def _period_end(report: dict[str, Any]) -> str | None:
@@ -916,6 +922,8 @@ async def _persist_report_documents(db: AsyncSession, symbol: str, reports: list
 
 
 async def _list_persisted_report_documents(db: AsyncSession, symbol: str, *, report_type: str = "annual") -> list[dict[str, Any]]:
+    from app.services.report_fact_publication import official_report_url
+
     ts_code = _ts_code(symbol)
     stmt = select(ReportDocument).where(ReportDocument.ts_code == ts_code)
     if report_type not in ("all", "", None):
@@ -925,7 +933,11 @@ async def _list_persisted_report_documents(db: AsyncSession, symbol: str, *, rep
     docs = result.scalars().all()
     out: list[dict[str, Any]] = []
     for doc in docs:
+        if doc.pdf_url and official_report_url(doc.pdf_url) is None:
+            continue
         classification = classify_report_document(doc.title, report_type=doc.report_type, category=doc.source)
+        if classification.report_document_kind not in {KIND_ANNUAL_FULL, KIND_SEMI_ANNUAL_FULL, KIND_QUARTERLY}:
+            continue
         if report_type == "annual" and classification.report_document_kind != KIND_ANNUAL_FULL:
             continue
         item = {
@@ -1369,7 +1381,7 @@ async def get_company_history(
             period=period,
             start_year=start_year,
             end_year=end_year,
-            force_refresh=force_refresh and user is not None and _is_dev_or_admin(user),
+            force_refresh=force_refresh and user is not None,
         )
         return _json(_public_history_payload(data, market, symbol))
     except Exception:
@@ -1457,7 +1469,8 @@ async def get_company_profile(
         return _json({
             "ok": True,
             **data,
-            "as_of_date": data.get("updated_at"),
+            "as_of_date": (data.get("source_metadata") or {}).get("as_of_date"),
+            "observed_at": (data.get("source_metadata") or {}).get("observed_at"),
         })
     except Exception:
         return _json({

@@ -6,7 +6,6 @@
       <div class="hero-chips">
         <span class="hero-chip">{{ t('hero_chip_multi_agent') }}</span>
         <span class="hero-chip">{{ t('hero_chip_a_shares') }}</span>
-        <span class="hero-chip">{{ t('hero_chip_hk') }}</span>
         <span class="hero-chip">{{ t('hero_chip_charts') }}</span>
         <span class="hero-chip">{{ t('hero_chip_reports') }}</span>
         <span class="hero-chip">{{ t('hero_chip_watchlist') }}</span>

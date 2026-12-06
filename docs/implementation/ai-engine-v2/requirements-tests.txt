@@ -1,0 +1,14 @@
+# Direct pins for narrow V2 CI. Not a hash-locked production SBOM.
+pydantic==2.13.4
+fastapi==0.136.1
+httpx==0.28.1
+pytest==9.0.3
+pytest-asyncio==1.4.0
+pandas==3.0.3
+numpy==2.4.6
+sqlalchemy==2.0.49
+asyncpg==0.31.0
+# Existing source-admission integration imports settings/database models.
+pydantic-settings==2.14.1
+redis==7.4.0
+python-dotenv==1.2.2

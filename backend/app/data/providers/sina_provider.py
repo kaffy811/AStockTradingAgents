@@ -27,6 +27,7 @@ symbol 转换：
 from __future__ import annotations
 
 import logging
+import math
 import re
 
 import requests
@@ -46,7 +47,11 @@ _HEADERS = {
 
 
 def _to_sina_symbol(symbol: str) -> str:
-    return f"sh{symbol}" if symbol.startswith("6") else f"sz{symbol}"
+    from app.services.security_entity_resolver import infer_exchange
+    prefix = {"SSE": "sh", "SZSE": "sz", "BSE": "bj"}.get(infer_exchange("CN", symbol))
+    if prefix is None:
+        raise ValueError("Unsupported A-share exchange")
+    return f"{prefix}{symbol}"
 
 
 def _safe_float(fields: list[str], idx: int) -> float | None:
@@ -94,14 +99,43 @@ class SinaQuoteProvider(BaseStockDataProvider):
                 f"Sina 请求失败 [{symbol}]: {exc}"
             ) from exc
 
-        # 提取引号内数据：var hq_str_sh600519="...";
-        match = re.search(r'"([^"]*)"', text)
+        match = re.search(rf'\bhq_str_{re.escape(sina_sym)}\s*=\s*"([^"]*)"', text)
         if not match:
-            raise RuntimeError(
-                f"Sina 响应格式异常 [{symbol}]: {text[:120]!r}"
-            )
+            raise RuntimeError(f"Sina 响应格式异常 [{symbol}]: {text[:120]!r}")
+        return self._parse_quote(match.group(1), symbol)
 
-        raw = match.group(1).strip()
+    def get_mainland_quotes(self, ts_codes: list[str]) -> dict[str, dict]:
+        """Fetch a bounded batch of exact Shanghai, Shenzhen and Beijing symbols."""
+        if not 1 <= len(ts_codes) <= 50 or any(
+            not re.fullmatch(r"(?:6[0-9]{5}\.SH|[03][0-9]{5}\.SZ|(?:[48][0-9]{5}|920[0-9]{3})\.BJ)", code) for code in ts_codes
+        ):
+            raise ValueError("Sina batch requires 1–50 verified SH/SZ/BJ codes")
+        expected = {code[-2:].lower() + code[:6]: code for code in ts_codes}
+        response = requests.get(
+            _URL.format(",".join(expected)), headers=_HEADERS, timeout=8, allow_redirects=False,
+        )
+        if response.status_code != 200:
+            raise RuntimeError(f"Sina batch HTTP {response.status_code}")
+        quotes = {}
+        seen = set()
+        for sina_sym, raw in re.findall(
+            r'\bhq_str_([a-z0-9]+)\s*=\s*"([^"]*)"', response.content.decode("gb18030"),
+        ):
+            if sina_sym not in expected:
+                continue
+            code = expected[sina_sym]
+            if code in seen:
+                raise ValueError("Sina batch contains a duplicate symbol")
+            seen.add(code)
+            try:
+                quotes[code] = self._parse_quote(raw, code[:6])
+            except ValueError:
+                continue
+        return quotes
+
+    @staticmethod
+    def _parse_quote(raw: str, symbol: str) -> dict:
+        raw = raw.strip()
         if not raw:
             raise ValueError(
                 f"Sina 返回空数据 [{symbol}]，股票可能已停牌或代码有误。"
@@ -128,7 +162,7 @@ class SinaQuoteProvider(BaseStockDataProvider):
 
         # 成交数量原始单位已为股；不能按腾讯的手数口径再次乘 100。
         raw_vol = _safe_float(fields, 8)
-        volume = int(raw_vol) if raw_vol is not None else None
+        volume = int(raw_vol) if raw_vol is not None and math.isfinite(raw_vol) else None
 
         trade_date = _safe_str(fields, 30)
         trade_time = _safe_str(fields, 31)

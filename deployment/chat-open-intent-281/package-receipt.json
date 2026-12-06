@@ -1,0 +1,9 @@
+{
+  "commit": "8a69803696e197e23dffaedac542d2a33d85a31e",
+  "archive_sha256": "042d96684ee45d8b678e112e35dc4f3581102532593c115c18a27a4c3a4dbcf0",
+  "controller_sha256": "f5baf1d228ac6773d87af7a659387f3a8b8afb32c3ee2881134829ae087b8ba6",
+  "package_bytes": 413340,
+  "package_file_count": 44,
+  "public_files": 65,
+  "backend_runtime_files": 8
+}

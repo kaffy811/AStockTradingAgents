@@ -1,0 +1,187 @@
+{
+  "numeric_lexical_boundaries": [
+    {
+      "input": "净利润达到九十九亿。",
+      "output": "净利润达到九十九亿。",
+      "rejected": false
+    },
+    {
+      "input": "ROE为三成。",
+      "output": "ROE为三成。",
+      "rejected": false
+    },
+    {
+      "input": "利润下降两成。",
+      "output": "利润下降两成。",
+      "rejected": false
+    },
+    {
+      "input": "ROE为二十％。",
+      "output": "ROE为二十％。",
+      "rejected": false
+    },
+    {
+      "input": "ROE is twenty percent.",
+      "output": "ROE is twenty percent.",
+      "rejected": false
+    },
+    {
+      "input": "ROE为20%。",
+      "output": "相关数值缺少结构化证据绑定，已省略；请查看工具数据或财报原文。",
+      "rejected": true
+    }
+  ],
+  "numeric_final_answer": {
+    "summary": "净利润达到九十九亿。ROE为三成。",
+    "data_points": [
+      {
+        "label": "行情",
+        "value": "现价20元，代码600519"
+      }
+    ],
+    "analysis": "",
+    "business_analysis": "",
+    "market_analysis": "",
+    "linkage_analysis": "",
+    "risk_points": [
+      "利润下降两成。"
+    ],
+    "sources": [],
+    "data_quality": {
+      "report_verified": false,
+      "report_source_level": "",
+      "market_data_available": false,
+      "warnings": [],
+      "level": "insufficient",
+      "reason": "",
+      "verified_data": [],
+      "missing_data": [],
+      "failed_tools": [],
+      "stale_data": [],
+      "source_count": 0,
+      "tool_count": 0,
+      "warning_flags": []
+    },
+    "disclaimer": "仅供研究参考，不构成任何投资建议。"
+  },
+  "numeric_agent_output": {
+    "answer": "## 结论摘要\n公司净利润达到九十九亿，ROE为三成。\n\n## 关键数据\n- 查询 AAPL 实时行情: AAPL 价格: 180.0 涨跌: +0.84%\n\n## 基本面与业务\nROE is twenty percent.\n\n## 风险与数据限制\n- 利润下降两成。\n- 数据质量：low；仅获取到行情或新闻数据，缺少财务及深度研究数据。\n\n## 来源\n- 本次工具结果（见关键数据）。\n\n_仅供研究参考，不构成投资建议。_",
+    "public_deltas": [
+      "## 结论摘要\n公司净利润达到九十九亿，ROE为三成。\n\n## 关键数据\n- 查询 AAPL 实时行情: AAPL 价格: 180.0 涨跌: +0.84%\n\n## 基本面与业务\nROE is twenty percent.\n\n## 风险与数据限制\n- 利润下降两成。\n- 数据质量：low；仅获取到行情或新闻数据，缺少财务及深度研究数据。\n\n## 来源\n- 本次工具结果（见关键数据）。\n\n_仅供研究参考，不构成投资建议。_"
+    ]
+  },
+  "memory_after_eod": {
+    "eod_symbol": "600519",
+    "pending_update": null,
+    "memory": {
+      "recent_symbols": [
+        {
+          "market": "CN",
+          "symbol": "300750",
+          "name": "宁德时代"
+        }
+      ]
+    }
+  },
+  "followup_after_switch": {
+    "question": "它为什么涨",
+    "last_explicit_symbol": "600519",
+    "skill": "stock_anomaly_skill",
+    "actual_entity": {
+      "market": "CN",
+      "symbol": "300750",
+      "name": "宁德时代",
+      "ts_code": "300750.SZ"
+    },
+    "calls": [
+      {
+        "tool": "get_quote_tool",
+        "symbol": "300750"
+      },
+      {
+        "tool": "get_kline_summary_tool",
+        "symbol": "300750"
+      },
+      {
+        "tool": "get_latest_news_tool",
+        "symbol": "300750"
+      }
+    ],
+    "answer": "### 异动研究摘要\n\n**宁德时代（CN/300750）**\n\n### 关键发现\n\n**技术面：**\n- 当前价 **20**，涨跌幅 -1%\n- 近20日区间涨跌幅：**-1.00%**\n\n**新闻面：**\n- 近72小时内暂无新闻数据\n\n**风险点：**\n- 短期涨幅较大需关注高位回调风险\n- 新闻面信息的真实性与持续性有待观察\n\n### 后续观察\n\n如需深度分析，可输入「帮我生成综合报告」获取基本面与技术面完整报告。\n\n_仅供研究参考，不构成投资建议。_"
+  },
+  "main_chat_budget_entry": {
+    "query": "600519财报盈利能力",
+    "skill": "report_explanation_skill",
+    "rate_checker_calls": 0,
+    "report_agent_calls": 1,
+    "answer": "合成财报分析\n\n_仅供研究参考，不构成投资建议。_"
+  },
+  "sse_answer_events": [
+    {
+      "event_type": "final_answer",
+      "sequence": 5,
+      "message_id": "4b36518f-5ea3-49a5-b4ae-fad41d48f3ec",
+      "payload": {
+        "full_text": "已核验的最终回答",
+        "summary": "已核验的最终回答"
+      },
+      "created_at": "2026-11-07T02:11:21.062563+00:00"
+    },
+    {
+      "event_type": "answer_delta",
+      "sequence": 6,
+      "message_id": "4b36518f-5ea3-49a5-b4ae-fad41d48f3ec",
+      "payload": {
+        "delta": "已核验的最终回答"
+      },
+      "created_at": "2026-11-07T02:11:21.062578+00:00"
+    },
+    {
+      "event_type": "answer_completed",
+      "sequence": 7,
+      "message_id": "4b36518f-5ea3-49a5-b4ae-fad41d48f3ec",
+      "payload": {
+        "answer": "已核验的最终回答",
+        "final_answer": "已核验的最终回答",
+        "answer_length": 8,
+        "status": "completed",
+        "error_code": null
+      },
+      "created_at": "2026-11-07T02:11:21.083669+00:00"
+    }
+  ],
+  "frontend_answer_snapshots": [
+    {
+      "event": "final_answer",
+      "content": "已核验的最终回答",
+      "answerContent": "已核验的最终回答"
+    },
+    {
+      "event": "answer_delta",
+      "content": "已核验的最终回答已核验的最终回答",
+      "answerContent": "已核验的最终回答已核验的最终回答"
+    },
+    {
+      "event": "answer_completed",
+      "content": "已核验的最终回答",
+      "answerContent": "已核验的最终回答"
+    }
+  ],
+  "eod_metadata_persistence": {
+    "mock_mode": false,
+    "orchestrator": "c8_memory_audit"
+  },
+  "future_rag_review": {
+    "overall_confidence": "high",
+    "overall_score": 1.0,
+    "source_score": 1.0,
+    "freshness_score": 1.0,
+    "consistency_score": 1.0,
+    "missing_sources": [],
+    "stale_documents": [],
+    "conflicts": [],
+    "warnings": [],
+    "approved_for_answer": true,
+    "doc_count": 1
+  }
+}

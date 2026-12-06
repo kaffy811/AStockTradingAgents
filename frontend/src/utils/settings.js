@@ -3,7 +3,7 @@
  *
  * Key:    tradingagents:settings:v1
  * Format: {
- *   default_market:         "CN" | "HK",
+ *   default_market:         "CN",
  *   default_analysis_scope: string,
  *   auto_save_report:       boolean,
  *   default_news_hours:     number,
@@ -40,7 +40,9 @@ export function getSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     const stored = raw ? JSON.parse(raw) : {}
-    return { ...DEFAULTS, ...stored }
+    const settings = { ...DEFAULTS, ...stored, default_market: "CN" }
+    if (settings.language === 'en-US') settings.report_language = 'en-US'
+    return settings
   } catch {
     return { ...DEFAULTS }
   }
@@ -52,7 +54,8 @@ export function getSettings() {
  */
 export function saveSettings(patch) {
   const current = getSettings()
-  const updated = { ...current, ...patch }
+  const updated = { ...current, ...patch, default_market: "CN" }
+  if (updated.language === 'en-US') updated.report_language = 'en-US'
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
     // Keep M4-b.6 dev_mode key in sync

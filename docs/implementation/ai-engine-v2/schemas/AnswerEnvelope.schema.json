@@ -1,0 +1,260 @@
+{
+  "$defs": {
+    "Coverage": {
+      "additionalProperties": false,
+      "properties": {
+        "eligible": {
+          "minimum": 0,
+          "title": "Eligible",
+          "type": "integer"
+        },
+        "valid": {
+          "minimum": 0,
+          "title": "Valid",
+          "type": "integer"
+        },
+        "industry_target": {
+          "minimum": 0,
+          "title": "Industry Target",
+          "type": "integer"
+        },
+        "industry_valid": {
+          "minimum": 0,
+          "title": "Industry Valid",
+          "type": "integer"
+        },
+        "classification_version": {
+          "title": "Classification Version",
+          "type": "string"
+        },
+        "universe_version": {
+          "title": "Universe Version",
+          "type": "string"
+        },
+        "calculation_method": {
+          "title": "Calculation Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "eligible",
+        "valid",
+        "industry_target",
+        "industry_valid",
+        "classification_version",
+        "universe_version",
+        "calculation_method"
+      ],
+      "title": "Coverage",
+      "type": "object"
+    },
+    "RenderedBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Block Id",
+          "type": "string"
+        },
+        "subject_id": {
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "block_id",
+        "subject_id",
+        "text",
+        "evidence_refs"
+      ],
+      "title": "RenderedBlock",
+      "type": "object"
+    },
+    "TaskOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "task_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "execution_state": {
+          "enum": [
+            "queued",
+            "running",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ],
+          "title": "Execution State",
+          "type": "string"
+        },
+        "fulfillment_state": {
+          "enum": [
+            "answered",
+            "partial",
+            "needs_clarification",
+            "unavailable"
+          ],
+          "title": "Fulfillment State",
+          "type": "string"
+        },
+        "reason_codes": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "title": "Reason Codes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "task_id",
+        "execution_state",
+        "fulfillment_state",
+        "reason_codes"
+      ],
+      "title": "TaskOutcome",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "assistant_delivery.v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "answer_id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "Answer Id",
+      "type": "string"
+    },
+    "turn_request_id": {
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "title": "Turn Request Id",
+      "type": "string"
+    },
+    "context_id": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "title": "Context Id",
+      "type": "string"
+    },
+    "proposal_hash": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Proposal Hash",
+      "type": "string"
+    },
+    "renderer_version": {
+      "title": "Renderer Version",
+      "type": "string"
+    },
+    "template_version": {
+      "title": "Template Version",
+      "type": "string"
+    },
+    "blocks": {
+      "items": {
+        "$ref": "#/$defs/RenderedBlock"
+      },
+      "title": "Blocks",
+      "type": "array"
+    },
+    "outcomes": {
+      "items": {
+        "$ref": "#/$defs/TaskOutcome"
+      },
+      "title": "Outcomes",
+      "type": "array"
+    },
+    "coverage": {
+      "$ref": "#/$defs/Coverage"
+    },
+    "session_state": {
+      "enum": [
+        "preopen",
+        "auction",
+        "continuous",
+        "break",
+        "closed",
+        "holiday",
+        "suspended",
+        "unknown"
+      ],
+      "title": "Session State",
+      "type": "string"
+    },
+    "freshness": {
+      "enum": [
+        "live_verified",
+        "delayed",
+        "eod_current",
+        "stale",
+        "unknown"
+      ],
+      "title": "Freshness",
+      "type": "string"
+    },
+    "completeness": {
+      "enum": [
+        "complete",
+        "partial",
+        "unavailable",
+        "not_applicable"
+      ],
+      "title": "Completeness",
+      "type": "string"
+    },
+    "model_state": {
+      "enum": [
+        "enabled",
+        "disabled",
+        "quota_limited",
+        "provider_error"
+      ],
+      "title": "Model State",
+      "type": "string"
+    },
+    "action_ids": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+        "type": "string"
+      },
+      "maxItems": 3,
+      "title": "Action Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "answer_id",
+    "turn_request_id",
+    "context_id",
+    "proposal_hash",
+    "renderer_version",
+    "template_version",
+    "blocks",
+    "outcomes",
+    "coverage",
+    "session_state",
+    "freshness",
+    "completeness",
+    "model_state",
+    "action_ids"
+  ],
+  "title": "AnswerEnvelope",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

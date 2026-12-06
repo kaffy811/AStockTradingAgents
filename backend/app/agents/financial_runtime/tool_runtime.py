@@ -45,6 +45,8 @@ def _ts_code(entity: SecurityEntity | dict[str, Any] | None) -> str:
     symbol = str(data.get("symbol") or "")
     market = str(data.get("market") or "CN").upper()
     if market == "CN":
+        if symbol.startswith("920"):
+            return f"{symbol}.BJ"
         if symbol.startswith(("6", "5", "9")):
             return f"{symbol}.SH"
         if symbol.startswith(("0", "2", "3")):

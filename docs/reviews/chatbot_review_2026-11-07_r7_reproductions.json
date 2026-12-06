@@ -1,0 +1,391 @@
+{
+  "date": "2026-11-07",
+  "workspace": "/Users/kaffy/Documents/TradingAgents",
+  "branch": "release/demo-staging",
+  "head": "e457475a99acd7c6d475d27abb379854fc741206",
+  "scope": "R6 原始回归、R7 隔离数据库与公开供应商样本。应用工作树未修改。",
+  "matched_developer_file_sha256": {
+    "backend/app/services/report_period.py": "01b37d28fdd658ebafcae8986160a90e0e0a3e0c52ec2ae5cd9e3d6cd22fac01",
+    "backend/app/agent/report_context.py": "957dd7f28d6eeca5506b54b24627f7b6aaea0d5500bddc1718d02a8df8bb0af3",
+    "backend/app/agent/report_chat_copilot_agent.py": "5ee7ad0dc0d4795690e5ddf372e499e26cefd4c673a0dff72e204895eb91a0ec",
+    "backend/app/services/research_availability.py": "5f31e9263191196beb071883538ecf2fd5e08c60ee2ab5fa97c7e2407b58f1c9",
+    "backend/app/services/market_data_provenance.py": "e54f6630c14a19b7ecd7d86632a749160743646d9080739f5c8af9aff720d98e",
+    "backend/app/agents/chat_tools/stock_tools.py": "d9c446cd16b1b41c22ecd66c62c1edbceb255ecaf80a345d2bc45aa27836dc7b",
+    "backend/app/agents/grounded_financial_answer.py": "f6c2128799421caff05bcfc9634f25372e328d2c6913b352b4299ca92b2d1317",
+    "backend/tests/test_chat_review_r6.py": "f73d3017e3d0953c5532aebe6095f71a461884270e43e605277ff64e33d175b7"
+  },
+  "verification": {
+    "backend": {
+      "command": "backend/.venv/bin/python -m pytest -q backend/tests/test_chat_review_hardening.py backend/tests/test_c4_orchestrator.py backend/tests/test_c5_confirmation_manager.py backend/tests/test_c5_action_tools.py backend/tests/test_c6_financial_skills.py backend/tests/test_c6_orchestrator_integration.py backend/tests/test_c7_planner_executor.py backend/tests/test_c7_orchestrator_integration.py backend/tests/test_c8_memory_service.py backend/tests/test_c8_memory_safety.py backend/tests/test_c8_orchestrator_memory_integration.py backend/tests/test_c8_audit_trail.py backend/tests/test_c13_streaming_events.py backend/tests/test_c13_streaming_api.py backend/tests/test_c13_streaming_persistence.py backend/tests/test_c13b_realtime_tool_events.py backend/tests/test_c14_llm_answer_generation.py backend/tests/test_c14_fallback_answer.py backend/tests/test_c16_financial_agent_phase1.py backend/tests/test_c23_financial_orchestrator_phase2e.py backend/tests/test_c24_orchestrator_synthesis_phase2e2.py backend/tests/test_c260_financial_safety_postprocessor.py backend/tests/test_c303_transaction_safety.py backend/tests/test_c3211_memory_llm.py backend/tests/test_c32_conversation_memory.py backend/tests/test_c28_browser_polish.py backend/tests/test_phase7e_p1_6_explicit_symbol_routing.py backend/tests/test_phase7e_p1_9_eod_display_normalization.py backend/tests/fundamental/test_phase7d_p0_6_stock_eod_numeric_validation.py backend/tests/fundamental/test_security_entity_resolver_marketwide.py backend/tests/fundamental/test_phase6j_report_chat_copilot.py backend/tests/fundamental/test_phase6k_report_chat_cache_rate_memory.py backend/tests/fundamental/test_phase6u_e1_3_2_metric_comparability.py backend/tests/test_c14_deepseek_client.py backend/tests/test_chat_review_r2.py backend/tests/fundamental/test_phase7d_p0_2_tushare_eod_gateway.py backend/tests/test_phase6w_r1_1_acceptance.py backend/tests/test_phase6w_r1_2_numeric_pipeline.py backend/tests/test_phase6w_r3_3i2_8_4_provider_error_normalization.py backend/tests/fundamental/test_phase6l_production_hardening.py backend/tests/fundamental/test_phase6u_d6_3_report_entity_resolution.py backend/tests/fundamental/test_phase6u_report_chain_alignment.py backend/tests/test_chat_review_r3.py backend/tests/test_market_io_resilience.py backend/tests/test_chat_review_r4.py backend/tests/test_chat_review_r5.py backend/tests/test_chat_review_r6.py --disable-warnings --tb=short",
+      "files": [
+        "backend/tests/test_chat_review_hardening.py",
+        "backend/tests/test_c4_orchestrator.py",
+        "backend/tests/test_c5_confirmation_manager.py",
+        "backend/tests/test_c5_action_tools.py",
+        "backend/tests/test_c6_financial_skills.py",
+        "backend/tests/test_c6_orchestrator_integration.py",
+        "backend/tests/test_c7_planner_executor.py",
+        "backend/tests/test_c7_orchestrator_integration.py",
+        "backend/tests/test_c8_memory_service.py",
+        "backend/tests/test_c8_memory_safety.py",
+        "backend/tests/test_c8_orchestrator_memory_integration.py",
+        "backend/tests/test_c8_audit_trail.py",
+        "backend/tests/test_c13_streaming_events.py",
+        "backend/tests/test_c13_streaming_api.py",
+        "backend/tests/test_c13_streaming_persistence.py",
+        "backend/tests/test_c13b_realtime_tool_events.py",
+        "backend/tests/test_c14_llm_answer_generation.py",
+        "backend/tests/test_c14_fallback_answer.py",
+        "backend/tests/test_c16_financial_agent_phase1.py",
+        "backend/tests/test_c23_financial_orchestrator_phase2e.py",
+        "backend/tests/test_c24_orchestrator_synthesis_phase2e2.py",
+        "backend/tests/test_c260_financial_safety_postprocessor.py",
+        "backend/tests/test_c303_transaction_safety.py",
+        "backend/tests/test_c3211_memory_llm.py",
+        "backend/tests/test_c32_conversation_memory.py",
+        "backend/tests/test_c28_browser_polish.py",
+        "backend/tests/test_phase7e_p1_6_explicit_symbol_routing.py",
+        "backend/tests/test_phase7e_p1_9_eod_display_normalization.py",
+        "backend/tests/fundamental/test_phase7d_p0_6_stock_eod_numeric_validation.py",
+        "backend/tests/fundamental/test_security_entity_resolver_marketwide.py",
+        "backend/tests/fundamental/test_phase6j_report_chat_copilot.py",
+        "backend/tests/fundamental/test_phase6k_report_chat_cache_rate_memory.py",
+        "backend/tests/fundamental/test_phase6u_e1_3_2_metric_comparability.py",
+        "backend/tests/test_c14_deepseek_client.py",
+        "backend/tests/test_chat_review_r2.py",
+        "backend/tests/fundamental/test_phase7d_p0_2_tushare_eod_gateway.py",
+        "backend/tests/test_phase6w_r1_1_acceptance.py",
+        "backend/tests/test_phase6w_r1_2_numeric_pipeline.py",
+        "backend/tests/test_phase6w_r3_3i2_8_4_provider_error_normalization.py",
+        "backend/tests/fundamental/test_phase6l_production_hardening.py",
+        "backend/tests/fundamental/test_phase6u_d6_3_report_entity_resolution.py",
+        "backend/tests/fundamental/test_phase6u_report_chain_alignment.py",
+        "backend/tests/test_chat_review_r3.py",
+        "backend/tests/test_market_io_resilience.py",
+        "backend/tests/test_chat_review_r4.py",
+        "backend/tests/test_chat_review_r5.py",
+        "backend/tests/test_chat_review_r6.py"
+      ],
+      "passed": 929,
+      "warnings": 52
+    },
+    "frontend": {
+      "cwd": "frontend",
+      "command": "npm test -- src/tests/chatReducer.test.js src/tests/chatStreamingFix.test.js src/tests/chatEventNormalizer.test.js src/tests/chatP168Clarification.test.js src/tests/chatStabilityFixes.test.js src/tests/chatR2AnswerProtocol.test.js src/tests/chatR3ToolProgress.test.js src/tests/chatR4QuoteCard.test.js",
+      "files": [
+        "src/tests/chatReducer.test.js",
+        "src/tests/chatStreamingFix.test.js",
+        "src/tests/chatEventNormalizer.test.js",
+        "src/tests/chatP168Clarification.test.js",
+        "src/tests/chatStabilityFixes.test.js",
+        "src/tests/chatR2AnswerProtocol.test.js",
+        "src/tests/chatR3ToolProgress.test.js",
+        "src/tests/chatR4QuoteCard.test.js"
+      ],
+      "passed": 110
+    },
+    "build": {
+      "cwd": "frontend",
+      "command": "npm run build",
+      "status": "passed_with_vite_cjs_and_large_chunk_warnings"
+    },
+    "migration": {
+      "cwd": "backend",
+      "commands": [
+        ".venv/bin/alembic heads",
+        ".venv/bin/alembic upgrade t8u9v0w1x2y3:u9v0w1x2y3z4 --sql",
+        ".venv/bin/alembic downgrade u9v0w1x2y3z4:t8u9v0w1x2y3 --sql"
+      ],
+      "status": "offline_passed_and_isolated_database_transition_passed"
+    },
+    "postgresql": {
+      "status": "partial_pass_concurrency_blocker",
+      "bundle": "@embedded-postgres/darwin-arm64@17.11.0-beta.19",
+      "bundle_sha256": "d290b5793619fc909e1616fc4520c95fe6dff8a762aa6bd60f615bbdbbfb73a5",
+      "scope": "私有 Unix 套接字，无 TCP。由 ORM 创建前置三表，在临时库标记前序 revision 再执行实际证据迁移。回放路由使用测试身份注入。提交失败用数据库延迟触发器，替代上游研究结果。",
+      "baseline": {
+        "server": "17.11",
+        "upgrade": "u9v0w1x2y3z4 (head)",
+        "replay": {
+          "owner_http": 200,
+          "other_http": 404,
+          "cache_control": "no-store",
+          "recomputed": "10.00",
+          "soft_deleted_http": 404
+        },
+        "immutable": {
+          "sqlstate": "P0001"
+        },
+        "cascade_count": 0,
+        "concurrent": {
+          "attempts": [
+            {
+              "state": "committed"
+            },
+            {
+              "state": "db_error",
+              "sqlstate": "40P01",
+              "deadlock": true
+            }
+          ],
+          "post_commit": {
+            "roles": [
+              "assistant"
+            ],
+            "checked_count": 1,
+            "snapshot_count": 1,
+            "memory_version": 1
+          }
+        },
+        "forced_commit_failure": {
+          "checked_body_or_card_published": false,
+          "error_event": true,
+          "post_rollback": {
+            "roles": [
+              "user",
+              "assistant"
+            ],
+            "checked_count": 0,
+            "snapshot_count": 0,
+            "memory_version": null
+          }
+        },
+        "downgrade_and_reupgrade": {
+          "table_and_function_removed": true,
+          "current": "u9v0w1x2y3z4 (head)",
+          "owner_replay_after_reupgrade": 200
+        }
+      },
+      "control": {
+        "server": "17.11",
+        "upgrade": "u9v0w1x2y3z4 (head)",
+        "replay": {
+          "owner_http": 200,
+          "other_http": 404,
+          "cache_control": "no-store",
+          "recomputed": "10.00",
+          "soft_deleted_http": 404
+        },
+        "immutable": {
+          "sqlstate": "P0001"
+        },
+        "cascade_count": 0,
+        "concurrent": {
+          "attempts": [
+            {
+              "state": "version_rejected",
+              "code": "CHAT_CONTEXT_VERSION_CONFLICT"
+            },
+            {
+              "state": "committed"
+            }
+          ],
+          "post_commit": {
+            "roles": [
+              "assistant"
+            ],
+            "checked_count": 1,
+            "snapshot_count": 1,
+            "memory_version": 1
+          }
+        },
+        "forced_commit_failure": {
+          "checked_body_or_card_published": false,
+          "error_event": true,
+          "post_rollback": {
+            "roles": [
+              "user",
+              "assistant"
+            ],
+            "checked_count": 0,
+            "snapshot_count": 0,
+            "memory_version": null
+          }
+        },
+        "downgrade_and_reupgrade": {
+          "table_and_function_removed": true,
+          "current": "u9v0w1x2y3z4 (head)",
+          "owner_replay_after_reupgrade": 200
+        }
+      }
+    },
+    "suppliers": {
+      "request_started_utc": "2026-11-07T19:43:45.999302+00:00",
+      "symbol": "600519.SH",
+      "results": {
+        "eastmoney": {
+          "received": false,
+          "error_type": "RuntimeError",
+          "cause_type": "RuntimeError",
+          "http_status": null
+        },
+        "sina": {
+          "received": true,
+          "raw_adapter_fields": [
+            "amount",
+            "change",
+            "change_pct",
+            "high",
+            "low",
+            "name",
+            "open",
+            "prev_close",
+            "price",
+            "symbol",
+            "trade_time",
+            "volume"
+          ],
+          "adapter_values": {
+            "symbol": "600519",
+            "trade_time": "2026-11-06 15:34:59",
+            "price": 1453.0,
+            "change_pct": 0.069
+          },
+          "qualified": true,
+          "normalized": {
+            "observation_utc": "2026-11-06T07:34:59+00:00",
+            "currency": "CNY",
+            "price": "1453.0",
+            "change_pct": "0.07"
+          },
+          "adapter_payload_sha256": "78b16a3d645c084f5482a52dd793eff173795f688f63297e3e85813fe3362667"
+        },
+        "eastmoney_kline_none": {
+          "received": true,
+          "adjustment_requested": "none",
+          "count": 5,
+          "interval": {
+            "start_at": "2026-11-02T15:59:59.999999+00:00",
+            "end_at": "2026-11-06T15:59:59.999999+00:00",
+            "start_close": "1439.1",
+            "end_close": "1453.0"
+          },
+          "recomputed_change_pct": "0.97",
+          "adjustment_factor_revision_verified": false,
+          "adapter_payload_sha256": "fc572cdb3f56bfbf67194830edf75f138dc6e34517d7f86da659792bccc632d4"
+        },
+        "eastmoney_kline_qfq": {
+          "received": true,
+          "adjustment_requested": "qfq",
+          "count": 5,
+          "interval": {
+            "start_at": "2026-11-02T15:59:59.999999+00:00",
+            "end_at": "2026-11-06T15:59:59.999999+00:00",
+            "start_close": "1439.1",
+            "end_close": "1453.0"
+          },
+          "recomputed_change_pct": "0.97",
+          "adjustment_factor_revision_verified": false,
+          "adapter_payload_sha256": "fc572cdb3f56bfbf67194830edf75f138dc6e34517d7f86da659792bccc632d4"
+        }
+      },
+      "captured_sina_cache_replay": {
+        "fixture": "固定公开响应字段；本地缓存自然时钟被设为已过期，实时源故障为测试替身。",
+        "fresh_cache_status": "cached",
+        "stale_card": {
+          "name": "600519",
+          "market": "CN",
+          "symbol": "600519",
+          "price": "1453.0",
+          "currency": "CNY",
+          "asOf": "2026-11-06T07:34:59+00:00",
+          "quoteStatus": "stale",
+          "changePct": "+0.07%",
+          "changeDir": "up",
+          "links": [
+            {
+              "label": "查看股票详情",
+              "path": "/stocks/CN/600519"
+            }
+          ]
+        },
+        "facts": [
+          {
+            "fact_id": "37f277d37cb3191d68fc1bf9365680eae3bee30441ec0273d9037269401e9de4",
+            "entity": "CN/600519",
+            "metric": "price",
+            "period": "2026-11-06T07:34:59+00:00",
+            "unit": "CNY",
+            "value": "1453.0",
+            "source": "get_quote_tool",
+            "ts_code": "600519.SH",
+            "source_symbol": "600519",
+            "provider": "sina",
+            "quote_status": "stale"
+          },
+          {
+            "fact_id": "201e68736e49f4f7c3c98299e767a407342ac00c75d65c2543c0d584df2b1420",
+            "entity": "CN/600519",
+            "metric": "change_pct",
+            "period": "2026-11-06T07:34:59+00:00",
+            "unit": "%",
+            "value": "0.07",
+            "source": "get_quote_tool",
+            "ts_code": "600519.SH",
+            "source_symbol": "600519",
+            "provider": "sina",
+            "quote_status": "stale"
+          }
+        ]
+      },
+      "pending": [
+        "东方财富有效报价样本",
+        "跨公司行动窗口复权因子版本",
+        "正式披露与 Tushare 财报字段对照"
+      ]
+    }
+  },
+  "reproductions": [
+    {
+      "id": "R7-01",
+      "entry": "chat_streaming._run_short_db_operation → _save_assistant_message_id → chat_memory._load",
+      "steps": [
+        "创建同一用户和同一会话，两条已核验结果带同一 expected_version。",
+        "通过两个真实 AsyncSession 启动助手保存事务。",
+        "在两边实际 save_assistant_message 返回后设置同步点，确认两个助手消息与快照均已 flush。",
+        "同时继续会话行锁、版本检查和提交，记录 SQLSTATE、结果计数和版本。",
+        "在独立临时实例只替换并发测试中加载会话的锁为 FOR NO KEY UPDATE，重复相同同步点。"
+      ],
+      "baseline": {
+        "attempts": [
+          {
+            "state": "committed"
+          },
+          {
+            "state": "db_error",
+            "sqlstate": "40P01",
+            "deadlock": true
+          }
+        ],
+        "post_commit": {
+          "roles": [
+            "assistant"
+          ],
+          "checked_count": 1,
+          "snapshot_count": 1,
+          "memory_version": 1
+        }
+      },
+      "control": {
+        "attempts": [
+          {
+            "state": "version_rejected",
+            "code": "CHAT_CONTEXT_VERSION_CONFLICT"
+          },
+          {
+            "state": "committed"
+          }
+        ],
+        "post_commit": {
+          "roles": [
+            "assistant"
+          ],
+          "checked_count": 1,
+          "snapshot_count": 1,
+          "memory_version": 1
+        }
+      },
+      "expected": "一次提交、一次 CHAT_CONTEXT_VERSION_CONFLICT、零 40P01，版本为 1 且仅一份成功助手消息和快照。"
+    }
+  ]
+}

@@ -1,0 +1,514 @@
+{
+  "date": "2026-11-07",
+  "workspace": "/Users/kaffy/Documents/TradingAgents",
+  "branch": "release/demo-staging",
+  "head": "e457475a99acd7c6d475d27abb379854fc741206",
+  "scope": "当前工作树中与 R3 评审和修复直接关联的默认 Chat、问财报、行情适配、SSE 和证据。新反例使用真实应用逻辑与合成外部边界。",
+  "linked_file_sha256": {
+    "HKNA/update_report/update_187.md": "b67a3b8a1ca7758642d7389e3e1b25f274b16157fdc4818978fff9fd583ac2fa",
+    "backend/alembic/versions/2026_10_27_0001_english_translations.py": "8e5c8067bbd4b65f240c4f414f4088fd47b5498e0f97951f40c26928ca96c795",
+    "backend/alembic/versions/2026_11_07_0001_chat_evidence_snapshots.py": "3cf31d62b8fb68a67c7921ef563e5a77b0273947d4113690a498d56885864de1",
+    "backend/app/agent/report_chat_copilot_agent.py": "0b77589ae1b96992280187e0e6d1635ace0cbb673ba5d3a9d7d0f19c2a136682",
+    "backend/app/agent/report_context.py": "403c16ba0e8c4a5f3021e012ea5323ffc855462aa889a56028ac4be923619dc4",
+    "backend/app/agents/chat_orchestrator.py": "fdebc7a575cb73678480d3e91e600fd1899d1f8070a78c499d32f28d04949653",
+    "backend/app/agents/chat_skills/stock_anomaly_skill.py": "c94b05041f350339a9f2923e22f5ec49fcf968862fb526f9fa42df1af99d63c7",
+    "backend/app/agents/chat_tools/stock_tools.py": "5bf9aeddf08239d70a43960cbd0bf4c7f9873a1d48fcae78fb4b8df28dcaf528",
+    "backend/app/agents/grounded_financial_answer.py": "cf3a085a5d661e00eccb6f6d4a45908ccb6aa37dbb93b230f46c06c34d4bbf09",
+    "backend/app/agents/tool_progress.py": "a923b5cc7749cfd96a9efb24224e550c3f137a1f5f6f8f08f2c65161e380dd68",
+    "backend/app/core/config.py": "9142a9fb49f567dee8a572096f75e7b63998ff32b980331f4a6c3f5753e41d34",
+    "backend/app/data/providers/eastmoney_provider.py": "7fc13247335845f7d4f50088632eb31f64e228f41106ea95e4477e32f329c4e2",
+    "backend/app/routers/report_chat.py": "b10234756609716ab99ee8a056392033ed2036009a558038ae3fe05941f668b1",
+    "backend/app/services/chat_evidence.py": "4063f9b54cad8132a429f18b0acde11c0ac3f835c764e584603c23d1d6f628a0",
+    "backend/app/services/market_data_provenance.py": "8b3efad284c6f707f2bcd0d469c128cc09b070273b88b48eafaf031fef3b68f9",
+    "backend/app/services/report_generation_budget.py": "218c246cad1d51054c430c102942aeb2665a6e0deb08700e14ea703c7fd50f80",
+    "backend/app/services/research_availability.py": "dfda9b4ff17fd9c8906553fd147c159805950040cb15e2780dcb3fbe1c932d31",
+    "backend/app/services/stock_data_service.py": "cd0dcf5c6fdf1b17296a1cc4676db385110a85b867efa25e02700ff30c2cd276",
+    "backend/tests/test_chat_review_r3.py": "4fc7572e619fa5f8c53c6cd08b4c6c1662a1fca76b0c426576d014b37ce2f869",
+    "docs/reviews/chatbot_review_2026-11-07_r3.md": "4443f9c866052bf168bcf021b7f53fa28e3050eff219871dc28abaae58a6331d",
+    "frontend/src/components/chat/ChatResultCard.vue": "cf04b30ebd61807a0c53421f49d6f0bea26308159ab8eb46a994e1632723486f",
+    "frontend/src/tests/chatR3ToolProgress.test.js": "9abbca02bc12aa1983fa90351360b0484dec01a44c527bd3f6c73ffe63a510d5"
+  },
+  "verification": {
+    "backend": {
+      "command": "backend/.venv/bin/python -m pytest -q backend/tests/test_chat_review_hardening.py backend/tests/test_c4_orchestrator.py backend/tests/test_c5_confirmation_manager.py backend/tests/test_c5_action_tools.py backend/tests/test_c6_financial_skills.py backend/tests/test_c6_orchestrator_integration.py backend/tests/test_c7_planner_executor.py backend/tests/test_c7_orchestrator_integration.py backend/tests/test_c8_memory_service.py backend/tests/test_c8_memory_safety.py backend/tests/test_c8_orchestrator_memory_integration.py backend/tests/test_c8_audit_trail.py backend/tests/test_c13_streaming_events.py backend/tests/test_c13_streaming_api.py backend/tests/test_c13_streaming_persistence.py backend/tests/test_c13b_realtime_tool_events.py backend/tests/test_c14_llm_answer_generation.py backend/tests/test_c14_fallback_answer.py backend/tests/test_c16_financial_agent_phase1.py backend/tests/test_c23_financial_orchestrator_phase2e.py backend/tests/test_c24_orchestrator_synthesis_phase2e2.py backend/tests/test_c260_financial_safety_postprocessor.py backend/tests/test_c303_transaction_safety.py backend/tests/test_c3211_memory_llm.py backend/tests/test_c32_conversation_memory.py backend/tests/test_c28_browser_polish.py backend/tests/test_phase7e_p1_6_explicit_symbol_routing.py backend/tests/test_phase7e_p1_9_eod_display_normalization.py backend/tests/fundamental/test_phase7d_p0_6_stock_eod_numeric_validation.py backend/tests/fundamental/test_security_entity_resolver_marketwide.py backend/tests/fundamental/test_phase6j_report_chat_copilot.py backend/tests/fundamental/test_phase6k_report_chat_cache_rate_memory.py backend/tests/fundamental/test_phase6u_e1_3_2_metric_comparability.py backend/tests/test_c14_deepseek_client.py backend/tests/test_chat_review_r2.py backend/tests/fundamental/test_phase7d_p0_2_tushare_eod_gateway.py backend/tests/test_phase6w_r1_1_acceptance.py backend/tests/test_phase6w_r1_2_numeric_pipeline.py backend/tests/test_phase6w_r3_3i2_8_4_provider_error_normalization.py backend/tests/fundamental/test_phase6l_production_hardening.py backend/tests/fundamental/test_phase6u_d6_3_report_entity_resolution.py backend/tests/fundamental/test_phase6u_report_chain_alignment.py backend/tests/test_chat_review_r3.py backend/tests/test_market_io_resilience.py --disable-warnings",
+      "files": [
+        "backend/tests/test_chat_review_hardening.py",
+        "backend/tests/test_c4_orchestrator.py",
+        "backend/tests/test_c5_confirmation_manager.py",
+        "backend/tests/test_c5_action_tools.py",
+        "backend/tests/test_c6_financial_skills.py",
+        "backend/tests/test_c6_orchestrator_integration.py",
+        "backend/tests/test_c7_planner_executor.py",
+        "backend/tests/test_c7_orchestrator_integration.py",
+        "backend/tests/test_c8_memory_service.py",
+        "backend/tests/test_c8_memory_safety.py",
+        "backend/tests/test_c8_orchestrator_memory_integration.py",
+        "backend/tests/test_c8_audit_trail.py",
+        "backend/tests/test_c13_streaming_events.py",
+        "backend/tests/test_c13_streaming_api.py",
+        "backend/tests/test_c13_streaming_persistence.py",
+        "backend/tests/test_c13b_realtime_tool_events.py",
+        "backend/tests/test_c14_llm_answer_generation.py",
+        "backend/tests/test_c14_fallback_answer.py",
+        "backend/tests/test_c16_financial_agent_phase1.py",
+        "backend/tests/test_c23_financial_orchestrator_phase2e.py",
+        "backend/tests/test_c24_orchestrator_synthesis_phase2e2.py",
+        "backend/tests/test_c260_financial_safety_postprocessor.py",
+        "backend/tests/test_c303_transaction_safety.py",
+        "backend/tests/test_c3211_memory_llm.py",
+        "backend/tests/test_c32_conversation_memory.py",
+        "backend/tests/test_c28_browser_polish.py",
+        "backend/tests/test_phase7e_p1_6_explicit_symbol_routing.py",
+        "backend/tests/test_phase7e_p1_9_eod_display_normalization.py",
+        "backend/tests/fundamental/test_phase7d_p0_6_stock_eod_numeric_validation.py",
+        "backend/tests/fundamental/test_security_entity_resolver_marketwide.py",
+        "backend/tests/fundamental/test_phase6j_report_chat_copilot.py",
+        "backend/tests/fundamental/test_phase6k_report_chat_cache_rate_memory.py",
+        "backend/tests/fundamental/test_phase6u_e1_3_2_metric_comparability.py",
+        "backend/tests/test_c14_deepseek_client.py",
+        "backend/tests/test_chat_review_r2.py",
+        "backend/tests/fundamental/test_phase7d_p0_2_tushare_eod_gateway.py",
+        "backend/tests/test_phase6w_r1_1_acceptance.py",
+        "backend/tests/test_phase6w_r1_2_numeric_pipeline.py",
+        "backend/tests/test_phase6w_r3_3i2_8_4_provider_error_normalization.py",
+        "backend/tests/fundamental/test_phase6l_production_hardening.py",
+        "backend/tests/fundamental/test_phase6u_d6_3_report_entity_resolution.py",
+        "backend/tests/fundamental/test_phase6u_report_chain_alignment.py",
+        "backend/tests/test_chat_review_r3.py",
+        "backend/tests/test_market_io_resilience.py"
+      ],
+      "passed": 834,
+      "warnings": 52
+    },
+    "backend_subset": {
+      "command": "backend/.venv/bin/python -m pytest -q backend/tests/test_chat_review_r3.py backend/tests/test_chat_review_r2.py backend/tests/test_chat_review_hardening.py --disable-warnings",
+      "passed": 90,
+      "included_in_backend_total": true
+    },
+    "frontend": {
+      "cwd": "frontend",
+      "command": "npm test -- src/tests/chatReducer.test.js src/tests/chatStreamingFix.test.js src/tests/chatEventNormalizer.test.js src/tests/chatP168Clarification.test.js src/tests/chatStabilityFixes.test.js src/tests/chatR2AnswerProtocol.test.js src/tests/chatR3ToolProgress.test.js",
+      "files": [
+        "src/tests/chatReducer.test.js",
+        "src/tests/chatStreamingFix.test.js",
+        "src/tests/chatEventNormalizer.test.js",
+        "src/tests/chatP168Clarification.test.js",
+        "src/tests/chatStabilityFixes.test.js",
+        "src/tests/chatR2AnswerProtocol.test.js",
+        "src/tests/chatR3ToolProgress.test.js"
+      ],
+      "passed": 108
+    },
+    "build": {
+      "cwd": "frontend",
+      "command": "npm run build",
+      "status": "passed_with_vite_cjs_and_large_chunk_warnings"
+    },
+    "redis": {
+      "status": "independently_passed",
+      "service": "独立临时 Redis 私有 Unix 套接字，无 TCP 监听或持久化",
+      "boundary": "仅替换客户端获取函数。实际应用准入与 Lua 在两个独立进程运行。",
+      "tested": [
+        "跨进程全局并发拒绝",
+        "取消后释放并准入新请求",
+        "小时额度耗尽拒绝"
+      ]
+    },
+    "migration": {
+      "cwd": "backend",
+      "commands": [
+        ".venv/bin/alembic heads",
+        ".venv/bin/alembic upgrade t8u9v0w1x2y3:u9v0w1x2y3z4 --sql",
+        ".venv/bin/alembic downgrade u9v0w1x2y3z4:t8u9v0w1x2y3 --sql"
+      ],
+      "status": "offline_passed",
+      "applied": false
+    },
+    "postgresql": {
+      "status": "not_verified",
+      "reason": "本机无可用隔离 PostgreSQL 服务，Docker 守护进程未连接。"
+    }
+  },
+  "reproductions": [
+    {
+      "id": "R4-01",
+      "entry": "resolve_report_selection → ReportChatCopilotAgent.chat",
+      "fixture": "同一证券与年度，年报 ID 1、期末 12-31，半年报 ID 2、期末 06-30。替代数据库按编译 SQL 的报告类型参数返回记录。Copilot 替代证据检索捕获上下文，无模型输出。",
+      "observed": {
+        "selection": [
+          {
+            "query": "600519 2024年半年报 ROE是多少？",
+            "report_route_recognized": true,
+            "parsed_type": "annual",
+            "query_parameters": [
+              {
+                "ts_code_1": "600519.SH",
+                "report_type_1": [
+                  "annual",
+                  "semi",
+                  "semi_annual",
+                  "q1",
+                  "q3"
+                ],
+                "report_year_1": 2024,
+                "report_type_2": "annual",
+                "param_1": 20
+              }
+            ],
+            "selected_type": "annual",
+            "selected_period": "2024-12-31"
+          },
+          {
+            "query": "600519 2024Q2 ROE是多少？",
+            "report_route_recognized": true,
+            "parsed_type": null,
+            "query_parameters": [
+              {
+                "ts_code_1": "600519.SH",
+                "report_type_1": [
+                  "annual",
+                  "semi",
+                  "semi_annual",
+                  "q1",
+                  "q3"
+                ],
+                "report_year_1": 2024,
+                "param_1": 20
+              }
+            ],
+            "selected_type": "annual",
+            "selected_period": "2024-12-31"
+          },
+          {
+            "query": "600519 2024年半年度报告 ROE是多少？",
+            "report_route_recognized": true,
+            "parsed_type": "annual",
+            "query_parameters": [
+              {
+                "ts_code_1": "600519.SH",
+                "report_type_1": [
+                  "annual",
+                  "semi",
+                  "semi_annual",
+                  "q1",
+                  "q3"
+                ],
+                "report_year_1": 2024,
+                "report_type_2": "annual",
+                "param_1": 20
+              }
+            ],
+            "selected_type": "annual",
+            "selected_period": "2024-12-31"
+          }
+        ],
+        "copilot_retrieval": [
+          {
+            "report_id": 1,
+            "report_type": "annual",
+            "period_end": "2024-12-31",
+            "ts_code": "600519.SH"
+          },
+          {
+            "report_id": 1,
+            "report_type": "annual",
+            "period_end": "2024-12-31",
+            "ts_code": "600519.SH"
+          }
+        ]
+      },
+      "expected": "半年报、半年度报告及 Q2 问法应进入明确的 06-30 半年报证据，或在缺失时返回不可用。"
+    },
+    {
+      "id": "R4-02",
+      "entry": "GetKlineSummaryTool.run → collect_financial_facts",
+      "fixture": {
+        "dates": [
+          "2024-06-27",
+          "2024-06-28",
+          "2024-07-01"
+        ],
+        "closes_by_case": {
+          "missing_endpoint": [
+            100,
+            110,
+            null
+          ],
+          "negative_endpoint": [
+            100,
+            110,
+            -10
+          ]
+        },
+        "provider": "eastmoney_kline",
+        "adjustment_requested": "qfq"
+      },
+      "observed": [
+        {
+          "case": "missing_endpoint",
+          "ok": true,
+          "as_of": "2024-07-01T15:59:59.999999+00:00",
+          "return_pct": 10.0,
+          "facts": [
+            {
+              "fact_id": "8f853c138012bbe6e87db727776eed5daabd23f35ef6ff9dccf55775e317de31",
+              "entity": "CN/600519",
+              "metric": "period_change_pct",
+              "period": "2024-07-01T15:59:59.999999+00:00",
+              "unit": "%",
+              "value": "10.0",
+              "source": "get_kline_summary_tool",
+              "ts_code": "600519.SH",
+              "source_symbol": "600519",
+              "provider": "eastmoney_kline",
+              "available_at": null,
+              "adjustment_requested": "qfq"
+            }
+          ]
+        },
+        {
+          "case": "negative_endpoint",
+          "ok": true,
+          "as_of": "2024-07-01T15:59:59.999999+00:00",
+          "return_pct": -110.0,
+          "facts": [
+            {
+              "fact_id": "bca4efe33e2c408163fec397679bc6fec1c3d41d03f4612329f7aac8c7b01e53",
+              "entity": "CN/600519",
+              "metric": "period_change_pct",
+              "period": "2024-07-01T15:59:59.999999+00:00",
+              "unit": "%",
+              "value": "-110.0",
+              "source": "get_kline_summary_tool",
+              "ts_code": "600519.SH",
+              "source_symbol": "600519",
+              "provider": "eastmoney_kline",
+              "available_at": null,
+              "adjustment_requested": "qfq"
+            }
+          ]
+        }
+      ],
+      "expected": "无合格端点时没有相应区间事实。允许缩短窗口时公开实际起止日期。"
+    },
+    {
+      "id": "R4-03",
+      "entry": "POST /api/v1/stock/000001.SZ/report-chat",
+      "fixture": "真实 ASGI 路由、样本证券主数据及认证依赖覆盖，财报生成与审计记录用替代对象。",
+      "observed": [
+        {
+          "question": "300750 的 2024 年报 ROE",
+          "http": 200,
+          "generation_calls": 1,
+          "generation_symbol": "000001.SZ"
+        },
+        {
+          "question": "300750.SZ 的 2024 年报 ROE",
+          "http": 422,
+          "generation_calls": 0,
+          "generation_symbol": null
+        }
+      ],
+      "expected": "问题标的和 URL 标的不一致时拒绝进入生成。"
+    },
+    {
+      "id": "R4-04",
+      "entry": "chat_orchestrator.process_message",
+      "fixture": "backend/tests/fixtures/phase7e_p0_1_tushare_600519_eod.json",
+      "observed": [
+        {
+          "query": "2024 600519 PE是多少？",
+          "guard": false,
+          "route": "stock_eod_research",
+          "error": null,
+          "gateway_calls": 1,
+          "contains_fixture_date": true
+        },
+        {
+          "query": "600519 PE in 2024",
+          "guard": false,
+          "route": "stock_eod_research",
+          "error": null,
+          "gateway_calls": 1,
+          "contains_fixture_date": true
+        },
+        {
+          "query": "2024年6月30日 600519 PE是多少？",
+          "guard": true,
+          "route": null,
+          "error": "HISTORICAL_POINT_IN_TIME_UNAVAILABLE",
+          "gateway_calls": 0,
+          "contains_fixture_date": false
+        }
+      ],
+      "expected": "明确历史年份的估值问题不读取最新快照，返回历史不可用或澄清。"
+    },
+    {
+      "id": "R4-05",
+      "entry": "EastmoneyDirectProvider.get_quote → get_quote_optional → GetQuoteTool.run → collect_financial_facts / StockAnomalySkill.run",
+      "fixture": "Eastmoney 响应为替代 JSON。以同一报价替代新鲜与 stale QuoteResult，异动检索及其他工具使用替代数据。",
+      "observed": {
+        "tool": [
+          {
+            "stale_input": false,
+            "adapter_fields": [
+              "amount",
+              "change",
+              "change_pct",
+              "high",
+              "low",
+              "name",
+              "open",
+              "prev_close",
+              "price",
+              "symbol",
+              "volume"
+            ],
+            "tool_ok": true,
+            "card": {
+              "name": "600519",
+              "market": "CN",
+              "symbol": "600519",
+              "price": "123.45",
+              "currency": "CNY",
+              "asOf": null,
+              "changePct": "+1.18%",
+              "changeDir": "up",
+              "summary": "工具报价 123.45，涨跌幅 +1.18%",
+              "links": [
+                {
+                  "label": "查看股票详情",
+                  "path": "/stocks/CN/600519"
+                }
+              ]
+            },
+            "facts": [
+              {
+                "fact_id": "ef183e36023b579873f85db8e8de075971ce9674e841fc0db8a3c7965147f671",
+                "entity": "CN/600519",
+                "metric": "price",
+                "period": "unspecified",
+                "unit": "CNY",
+                "value": "123.45",
+                "source": "get_quote_tool",
+                "ts_code": "600519.SH",
+                "source_symbol": "600519",
+                "provider": "eastmoney",
+                "available_at": null,
+                "adjustment_requested": null
+              },
+              {
+                "fact_id": "647ce34b979588db436bc1abc11b21db83309aa307db09bcc80531443d12beab",
+                "entity": "CN/600519",
+                "metric": "change_pct",
+                "period": "unspecified",
+                "unit": "%",
+                "value": "1.18",
+                "source": "get_quote_tool",
+                "ts_code": "600519.SH",
+                "source_symbol": "600519",
+                "provider": "eastmoney",
+                "available_at": null,
+                "adjustment_requested": null
+              }
+            ]
+          },
+          {
+            "stale_input": true,
+            "adapter_fields": [
+              "amount",
+              "change",
+              "change_pct",
+              "high",
+              "low",
+              "name",
+              "open",
+              "prev_close",
+              "price",
+              "symbol",
+              "volume"
+            ],
+            "tool_ok": true,
+            "card": {
+              "name": "600519",
+              "market": "CN",
+              "symbol": "600519",
+              "price": "123.45",
+              "currency": "CNY",
+              "asOf": null,
+              "changePct": "+1.18%",
+              "changeDir": "up",
+              "summary": "工具报价 123.45，涨跌幅 +1.18%",
+              "links": [
+                {
+                  "label": "查看股票详情",
+                  "path": "/stocks/CN/600519"
+                }
+              ]
+            },
+            "facts": [
+              {
+                "fact_id": "ef183e36023b579873f85db8e8de075971ce9674e841fc0db8a3c7965147f671",
+                "entity": "CN/600519",
+                "metric": "price",
+                "period": "unspecified",
+                "unit": "CNY",
+                "value": "123.45",
+                "source": "get_quote_tool",
+                "ts_code": "600519.SH",
+                "source_symbol": "600519",
+                "provider": "eastmoney",
+                "available_at": null,
+                "adjustment_requested": null
+              },
+              {
+                "fact_id": "647ce34b979588db436bc1abc11b21db83309aa307db09bcc80531443d12beab",
+                "entity": "CN/600519",
+                "metric": "change_pct",
+                "period": "unspecified",
+                "unit": "%",
+                "value": "1.18",
+                "source": "get_quote_tool",
+                "ts_code": "600519.SH",
+                "source_symbol": "600519",
+                "provider": "eastmoney",
+                "available_at": null,
+                "adjustment_requested": null
+              }
+            ]
+          }
+        ],
+        "main_chat": {
+          "route": "stock_anomaly_skill",
+          "shown_as_current": true,
+          "cards": [
+            {
+              "type": "stock_summary",
+              "data": {
+                "name": "贵州茅台",
+                "market": "CN",
+                "symbol": "600519",
+                "price": "123.45",
+                "currency": "CNY",
+                "asOf": null,
+                "changePct": "+1.18%",
+                "changeDir": "up",
+                "summary": "工具报价 123.45，涨跌幅 +1.18%",
+                "links": [
+                  {
+                    "label": "查看股票详情",
+                    "path": "/stocks/CN/600519"
+                  }
+                ]
+              }
+            }
+          ],
+          "answer_price_lines": [
+            "- 当前价 **123.45**，涨跌幅 +1.18%"
+          ]
+        }
+      },
+      "expected": "保留时点和缓存状态，异动正文不得把无时点缓存价标为当前价。"
+    }
+  ]
+}

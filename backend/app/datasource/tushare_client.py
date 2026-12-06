@@ -5,7 +5,7 @@ app/datasource/tushare_client.py — Tushare Pro 客户端
 - 令牌桶速率限制（默认 500 积分/分钟，可通过配置调整）
 - 自动 ts_code 转换（市场代码 + symbol → Tushare ts_code 格式）
 - 统一异常类型（TushareError / TushareRateLimitError / TushareAuthError）
-- 同步 Tushare SDK 调用通过 asyncio.to_thread 转为异步
+- 同步 HTTPS 调用通过 asyncio.to_thread 转为异步，所有出站请求共享 PostgreSQL 额度
 
 Tushare Pro 接口调用均通过 `tushare_client` 单例。
 """
@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+import threading
 from typing import Any
 
 import pandas as pd
@@ -97,13 +98,14 @@ def _to_ts_code(market: str, symbol: str) -> str:
     规则：
         CN + 6XXXXX → 600000.SH (沪市) 或 000001.SZ (深市)
         CN + 688XXX → 688001.SH (科创板)
-        HK + 数字   → 00700.HK
         US + ticker → AAPL（原样）
     """
     m = market.upper()
     s = symbol.strip()
 
     if m == "CN":
+        if s.startswith("920"):
+            return f"{s}.BJ"
         # 按首位数字判断交易所
         if s.startswith(("6", "9")):
             return f"{s}.SH"
@@ -115,13 +117,7 @@ def _to_ts_code(market: str, symbol: str) -> str:
         else:
             # fallback：按长度猜测
             return f"{s}.SH" if len(s) == 6 else s
-    elif m == "HK":
-        # 港股：确保 5 位数字，不足则补零
-        digits = s.lstrip("0") or "0"
-        return f"{digits.zfill(5)}.HK"
-    else:
-        # 美股：直接使用 ticker
-        return s
+    raise ValueError("仅支持 A 股（CN）")
 
 
 # ── Tushare Pro 客户端 ───────────────────────────────────────────────────────
@@ -130,7 +126,7 @@ class TushareClient:
     """
     Tushare Pro API 封装，支持异步调用。
 
-    所有 Tushare SDK 方法（同步）通过 asyncio.to_thread 转为协程，
+    所有 API 方法通过受共享预算保护的 HTTPS 传输转为协程，
     避免阻塞 FastAPI 事件循环。
 
     速率限制通过 _TokenBucket 实现，所有 _call() 调用前自动 acquire。
@@ -146,9 +142,10 @@ class TushareClient:
 
     def _ensure_initialized(self, token: str, rate_per_min: int, timeout: float) -> None:
         """同步初始化（在 to_thread 中调用）。"""
-        import tushare as ts
-        ts.set_token(token)
-        self._pro = ts.pro_api()
+        # SDK transport is deliberately not constructed: all calls use the
+        # budgeted HTTPS boundary, including methods previously using the SDK.
+        self._pro = object()
+        self._token = token
         log.info(
             "TushareClient 初始化完成：credential configured, rate=%d/min",
             rate_per_min,
@@ -169,9 +166,9 @@ class TushareClient:
 
     # ── 核心调用 ──────────────────────────────────────────────────────────────
 
-    async def _call(self, func_name: str, **kwargs: Any) -> pd.DataFrame:
+    async def _call(self, func_name: str, *, via_https: bool = False, **kwargs: Any) -> pd.DataFrame:
         """
-        调用 Tushare Pro 接口。
+        调用受共享预算保护的 Tushare Pro HTTPS 接口。
 
         - 先 acquire 令牌（速率限制）
         - 通过 asyncio.to_thread 异步执行同步 SDK 调用
@@ -183,7 +180,12 @@ class TushareClient:
         if self._bucket:
             await self._bucket.acquire()
 
-        func = getattr(self._pro, func_name)
+        from app.datasource.tushare_http import fetch_tushare_rows
+        cancelled = threading.Event()
+
+        def func(**params: Any) -> pd.DataFrame:
+            fields = params.pop("fields", "")
+            return pd.DataFrame(fetch_tushare_rows(func_name, params, fields, timeout=6, token=self._token, _cancelled=cancelled))
 
         t0 = time.monotonic()
         try:
@@ -191,7 +193,11 @@ class TushareClient:
                 asyncio.to_thread(func, **kwargs),
                 timeout=self._timeout,
             )
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
         except asyncio.TimeoutError:
+            cancelled.set()
             raise TushareError(
                 f"Tushare {func_name} 调用超时（{self._timeout}s）"
             )
@@ -227,7 +233,9 @@ class TushareClient:
             kwargs["trade_date"] = trade_date
         return await self._call("daily", **kwargs)
 
-    async def get_index_daily(self, ts_code: str, trade_date: str | None = None) -> pd.DataFrame:
+    async def get_index_daily(
+        self, ts_code: str, trade_date: str | None = None, *, start_date: str | None = None, end_date: str | None = None,
+    ) -> pd.DataFrame:
         """Latest or specified index EOD bar for an explicitly mapped index."""
         kwargs: dict[str, Any] = {
             "ts_code": ts_code,
@@ -235,7 +243,14 @@ class TushareClient:
         }
         if trade_date:
             kwargs["trade_date"] = trade_date
+        if start_date and end_date:
+            kwargs.update(start_date=start_date, end_date=end_date)
+            return await self._call("index_daily", via_https=True, **kwargs)
         return await self._call("index_daily", **kwargs)
+
+    async def get_trade_calendar(self, start_date: str, end_date: str) -> pd.DataFrame:
+        return await self._call("trade_cal", via_https=True, exchange="SSE", start_date=start_date, end_date=end_date,
+                                fields="exchange,cal_date,is_open")
 
     async def get_daily_basic_range(
         self,

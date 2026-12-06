@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-29",
+  "artifacts": "HKNA/update_report/assets/ai-beta-r1-20261129/application-frozen",
+  "defined_cases": 120,
+  "adjudicated_cases": 120,
+  "application_requests_attempted": 120,
+  "fixture_application": {
+    "passed": 22,
+    "failed": 91,
+    "blocked": 7
+  },
+  "formal_source": {
+    "blocked": 42,
+    "not_required": 78
+  },
+  "production_release_passed": false,
+  "r38_01_independent_closure": "closed by suggest39; not re-signed by this runner",
+  "r39_01_independent_closure": "closed by suggest40; not re-signed by this runner",
+  "candidate_digest": "3e64bb32e3778a622018e61e0d15d42f908ab9b293905d3e599ecf70d0b13a2d",
+  "candidate_scope": "isolated ASGI application, not a production image",
+  "unknown_p0_cells": 144,
+  "r40_01": "R1 technical selftest passed; independent recheck pending",
+  "live_trial_artifacts": "HKNA/update_report/assets/ai-engine-v2-gemini-trial-20261129",
+  "live_model_scope": "real_model_synthetic_source; not real supplier acceptance",
+  "historical_artifacts_preserved": true,
+  "previous_artifacts": "HKNA/update_report/assets/ai-engine-v2-gemini-trial-20261129/app120",
+  "beta_r1": "HKNA/update_report/assets/ai-beta-r1-20261129/summary.json",
+  "beta_50_mapping": "HKNA/update_report/assets/ai-beta-r1-20261129/acceptance-mapping-50.v1.json"
+}

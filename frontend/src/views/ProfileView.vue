@@ -23,6 +23,8 @@
       <button class="btn btn-sm pv-logout-btn" @click="handleLogout">{{ t('profile_logout') }}</button>
     </section>
 
+    <EmailCodeForm binding />
+
     <!-- ── Research stats ──────────────────────────────────────────────────────── -->
     <section class="card pv-section">
       <ProfileResearchStats
@@ -90,6 +92,7 @@ import ProfileResearchStats   from '../components/ProfileResearchStats.vue'
 import ProfileActivityPanel   from '../components/ProfileActivityPanel.vue'
 import ProfileSettingsPanel   from '../components/ProfileSettingsPanel.vue'
 import DataSourceNoticePanel  from '../components/DataSourceNoticePanel.vue'
+import EmailCodeForm          from '../components/EmailCodeForm.vue'
 
 const router    = useRouter()
 const authStore = useAuthStore()

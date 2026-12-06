@@ -1,0 +1,161 @@
+[
+  {
+    "fixture_only": true,
+    "case": "complete",
+    "packet": {
+      "schema_version": "standard_data_packet.v2",
+      "snapshot_id": "00000000-0000-0000-0000-000000000001",
+      "entity_id": "synthetic_industry_scope",
+      "trade_date": "2026-11-23",
+      "source_time": "2026-11-23T08:00:00Z",
+      "fetch_time": "2026-11-24T12:00:00Z",
+      "available_time": "2026-11-23T08:00:00Z",
+      "as_of": "2026-11-24T12:00:00Z",
+      "coverage_ratio": {
+        "valid": 31,
+        "eligible": 31,
+        "scope_label": "行业"
+      },
+      "degrade_reason": [],
+      "evidence_refs": [],
+      "source_revision": "synthetic-v1",
+      "trading_status": "closed",
+      "freshness": "eod_current",
+      "completeness": "complete",
+      "execution_status": "succeeded",
+      "answer_completeness": "answered",
+      "model_status": "disabled",
+      "data": {
+        "fixture": "synthetic_complete"
+      }
+    }
+  },
+  {
+    "fixture_only": true,
+    "case": "partial",
+    "packet": {
+      "schema_version": "standard_data_packet.v2",
+      "snapshot_id": "00000000-0000-0000-0000-000000000002",
+      "entity_id": "synthetic_industry_scope",
+      "trade_date": "2026-11-23",
+      "source_time": "2026-11-23T08:00:00Z",
+      "fetch_time": "2026-11-24T12:00:00Z",
+      "available_time": "2026-11-23T08:00:00Z",
+      "as_of": "2026-11-24T12:00:00Z",
+      "coverage_ratio": {
+        "valid": 9,
+        "eligible": 31,
+        "scope_label": "行业"
+      },
+      "degrade_reason": [
+        "SYNTHETIC_PARTIAL"
+      ],
+      "evidence_refs": [],
+      "source_revision": "synthetic-v1",
+      "trading_status": "closed",
+      "freshness": "eod_current",
+      "completeness": "partial",
+      "execution_status": "succeeded",
+      "answer_completeness": "partial",
+      "model_status": "disabled",
+      "data": {
+        "fixture": "synthetic_partial"
+      }
+    }
+  },
+  {
+    "fixture_only": true,
+    "case": "historical",
+    "packet": {
+      "schema_version": "standard_data_packet.v2",
+      "snapshot_id": "00000000-0000-0000-0000-000000000003",
+      "entity_id": "synthetic_industry_scope",
+      "trade_date": "2026-11-17",
+      "source_time": "2026-11-17T08:00:00Z",
+      "fetch_time": "2026-11-24T12:00:00Z",
+      "available_time": "2026-11-17T08:00:00Z",
+      "as_of": "2026-11-24T12:00:00Z",
+      "coverage_ratio": {
+        "valid": 31,
+        "eligible": 31,
+        "scope_label": "行业"
+      },
+      "degrade_reason": [
+        "SYNTHETIC_HISTORICAL"
+      ],
+      "evidence_refs": [],
+      "source_revision": "synthetic-v1",
+      "trading_status": "closed",
+      "freshness": "stale",
+      "completeness": "complete",
+      "execution_status": "succeeded",
+      "answer_completeness": "partial",
+      "model_status": "disabled",
+      "data": {
+        "fixture": "synthetic_historical"
+      }
+    }
+  },
+  {
+    "fixture_only": true,
+    "case": "missing",
+    "packet": {
+      "schema_version": "standard_data_packet.v2",
+      "snapshot_id": "00000000-0000-0000-0000-000000000004",
+      "entity_id": "synthetic_industry_scope",
+      "trade_date": null,
+      "source_time": null,
+      "fetch_time": "2026-11-24T12:00:00Z",
+      "available_time": "2026-11-24T08:00:00Z",
+      "as_of": "2026-11-24T12:00:00Z",
+      "coverage_ratio": {
+        "valid": 0,
+        "eligible": 31,
+        "scope_label": "行业"
+      },
+      "degrade_reason": [
+        "SYNTHETIC_MISSING"
+      ],
+      "evidence_refs": [],
+      "source_revision": "synthetic-v1",
+      "trading_status": "closed",
+      "freshness": "unknown",
+      "completeness": "unavailable",
+      "execution_status": "succeeded",
+      "answer_completeness": "unavailable",
+      "model_status": "disabled",
+      "data": null
+    }
+  },
+  {
+    "fixture_only": true,
+    "case": "failed",
+    "packet": {
+      "schema_version": "standard_data_packet.v2",
+      "snapshot_id": "00000000-0000-0000-0000-000000000005",
+      "entity_id": "synthetic_industry_scope",
+      "trade_date": null,
+      "source_time": null,
+      "fetch_time": "2026-11-24T12:00:00Z",
+      "available_time": "2026-11-24T08:00:00Z",
+      "as_of": "2026-11-24T12:00:00Z",
+      "coverage_ratio": {
+        "valid": 0,
+        "eligible": 31,
+        "scope_label": "行业"
+      },
+      "degrade_reason": [
+        "SYNTHETIC_FAILED"
+      ],
+      "evidence_refs": [],
+      "source_revision": "synthetic-v1",
+      "trading_status": "closed",
+      "freshness": "unknown",
+      "completeness": "unavailable",
+      "execution_status": "failed",
+      "answer_completeness": "unavailable",
+      "model_status": "provider_error",
+      "data": null
+    }
+  }
+]

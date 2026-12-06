@@ -35,6 +35,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../utils/englishPresentation.js'
+
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import FundamentalMetricTabs from './FundamentalMetricTabs.vue'
 import FundamentalPeriodFilter from './FundamentalPeriodFilter.vue'
@@ -141,7 +143,7 @@ function renderChart() {
     })
   }
 
-  chartInstance.setOption({
+  setLocalizedChartOption(chartInstance, {
     tooltip: { trigger: 'axis' },
     legend: { data: series.map(s => s.name), top: 0, right: 10, textStyle: { fontSize: 11 } },
     grid: { left: 55, right: lineData.length ? 55 : 20, top: 30, bottom: 45 },

@@ -342,6 +342,7 @@
 
         <!-- Section: Report Chat Copilot (Phase 6J) -->
         <CompanyFundamentalSection
+          v-if="REPORT_QA_UI_ENABLED"
           id="report-chat"
           title="问财报"
           :loading="false"
@@ -381,6 +382,7 @@
 </template>
 
 <script setup>
+import { REPORT_QA_UI_ENABLED } from '../utils/researchCapabilities.js'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { getFundamentalModules, getFundamentalOverview, getFundamentalModule, getFundamentalDiagnostics } from '../api/fundamentals.js'
 import { isAuthError, AUTH_REQUIRED_MESSAGE } from '../utils/apiErrorClassifier.js'
@@ -438,7 +440,7 @@ const ANCHOR_SECTIONS = [
   { id: 'dupont',           label: '杜邦分析',       modules: ['dupont'] },
   { id: 'shareholders',     label: '股东与股本',     modules: ['major_holders', 'equity_structure'] },
   { id: 'report-documents', label: '年报文件',       modules: ['report_documents'] },
-  { id: 'report-chat',      label: '问财报',         modules: [] },
+  ...(REPORT_QA_UI_ENABLED ? [{ id: 'report-chat', label: '问财报', modules: [] }] : []),
 ]
 
 // ── Diagnostics-driven visibility ────────────────────────────────────────────

@@ -22,12 +22,12 @@ PROMPT_VERSION = "v1"
 
 
 def _ai_provider() -> str:
-    """Return the configured AI provider name (default: deepseek)."""
+    """Return the resolved fundamental analysis provider."""
     try:
         from app.core.config import settings
-        return settings.ai_provider
+        return settings.effective_ai_provider
     except Exception:
-        return "deepseek"
+        return "unknown"
 
 
 def _now_cst() -> str:

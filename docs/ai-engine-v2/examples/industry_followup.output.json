@@ -1,0 +1,101 @@
+{
+  "schema_version": "assistant_answer.v2",
+  "context_id": "industry_fixture",
+  "blocks": [
+    {
+      "block_id": "block_scope_contract",
+      "contract_id": "scope_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "kind": "limitation",
+      "predicate": "coverage_limit",
+      "template_id": "scope",
+      "text": "仅统计已覆盖的{{ref:covered}}个行业，目标范围为{{ref:target}}个；以下是行业成分样本表现，不能代表全市场行业指数排名。",
+      "evidence_refs": [
+        "covered",
+        "target"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "industry_ranking"
+      ]
+    },
+    {
+      "block_id": "block_rank_a_contract",
+      "contract_id": "rank_a_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "kind": "observation",
+      "predicate": "covered_rank",
+      "template_id": "rank_a",
+      "text": "{{ref:industry_a}}区间表现为{{ref:return_a}}。",
+      "evidence_refs": [
+        "industry_a",
+        "return_a"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "industry_ranking"
+      ]
+    },
+    {
+      "block_id": "block_rank_b_contract",
+      "contract_id": "rank_b_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "kind": "observation",
+      "predicate": "covered_rank",
+      "template_id": "rank_b",
+      "text": "{{ref:industry_b}}区间表现为{{ref:return_b}}。",
+      "evidence_refs": [
+        "industry_b",
+        "return_b"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "industry_ranking"
+      ]
+    },
+    {
+      "block_id": "block_rank_c_contract",
+      "contract_id": "rank_c_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "kind": "observation",
+      "predicate": "covered_rank",
+      "template_id": "rank_c",
+      "text": "{{ref:industry_c}}区间表现为{{ref:return_c}}。",
+      "evidence_refs": [
+        "industry_c",
+        "return_c"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "industry_ranking"
+      ]
+    },
+    {
+      "block_id": "block_method_contract",
+      "contract_id": "method_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "kind": "limitation",
+      "predicate": "ranking_method_limit",
+      "template_id": "rank_limitation",
+      "text": "按同交易区间、同分类层级的等权样本表现排序；价格表现不等同于资金流向，未覆盖行业不参与比较。",
+      "evidence_refs": [
+        "method"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "industry_ranking"
+      ]
+    }
+  ],
+  "missing_reason_codes": [
+    "partial_industry_scope"
+  ],
+  "action_ids": [
+    "view_evidence"
+  ]
+}

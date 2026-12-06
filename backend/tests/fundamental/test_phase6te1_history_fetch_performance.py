@@ -157,7 +157,7 @@ async def test_quarterly_default_limits_to_recent_5_years():
 
     captured: dict = {}
 
-    async def fake_fetch(ts, *, start_year, end_year, period, valid_quarters=None, stats_out=None):
+    async def fake_fetch(ts, *, start_year, end_year, period, valid_quarters=None, stats_out=None, force_refresh=False):
         captured["start_year"] = start_year
         captured["period"] = period
         return {}
@@ -185,7 +185,7 @@ async def test_explicit_start_year_not_limited():
 
     captured: dict = {}
 
-    async def fake_fetch(ts, *, start_year, end_year, period, valid_quarters=None, stats_out=None):
+    async def fake_fetch(ts, *, start_year, end_year, period, valid_quarters=None, stats_out=None, force_refresh=False):
         captured["start_year"] = start_year
         return {}
 
@@ -203,7 +203,7 @@ async def test_explicit_start_year_not_limited():
 async def test_performance_summary_exposes_provider_calls():
     from app.services.company_v2_history_service import build_company_history_dashboard
 
-    async def fake_fetch(ts, *, start_year, end_year, period, valid_quarters=None, stats_out=None):
+    async def fake_fetch(ts, *, start_year, end_year, period, valid_quarters=None, stats_out=None, force_refresh=False):
         if stats_out is not None:
             stats_out.update({"provider_calls": 18, "login_batches": 3,
                               "years_from_cache": 2, "years_fetched": 1})

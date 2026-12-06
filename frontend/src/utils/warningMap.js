@@ -8,11 +8,9 @@ export const AGENT_LABELS = {
 
 /** Warning key → Chinese description */
 export const WARNING_MAP = {
-  'HK fundamentals coverage is limited.': 'HK 港股基本面数据覆盖有限，财务字段多为缺失。',
   'valuation fields are missing.':         'PE / PB 等估值字段缺失，无法进行估值评价。',
   'peer comparison is unavailable.':       '暂无同行配置，无法进行横向对比。',
   'news data is unavailable.':             '当前时间窗口内无可用新闻数据。',
-  'news relevance may be limited.':        '港股新闻通过关键词搜索获取，相关性可能较弱。',
 }
 
 /** Sub-report section definitions */
@@ -31,8 +29,6 @@ export const EXAMPLES = [
   { label: 'CN / 贵州茅台 600519', market: 'CN', symbol: '600519' },
   { label: 'CN / 平安银行 000001', market: 'CN', symbol: '000001' },
   { label: 'CN / 宁德时代 300750', market: 'CN', symbol: '300750' },
-  { label: 'HK / 腾讯控股 700',    market: 'HK', symbol: '700'    },
-  { label: 'HK / 阿里巴巴 9988',   market: 'HK', symbol: '9988'   },
 ]
 
 /** Translate a warning key to Chinese. Returns original if not in map. */

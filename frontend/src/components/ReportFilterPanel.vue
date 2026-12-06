@@ -13,7 +13,6 @@
         >
           <option value="">{{ t('rpt_flt_all') }}</option>
           <option value="CN">CN</option>
-          <option value="HK">HK</option>
         </select>
       </div>
 

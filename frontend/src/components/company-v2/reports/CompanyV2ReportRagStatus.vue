@@ -13,10 +13,10 @@ const props = defineProps({
 })
 
 const label = computed(() => ({
-  pending: '未索引',
-  indexing: '索引中',
-  indexed: `可提问${props.chunkCount ? ` · ${props.chunkCount}` : ''}`,
-  partial: `部分可提问${props.chunkCount ? ` · ${props.chunkCount}` : ''}`,
+  pending: '未准备原文',
+  indexing: '正在准备原文',
+  indexed: '原文可检索',
+  partial: '部分原文可检索',
   failed: '索引失败',
   stale: '索引已过期',
 })[props.status] || props.status || '未索引')

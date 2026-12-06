@@ -17,7 +17,6 @@ SinaFundamentalProvider — 新浪财经基本面数据 provider（草稿，暂�
 接入建议：
   - company.name：可通过 hq.sinajs.cn 作为 AkShare spot 的替代（当 EastMoney 被 Clash 拦截时）。
   - PE / PB / 财务数据：继续使用 AkShare（THS 接口走 _direct_connect 绕过代理）。
-  - 港股行情：hq.sinajs.cn/list=hk00700 可用，但 SinaQuoteProvider 需要扩展 HK parser。
 
 后续接入计划（等确认后再实现）：
   - 若需新浪 name fallback，可将 SinaQuoteProvider 的 get_quote() 结果中的 name 字段
@@ -51,8 +50,6 @@ _HEADERS = {
 def _to_sina_symbol(market: str, symbol: str) -> str:
     if market.upper() == "CN":
         return f"sh{symbol}" if symbol.startswith("6") else f"sz{symbol}"
-    if market.upper() == "HK":
-        return f"hk{symbol.zfill(5)}"
     raise ValueError(f"SinaFundamentalProvider: unsupported market '{market}'")
 
 
@@ -139,12 +136,6 @@ class SinaFundamentalProvider:
                 result["company"]["name"] = name
                 result["data_sources"]["company.name"] = "sina_hq"
 
-        elif market.upper() == "HK" and len(fields) >= 2:
-            # HK: [0]=英文名, [1]=中文名
-            name = _safe_str(fields, 1) or _safe_str(fields, 0)
-            if name:
-                result["company"]["name"] = name
-                result["data_sources"]["company.name"] = "sina_hq_hk"
 
         return result
 

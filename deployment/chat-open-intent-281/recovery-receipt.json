@@ -1,0 +1,12 @@
+{
+  "source_commit": "8a69803696e197e23dffaedac542d2a33d85a31e",
+  "changes": [
+    "single merged COPY for eight runtime files",
+    "build timeout 600 seconds with partial output retained on failure",
+    "restart only after first timeout before any completed candidate image",
+    "first failure state preserved by rename"
+  ],
+  "controller_sha256": "54ea9a017e3920070b0290c90254fa0e3d6527c9b940cd608f40c7e180192f00",
+  "verifier_sha256": "5d6289c3048853b07f8094e9a8b1602b53d92815ca5fce41c601edbbc174cbdf",
+  "runtime_code_changed": false
+}

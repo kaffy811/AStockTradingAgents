@@ -21,6 +21,7 @@ import logging
 import re
 
 from app.agents.chat_planner.base import PlanStep, PlannerResult
+from app.agents.bilingual_query import routing_query
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +71,7 @@ class RuleBasedPlanner:
 
     def is_compound(self, message: str) -> bool:
         """Return True if the message looks like a multi-step research task."""
+        message = routing_query(message)
         has_connector = bool(_COMPOUND_RE.search(message))
         intent_count  = self._count_intent_signals(message)
         return has_connector or intent_count >= 2
@@ -79,6 +81,7 @@ class RuleBasedPlanner:
         Build a plan for the given compound message.
         Returns None if no compound intent is detected.
         """
+        message = routing_query(message)
         if not self.is_compound(message):
             return None
 

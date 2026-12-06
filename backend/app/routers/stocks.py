@@ -18,8 +18,15 @@ from app.services.fundamental_data_service import fundamental_data_service
 from app.services.peer_comparison_service import peer_comparison_service
 from app.services.news_data_service import news_data_service
 from app.services.industry_classification_service import industry_classification_service
+from app.services.market_home_snapshot import get_market_home_snapshot
+from app.services.quote_presentation import QuotePresentation, quote_presentation
 
 router = APIRouter(prefix="/stocks", tags=["stocks"])
+
+
+@router.get("/market-snapshot")
+async def market_snapshot(_: User = Depends(get_current_user)) -> dict:
+    return await get_market_home_snapshot()
 
 # ── Search schemas ────────────────────────────────────────────────────────────
 
@@ -44,7 +51,7 @@ class StockSearchResponse(BaseModel):
 
 @router.get("/search", response_model=StockSearchResponse)
 async def search_stocks(
-    market: str = Query("CN",  description="CN / HK"),
+    market: str = Query("CN",  description="CN"),
     q:      str = Query("",    description="股票代码前缀或名称关键词"),
     limit:  int = Query(10,    ge=1, le=20),
     _:  User         = Depends(get_current_user),
@@ -54,15 +61,14 @@ async def search_stocks(
     股票搜索 / 代码联想。
 
     - CN：支持 symbol 前缀匹配（600519 → 贵州茅台）+ 名称模糊匹配（茅台 → 600519）
-    - HK：支持 5 位补零格式（00700）、短格式（700）、中文名称（腾讯）搜索
     - q 为空：返回 items=[]
     - 数据源：stock_master（优先）；stock_master 无该市场数据时 fallback 到 stock_industry_map
     """
     market = market.upper()
-    if market not in {"CN", "HK"}:
+    if market not in {"CN"}:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"market 只支持 CN 或 HK，收到 '{market}'",
+            f"market 只支持 CN（A 股），收到 '{market}'",
         )
 
     items: list[dict] = []
@@ -107,7 +113,7 @@ def _normalize_adjust(raw: str | None) -> str:
 
 # ── Response schemas ──────────────────────────────────────────────────────────
 
-class QuoteResponse(BaseModel):
+class QuoteResponse(QuotePresentation):
     market: str
     symbol: str
     provider: str
@@ -125,7 +131,7 @@ class KlineResponse(BaseModel):
     period: str
     adjust: str
     count: int
-    volume_unit: str          # "lot" for CN (1 lot = 100 shares), "share" for HK
+    volume_unit: str          # "lot" (1 lot = 100 shares)
     cached: bool = False
     stale: bool = False
     fallback_chain: list[dict] = []
@@ -238,14 +244,15 @@ async def get_quote(
     Fetch the latest snapshot quote for a stock.
 
     CN fallback: EastMoney → Sina → Tencent → stale cache → 503
-    HK fallback: Tencent HK → AkShare → stale cache → 503
     """
     market = market.upper()
     try:
-        r = await asyncio.to_thread(stock_data_service.get_quote, market, symbol)
+        r = await asyncio.to_thread(stock_data_service.get_quote, market, symbol, refresh=True)
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
 
+    timing = quote_presentation(r, market, symbol.strip())
+    accepted = timing.data_state != "unavailable"
     body = QuoteResponse(
         market=market,
         symbol=symbol,
@@ -254,9 +261,11 @@ async def get_quote(
         stale=r.stale,
         fallback_chain=r.fallback_chain,
         message=r.message,
-        data=r.data,
+        data=r.data if accepted else {"reason_code": "QUOTE_UNVERIFIED" if r.http_status == 200
+                                      else r.data.get("reason_code", "QUOTE_UNAVAILABLE")},
+        **timing.model_dump(),
     )
-    return JSONResponse(status_code=r.http_status, content=body.model_dump())
+    return JSONResponse(status_code=r.http_status if accepted or r.http_status != 200 else 503, content=body.model_dump())
 
 
 @router.get("/{market}/{symbol}/kline", response_model=KlineResponse)
@@ -272,7 +281,6 @@ async def get_kline(
     Fetch historical OHLCV candlestick data.
 
     CN fallback: EastmoneyKline → AkShare → stale cache → 503
-    HK fallback: AkShare → stale cache → 503
     """
     market = market.upper()
     adjust = _normalize_adjust(adjust)
@@ -284,7 +292,6 @@ async def get_kline(
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
 
-    # CN kline volume 单位是手(lot)，HK kline volume 单位是股(share)
     volume_unit = "lot" if market == "CN" else "share"
 
     # 有 stale 数据时 http_status=200，无数据时 http_status=503，均通过 JSONResponse 传递
@@ -312,7 +319,7 @@ async def get_kline(
     description=(
         "返回股票基本面快照。\n\n"
         "**Phase 1 有真实值的字段：**\n"
-        "- `company.name`（CN: AkShare；HK: Tencent/AkShare quote）\n"
+        "- `company.name`（A 股来源）\n"
         "- `valuation.pe`（CN only，AkShare 动态市盈率）\n"
         "- `valuation.pb`（CN only，AkShare 市净率）\n"
         "- `valuation.market_cap`（可选，yfinance；失败返回 null）\n\n"
@@ -330,10 +337,10 @@ async def get_fundamentals(
 ) -> FundamentalsResponse:
     """基本面快照（Phase 1）。业务逻辑全在 FundamentalDataService。"""
     market = market.upper()
-    if market not in {"CN", "HK"}:
+    if market not in {"CN"}:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"market 只支持 CN 或 HK，收到 '{market}'",
+            f"market 只支持 CN（A 股），收到 '{market}'",
         )
     result = await asyncio.to_thread(
         fundamental_data_service.get_fundamentals, market, symbol
@@ -372,10 +379,10 @@ async def get_peer_fundamentals(
       3. 其他情况：peers=[]，data_quality 说明原因
     """
     market = market.upper()
-    if market not in {"CN", "HK"}:
+    if market not in {"CN"}:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"market 只支持 CN 或 HK，收到 '{market}'",
+            f"market 只支持 CN（A 股），收到 '{market}'",
         )
 
     return await peer_comparison_service.get_peer_fundamentals_dynamic(db, market, symbol)
@@ -391,10 +398,12 @@ class NewsItem(BaseModel):
     publish_time: str | None = None
     type:         str
     symbols:      list[str]
+    query_symbol: str | None = None
 
 
 class NewsDataQuality(BaseModel):
     provider: str | None = None
+    status: str | None = None
     cached:   bool       = False
     message:  str | None = None
 
@@ -417,7 +426,6 @@ class NewsResponse(BaseModel):
         "获取个股最近新闻列表。\n\n"
         "**数据源：** 东方财富 AkShare `stock_news_em`，固定返回最近 10 条原始数据，"
         "在服务层按 `hours_back` 时间窗口过滤后返回。\n\n"
-        "**HK 说明：** 港股通过关键词搜索（5 位补零代码，如 700 → 00700）获取，"
         "结果可能包含弱相关内容，`data_quality.message` 中会注明。\n\n"
         "- provider 失败 → `items=[]`，`message` 说明失败原因，不返回 5xx\n"
         "- provider 失败但有缓存 → 返回旧数据，`cached=true`\n"
@@ -430,15 +438,16 @@ async def get_stock_news(
     symbol:     str,
     hours_back: int = Query(default=72,  ge=1,  le=720, description="最近 N 小时内的新闻"),
     limit:      int = Query(default=20,  ge=1,  le=50,  description="最多返回条数"),
-    _: User = Depends(get_current_user),
+    language:   str = Query(default="zh-CN", pattern="^(zh-CN|en-US)$"),
+    user: User = Depends(get_current_user),
 ) -> NewsResponse:
     market = market.upper()
     symbol = symbol.strip()
 
-    if market not in {"CN", "HK"}:
+    if market not in {"CN"}:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"market 只支持 CN 或 HK，收到 '{market}'",
+            f"market 只支持 CN（A 股），收到 '{market}'",
         )
     if not symbol:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "symbol 不能为空")
@@ -457,7 +466,7 @@ async def get_stock_news(
 
 # ── Profile response schemas ──────────────────────────────────────────────────
 
-class ProfileQuote(BaseModel):
+class ProfileQuote(QuotePresentation):
     provider: str | None = None
     cached: bool = False
     stale: bool = False
@@ -469,7 +478,6 @@ class ProfileQuote(BaseModel):
     prev_close:   float | None = None
     volume:       float | None = None
     amount:       float | None = None
-    trade_time:   str   | None = None
     status:       str          = "success"
     message:      str   | None = None
 
@@ -512,6 +520,9 @@ class StockProfileResponse(BaseModel):
     watchlist:     ProfileWatchlist
     latest_report: ProfileLatestReport | None = None
     data_quality:  ProfileDataQuality
+
+
+_PROFILE_QUOTE_TIMEOUT_SECONDS = 25
 
 
 # ── Profile helper ────────────────────────────────────────────────────────────
@@ -562,7 +573,6 @@ def _extract_summary(report_md: str, max_chars: int = 160) -> str | None:
         "减少首屏多次请求。\n\n"
         "- 任一子数据失败不阻塞整体，降级返回 null/failed 状态\n"
         "- quote: asyncio.create_task + asyncio.to_thread 并发获取\n"
-        "- HK 不返回申万行业（industry=null）\n"
         "- 需要 Bearer token 鉴权"
     ),
 )
@@ -576,10 +586,10 @@ async def get_stock_profile(
     market_upper = market.upper()
     symbol_clean = symbol.strip()
 
-    if market_upper not in {"CN", "HK"}:
+    if market_upper not in {"CN"}:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"market 只支持 CN 或 HK，收到 '{market}'",
+            f"market 只支持 CN（A 股），收到 '{market}'",
         )
     if not symbol_clean:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "symbol 不能为空")
@@ -589,8 +599,10 @@ async def get_stock_profile(
     # ── Quote: start as background task (runs while DB queries proceed) ────────
     async def _do_quote() -> ProfileQuote:
         try:
-            r = await asyncio.to_thread(stock_data_service.get_quote, market_upper, symbol_clean)
-            if r.http_status == 200 and r.data:
+            async with asyncio.timeout(_PROFILE_QUOTE_TIMEOUT_SECONDS):
+                r = await asyncio.to_thread(stock_data_service.get_quote, market_upper, symbol_clean, refresh=True)
+            timing = quote_presentation(r, market_upper, symbol_clean)
+            if timing.data_state != "unavailable":
                 d = r.data
                 return ProfileQuote(
                     latest_price = d.get("price"),
@@ -601,14 +613,16 @@ async def get_stock_profile(
                     prev_close   = d.get("prev_close"),
                     volume       = d.get("volume"),
                     amount       = d.get("amount"),
-                    trade_time   = str(d["trade_time"]) if d.get("trade_time") else None,
                     status       = "success",
                     provider     = r.provider,
                     cached       = r.cached,
                     stale        = r.stale,
                     message      = r.message,
+                    **timing.model_dump(),
                 )
             return ProfileQuote(status="failed", message=getattr(r, "message", None))
+        except TimeoutError:
+            return ProfileQuote(status="failed", message="行情服务响应超时，请稍后重试。")
         except Exception as exc:
             return ProfileQuote(status="failed", message=str(exc)[:120])
 
@@ -705,6 +719,10 @@ async def get_stock_profile(
             stock_name = hit["name"] if hit else None
         except Exception:
             pass
+
+    # All database fields have been materialized. Return the connection before
+    # waiting on the market data provider.
+    await db.rollback()
 
     # ── Await quote ───────────────────────────────────────────────────────────
     profile_quote = await quote_task

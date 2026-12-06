@@ -24,7 +24,7 @@
         </div>
       </div>
 
-      <!-- Industry (CN only, null for HK is expected) -->
+      <!-- Industry (A-share industry) -->
       <div v-if="identity?.industry_name" class="sic-industry">
         申万一级行业：<strong>{{ identity.industry_name }}</strong>
       </div>
@@ -40,15 +40,11 @@
         <div class="sic-badges">
           <span class="sic-badge">技术图表</span>
           <span class="sic-badge">基本面</span>
-          <span class="sic-badge">{{ props.market === 'HK' ? '港股同行对比' : '同行对比' }}</span>
+          <span class="sic-badge">同行对比</span>
           <span class="sic-badge">新闻信息</span>
         </div>
       </div>
 
-      <!-- HK note -->
-      <p v-if="props.market === 'HK'" class="sic-hk-note">
-        港股行业分类暂不使用申万行业体系，部分行业热股信息可能不可用。
-      </p>
 
       <p class="sic-hint">请确认股票无误后生成综合分析报告。</p>
     </div>
@@ -96,11 +92,7 @@ async function doFetch() {
     if (gen !== fetchGen) return   // stale — a newer fetch is pending/done
     const items = data.items || []
     let match = null
-    if (mkt === 'HK') {
-      match = items.find(i => i.symbol.replace(/^0+/, '') === sym.replace(/^0+/, ''))
-    } else {
-      match = items.find(i => i.symbol === sym)
-    }
+    match = items.find(i => i.symbol === sym)
     identity.value = match || null
     emit('identity', match?.name || '')
   } catch {
@@ -244,7 +236,6 @@ onUnmounted(() => clearTimeout(debounceTimer))
   white-space: nowrap;
 }
 
-/* ── HK note ── */
 .sic-hk-note {
   font-size: 12px;
   color: var(--muted);

@@ -1,61 +1,31 @@
-"""
-StockDataService — 股票数据统一入口，带多数据源 fallback 和内存缓存。
+"""A-share quote and candlestick service.
 
-Provider 顺序
-─────────────
-CN A股 quote：
-  1. EastmoneyDirectProvider  (直连 push2.eastmoney.com, trust_env=False)
-  2. SinaQuoteProvider        (hq.sinajs.cn, gb18030)
-  3. TencentQuoteProvider(CN) (qt.gtimg.cn, gb18030)
-  4. stale cache → HTTP 200 + stale=true
-  5. 无缓存 → HTTP 503
-
-HK 港股 quote：
-  1. TencentQuoteProvider(HK) (qt.gtimg.cn/q=hk00700)
-  2. AkShare 实时 quote
-  3. stale cache → HTTP 200 + stale=true
-  4. 无缓存 → HTTP 503
-  （本轮已移除 yfinance，避免 Yahoo 429 拖慢接口）
-
-CN A股 kline：
-  1. EastmoneyKlineProvider (push2his.eastmoney.com, trust_env=False)
-  2. TencentKlineProvider   (web.ifzq.gtimg.cn, 直连，已验证可用)
-  3. AkShare kline
-  4. stale cache → HTTP 200 + stale=true
-  5. 无缓存 → HTTP 503
-  （本轮已移除 yfinance）
-
-HK 港股 kline：
-  1. TencentKlineProvider   (web.ifzq.gtimg.cn/q=hk00700，直连，已验证可用)
-  2. AkShare kline
-  3. stale cache → HTTP 200 + stale=true
-  4. 无缓存 → HTTP 503
-  （本轮已移除 yfinance）
-
-规则：
-  - 有 stale cache 时一律返回 HTTP 200，不返回 502 / 503。
-  - 完全无缓存时才返回 HTTP 503，不再返回 HTTP 502。
-  - Agent / Router 只调用本 Service，不直接 import Provider。
-  - get_quote() 返回 QuoteResult；get_kline() 返回 KlineResult。
+Quotes use Eastmoney, Sina and Tencent with validated source timestamps.
+Candlesticks use Eastmoney, Tencent and AkShare with labelled stale fallback.
+Only CN securities are accepted; quote observations and kline data remain distinct.
 """
 
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from functools import partial
 
 from app.data.providers.akshare_provider import AkShareStockDataProvider
 from app.data.providers.baostock_provider import BaoStockDataProvider
 from app.data.providers.eastmoney_provider import EastmoneyDirectProvider, EastmoneyKlineProvider
 from app.data.providers.sina_provider import SinaQuoteProvider
 from app.data.providers.tencent_provider import TencentQuoteProvider, TencentKlineProvider
-from app.data.providers.yfinance_provider import YFinanceStockDataProvider
 from app.data.providers.base import BaseStockDataProvider
 from app.services import stock_cache_service as cache
+from app.services.market_data_provenance import (
+    MarketDataProvenanceError, source_identifier, validate_chat_quote, validate_display_quote, validate_market_data,
+)
 
 log = logging.getLogger(__name__)
 
-_SUPPORTED_MARKETS = {"CN", "HK"}
+_SUPPORTED_MARKETS = {"CN"}
 
 
 # ── 返回结构 ──────────────────────────────────────────────────────────────────
@@ -95,9 +65,11 @@ class KlineResult:
 def _validate(market: str, symbol: str) -> str:
     m = market.upper()
     if m not in _SUPPORTED_MARKETS:
-        raise ValueError(f"Unsupported market '{market}'. Use CN or HK.")
+        raise ValueError(f"Unsupported market '{market}'. Use CN (A-share only).")
     if not symbol:
         raise ValueError("symbol 不能为空。")
+    if len(symbol) != 6 or not symbol.isascii() or not symbol.isdigit():
+        raise ValueError("请输入六位 A 股代码")
     return m
 
 
@@ -130,35 +102,43 @@ class StockDataService:
         # CN A股 quote 专用（直连，不走 akshare）
         self._eastmoney       = EastmoneyDirectProvider()
         self._sina            = SinaQuoteProvider()
-        self._tencent_quote   = TencentQuoteProvider()    # CN + HK quote
+        self._tencent_quote   = TencentQuoteProvider()    # CN quote
 
         # Kline providers
         self._eastmoney_kline = EastmoneyKlineProvider()  # CN kline (trust_env=False)
-        self._tencent_kline   = TencentKlineProvider()    # CN + HK kline (直连)
+        self._tencent_kline   = TencentKlineProvider()    # CN kline (直连)
 
         # 通用 providers（作为备用）
         self._akshare:  BaseStockDataProvider = AkShareStockDataProvider()
-        self._yfinance: BaseStockDataProvider = YFinanceStockDataProvider()
         self._baostock: BaseStockDataProvider = BaoStockDataProvider()   # stub
 
     # =========================================================================
     # Quote
     # =========================================================================
 
-    def get_quote(self, market: str, symbol: str) -> QuoteResult:
+    def get_quote(
+        self, market: str, symbol: str, *, observation_cutoff: datetime | None = None,
+        refresh: bool = False,
+    ) -> QuoteResult:
         """
         获取最新 quote，返回 QuoteResult（含 http_status）。
 
         CN fallback: Eastmoney → Sina → Tencent(CN) → stale → 503
-        HK fallback: Tencent(HK) → AkShare → stale → 503
+
+        With an observation cutoff, every candidate must qualify for Chat.
 
         Raises:
             ValueError – 参数非法（→ HTTP 400）
         """
         market = _validate(market, symbol)
 
+        # Explicit user queries fetch providers first; cache remains a labelled outage fallback.
+        if refresh:
+            return self._get_provider_quote(market, symbol, observation_cutoff)
+
         # 主缓存命中（TTL 内）
-        cached_payload, hit = cache.get_quote_cache(market, symbol)
+        accept = partial(self._accept_quote, market, symbol, observation_cutoff=observation_cutoff)
+        cached_payload, hit = cache.get_quote_cache(market, symbol, accept=accept)
         if hit:
             log.debug("Cache HIT quote [%s/%s]", market, symbol)
             return QuoteResult(
@@ -168,69 +148,54 @@ class StockDataService:
                 fallback_chain=cached_payload.get("fallback_chain", []),
             )
 
-        if market == "CN":
-            return self._get_quote_cn(symbol)
-        return self._get_quote_hk(symbol)
+        return self._get_provider_quote(market, symbol, observation_cutoff)
 
-    # ── CN quote chain ────────────────────────────────────────────────────────
+    @staticmethod
+    def _accept_quote(
+        market: str, symbol: str, payload: object, observation_cutoff: datetime | None,
+    ) -> bool:
+        if not isinstance(payload, dict):
+            return False
+        data = payload.get("data")
+        provider = source_identifier(payload.get("provider"))
+        if not isinstance(data, dict) or provider in (None, "kline_proxy"):
+            return False
+        try:
+            checked = {**data, "provider": provider}
+            if observation_cutoff is None:
+                validate_display_quote(market, symbol, checked, cutoff=datetime.now(timezone.utc))
+            else:
+                validate_chat_quote(market, symbol, checked, cutoff=observation_cutoff)
+        except MarketDataProvenanceError as exc:
+            log.info("quote_candidate_rejected [%s/%s] provider=%s reason=%s", market, symbol, provider, exc)
+            return False
+        return True
 
-    def _get_quote_cn(self, symbol: str) -> QuoteResult:
-        """CN A股 quote: Eastmoney → Sina → Tencent → stale → 503"""
+    def _get_provider_quote(
+        self, market: str, symbol: str, observation_cutoff: datetime | None,
+    ) -> QuoteResult:
         errors: list[str] = []
         fallback_chain: list[dict] = []
-
-        providers = [
-            (self._eastmoney,     "eastmoney"),
-            (self._sina,          "sina"),
-            (self._tencent_quote, "tencent"),
-        ]
+        providers = [(self._eastmoney, "eastmoney"), (self._sina, "sina"), (self._tencent_quote, "tencent")]
 
         for provider, name in providers:
             try:
-                data = provider.get_quote("CN", symbol)
+                data = provider.get_quote(market, symbol)
+                if not self._accept_quote(market, symbol, {"data": data, "provider": name}, observation_cutoff):
+                    reason = "CHAT_QUOTE_PROVENANCE_UNAVAILABLE" if observation_cutoff else "QUOTE_PROVENANCE_UNAVAILABLE"
+                    fallback_chain.append({"source": name, "error": reason})
+                    continue
                 fallback_chain.append({"source": name, "status": "ok"})
-                cache.set_quote_cache("CN", symbol, data, name, fallback_chain)
+                data = {**data, "fetched_at": datetime.now(timezone.utc).isoformat()}
+                cache.set_quote_cache(market, symbol, data, name, fallback_chain)
                 return QuoteResult(data=data, provider=name, fallback_chain=fallback_chain)
             except Exception as exc:
                 msg = str(exc)
-                log.warning("%s quote failed [CN/%s]: %s", name, symbol, msg)
+                log.warning("%s quote failed [%s/%s]: %s", name, market, symbol, msg)
                 errors.append(f"{name}: {msg}")
                 fallback_chain.append({"source": name, "error": msg})
 
-        return self._stale_or_503_quote("CN", symbol, errors, fallback_chain)
-
-    # ── HK quote chain ────────────────────────────────────────────────────────
-
-    def _get_quote_hk(self, symbol: str) -> QuoteResult:
-        """HK 港股 quote: Tencent(HK) → AkShare → stale → 503"""
-        errors: list[str] = []
-        fallback_chain: list[dict] = []
-
-        # 1. Tencent HK（主数据源，直连，不走 yfinance）
-        try:
-            data = self._tencent_quote.get_quote("HK", symbol)
-            fallback_chain.append({"source": "tencent_hk", "status": "ok"})
-            cache.set_quote_cache("HK", symbol, data, "tencent_hk", fallback_chain)
-            return QuoteResult(data=data, provider="tencent_hk", fallback_chain=fallback_chain)
-        except Exception as exc:
-            msg = str(exc)
-            log.warning("tencent_hk quote failed [HK/%s]: %s", symbol, msg)
-            errors.append(f"tencent_hk: {msg}")
-            fallback_chain.append({"source": "tencent_hk", "error": msg})
-
-        # 2. AkShare 实时 quote（备用）
-        try:
-            data = self._akshare.get_quote("HK", symbol)
-            fallback_chain.append({"source": "akshare", "status": "ok"})
-            cache.set_quote_cache("HK", symbol, data, "akshare", fallback_chain)
-            return QuoteResult(data=data, provider="akshare", fallback_chain=fallback_chain)
-        except Exception as exc:
-            msg = str(exc)
-            log.warning("akshare quote failed [HK/%s]: %s", symbol, msg)
-            errors.append(f"akshare: {msg}")
-            fallback_chain.append({"source": "akshare", "error": msg})
-
-        return self._stale_or_503_quote("HK", symbol, errors, fallback_chain)
+        return self._stale_or_503_quote(market, symbol, errors, fallback_chain, observation_cutoff)
 
     # ── quote stale 兜底 ──────────────────────────────────────────────────────
 
@@ -240,9 +205,10 @@ class StockDataService:
         symbol: str,
         errors: list[str],
         fallback_chain: list[dict],
+        observation_cutoff: datetime | None = None,
     ) -> QuoteResult:
         stale_payload, found = cache.get_quote_stale(market, symbol)
-        if found:
+        if found and self._accept_quote(market, symbol, stale_payload, observation_cutoff):
             log.warning("所有实时 quote 源失败 [%s/%s]，返回 stale 缓存。", market, symbol)
             return QuoteResult(
                 data=stale_payload["data"],
@@ -255,7 +221,7 @@ class StockDataService:
             )
 
         # Last resort: derive quote from the most recent kline bar in cache
-        kline_proxy = self._kline_proxy_quote(market, symbol)
+        kline_proxy = self._kline_proxy_quote(market, symbol) if observation_cutoff is None else None
         if kline_proxy is not None:
             log.warning(
                 "所有实时 quote 源均失败且无 stale 缓存 [%s/%s]，使用 K 线最近收盘价代理。",
@@ -297,14 +263,19 @@ class StockDataService:
         """
         # Try common kline cache keys (daily, qfq, various limits)
         for period in ("daily",):
-            for adjust in ("qfq", "", "none"):
+            for adjust in ("", "none"):
                 for limit in (120, 90, 30, 10):
                     payload, found = cache.get_kline_stale(market, symbol, period, adjust, limit)
                     if found and payload:
                         bars = payload.get("bars") or []
                         if bars:
                             bar = bars[-1]   # most recent bar
-                            return {
+                            try:
+                                validate_market_data(market, symbol, {**bar, "provider": payload.get("provider")},
+                                                     series=True, require_observed=True, display_dates=True)
+                            except MarketDataProvenanceError:
+                                continue
+                            quote = {
                                 "price":      bar.get("close"),
                                 "current":    bar.get("close"),
                                 "close":      bar.get("close"),
@@ -315,7 +286,14 @@ class StockDataService:
                                                and bar.get("volume") is not None else bar.get("volume")),
                                 "trade_date": bar.get("date") or bar.get("trade_date"),
                                 "source":     "kline_proxy",
+                                "symbol":     symbol,
+                                "currency":   "CNY",
                             }
+                            try:
+                                validate_display_quote(market, symbol, quote, cutoff=datetime.now(timezone.utc))
+                            except MarketDataProvenanceError:
+                                continue
+                            return quote
         return None
 
     # =========================================================================
@@ -334,7 +312,6 @@ class StockDataService:
         获取 OHLCV K线数据，返回 KlineResult（含 http_status）。
 
         CN fallback: EastmoneyKline → AkShare → stale → 503
-        HK fallback: AkShare → stale → 503
 
         Raises:
             ValueError – 参数非法（→ HTTP 400）
@@ -352,9 +329,7 @@ class StockDataService:
                 fallback_chain=cached_payload.get("fallback_chain", []),
             )
 
-        if market == "CN":
-            return self._get_kline_cn(symbol, period, adjust, limit)
-        return self._get_kline_hk(symbol, period, adjust, limit)
+        return self._get_kline_cn(symbol, period, adjust, limit)
 
     # ── CN kline chain ────────────────────────────────────────────────────────
 
@@ -403,40 +378,7 @@ class StockDataService:
 
         return self._stale_or_503_kline("CN", symbol, period, adjust, limit, errors, fallback_chain)
 
-    # ── HK kline chain ────────────────────────────────────────────────────────
 
-    def _get_kline_hk(
-        self, symbol: str, period: str, adjust: str, limit: int
-    ) -> KlineResult:
-        """HK 港股 kline: TencentKline → AkShare → stale → 503"""
-        errors: list[str] = []
-        fallback_chain: list[dict] = []
-
-        # 1. TencentKline HK（直连，已验证可用）
-        try:
-            bars = self._tencent_kline.get_kline("HK", symbol, period, adjust, limit)
-            fallback_chain.append({"source": "tencent_kline", "status": "ok"})
-            cache.set_kline_cache("HK", symbol, period, adjust, limit, bars, "tencent_kline", fallback_chain)
-            return KlineResult(bars=bars, provider="tencent_kline", fallback_chain=fallback_chain)
-        except Exception as exc:
-            msg = str(exc)
-            log.warning("TencentKline failed [HK/%s]: %s", symbol, msg)
-            errors.append(f"tencent_kline: {msg}")
-            fallback_chain.append({"source": "tencent_kline", "error": msg})
-
-        # 2. AkShare（备用）
-        try:
-            bars = self._akshare.get_kline("HK", symbol, period, adjust, limit)
-            fallback_chain.append({"source": "akshare", "status": "ok"})
-            cache.set_kline_cache("HK", symbol, period, adjust, limit, bars, "akshare", fallback_chain)
-            return KlineResult(bars=bars, provider="akshare", fallback_chain=fallback_chain)
-        except Exception as exc:
-            msg = str(exc)
-            log.warning("AkShare kline failed [HK/%s]: %s", symbol, msg)
-            errors.append(f"akshare: {msg}")
-            fallback_chain.append({"source": "akshare", "error": msg})
-
-        return self._stale_or_503_kline("HK", symbol, period, adjust, limit, errors, fallback_chain)
 
     # ── kline stale 兜底 ──────────────────────────────────────────────────────
 
@@ -492,16 +434,24 @@ class StockDataService:
         r = self.get_kline(market, symbol, period, adjust, limit)
         if r.http_status != 200 or not r.bars:
             raise RuntimeError(r.message or f"Kline unavailable for {market}/{symbol}")
-        return r.bars
+        return [
+            {**bar, "provider": r.provider, "adjustment_requested": adjust}
+            for bar in r.bars
+        ]
 
-    def get_quote_optional(self, market: str, symbol: str) -> dict | None:
+    def get_quote_optional(
+        self, market: str, symbol: str, *, observation_cutoff: datetime | None = None,
+    ) -> dict | None:
         """
         Agent 专用：quote 成功则返回 dict，失败静默返回 None。
         不会抛出异常，不会中断 Agent 分析流程。
         """
         try:
-            r = self.get_quote(market, symbol)
-            return r.data if r.http_status == 200 and r.data else None
+            r = self.get_quote(market, symbol, observation_cutoff=observation_cutoff,
+                               refresh=observation_cutoff is not None)
+            if r.http_status == 200 and r.data:
+                return {**r.data, "provider": r.provider, "cached": r.cached, "stale": r.stale}
+            return None
         except Exception as exc:
             log.warning("get_quote_optional: failed [%s/%s]: %s", market, symbol, exc)
             return None

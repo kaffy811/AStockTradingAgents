@@ -11,19 +11,22 @@ import json
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import desc, func, or_, select
+from sqlalchemy import Select, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger(__name__)
 
 from app.models.chat import (
+    ChatEvidenceSnapshot,
     ChatMessage,
     ChatMessageItem,
+    ChatMessageSendResponse,
     ChatSession,
     ChatSessionCreateResponse,
     ChatSessionListItem,
     ChatSessionSearchItem,
 )
+from app.services.chat_evidence import verify_message_evidence
 
 
 # ── Session CRUD ───────────────────────────────────────────────────────────────
@@ -86,7 +89,7 @@ async def list_sessions(
     # Build preview from last message (one extra query — acceptable at list scale)
     items: list[ChatSessionListItem] = []
     for row in rows:
-        preview = await _get_session_preview(db, row.id)
+        preview = await _get_session_preview(db, row.id, user_id)
         items.append(ChatSessionListItem(
             session_id=row.id,
             title=row.title,
@@ -98,18 +101,20 @@ async def list_sessions(
     return items, total
 
 
-async def _get_session_preview(db: AsyncSession, session_id: uuid.UUID) -> str:
+async def _get_session_preview(db: AsyncSession, session_id: uuid.UUID, user_id: uuid.UUID) -> str:
     """Return last assistant message content (first 80 chars) or ''."""
     stmt = (
-        select(ChatMessage.content)
+        select(ChatMessage, ChatEvidenceSnapshot)
+        .outerjoin(ChatEvidenceSnapshot, ChatEvidenceSnapshot.message_id == ChatMessage.id)
         .where(
             ChatMessage.session_id == session_id,
+            ChatMessage.user_id == user_id,
             ChatMessage.role == "assistant",
         )
         .order_by(desc(ChatMessage.created_at))
         .limit(1)
     )
-    content: str | None = (await db.execute(stmt)).scalar_one_or_none()
+    content = await _read_preview_content(db, stmt)
     if not content:
         return ""
     return content[:80] + ("…" if len(content) > 80 else "")
@@ -140,11 +145,15 @@ async def get_session_with_messages(
         return None, []
 
     msg_stmt = (
-        select(ChatMessage)
-        .where(ChatMessage.session_id == session_id)
-        .order_by(ChatMessage.created_at.asc())
+        select(ChatMessage, ChatEvidenceSnapshot)
+        .outerjoin(ChatEvidenceSnapshot, ChatEvidenceSnapshot.message_id == ChatMessage.id)
+        .where(ChatMessage.session_id == session_id, ChatMessage.user_id == user_id)
+        .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
     )
-    msg_rows = (await db.execute(msg_stmt)).scalars().all()
+    msg_rows = (await db.execute(msg_stmt)).all()
+    for message, snapshot in msg_rows:
+        if message.role == "assistant":
+            verify_message_evidence(message, snapshot)
 
     messages = [
         ChatMessageItem(
@@ -152,13 +161,13 @@ async def get_session_with_messages(
             role=m.role,
             content=m.content,
             message_type=m.message_type,
-            tool_events=m.tool_events or [],
+            tool_events=public_chat_tool_events(m.tool_events),
             cards=m.cards or [],
             confirmation=m.confirmation,
             created_at=m.created_at,
             metadata=public_message_metadata(m.msg_metadata),
         )
-        for m in msg_rows
+        for m, _ in msg_rows
     ]
     return session, messages
 
@@ -255,7 +264,7 @@ async def search_sessions(
         # Subquery: sessions that have at least one message matching q
         msg_subq = (
             select(ChatMessage.session_id)
-            .where(ChatMessage.content.ilike(f"%{q_stripped}%"))
+            .where(ChatMessage.user_id == user_id, ChatMessage.content.ilike(f"%{q_stripped}%"))
             .scalar_subquery()
         )
         content_match = ChatSession.id.in_(msg_subq)
@@ -287,8 +296,8 @@ async def search_sessions(
 
     items: list[ChatSessionSearchItem] = []
     for row in rows:
-        preview = await _get_session_preview(db, row.id)
-        snippet = await _get_match_snippet(db, row.id, q or "")
+        preview = await _get_session_preview(db, row.id, user_id)
+        snippet = await _get_match_snippet(db, row.id, user_id, q or "")
         items.append(ChatSessionSearchItem(
             session_id      = row.id,
             title           = row.title,
@@ -304,21 +313,24 @@ async def search_sessions(
 async def _get_match_snippet(
     db: AsyncSession,
     session_id: uuid.UUID,
+    user_id: uuid.UUID,
     q: str,
 ) -> str:
     """Return the first 80 chars of the first message matching q, or ''."""
     if not q or not q.strip():
         return ""
     stmt = (
-        select(ChatMessage.content)
+        select(ChatMessage, ChatEvidenceSnapshot)
+        .outerjoin(ChatEvidenceSnapshot, ChatEvidenceSnapshot.message_id == ChatMessage.id)
         .where(
             ChatMessage.session_id == session_id,
+            ChatMessage.user_id == user_id,
             ChatMessage.content.ilike(f"%{q.strip()}%"),
         )
         .order_by(ChatMessage.created_at.asc())
         .limit(1)
     )
-    content: str | None = (await db.execute(stmt)).scalar_one_or_none()
+    content = await _read_preview_content(db, stmt)
     if not content:
         return ""
     # Find the keyword position and return surrounding context
@@ -331,6 +343,20 @@ async def _get_match_snippet(
     end   = min(len(content), idx + len(lower_q) + 60)
     snippet = ("…" if start > 0 else "") + content[start:end] + ("…" if end < len(content) else "")
     return snippet[:100]
+
+
+async def _read_preview_content(db: AsyncSession, statement: Select) -> str:
+    row = (await db.execute(statement)).one_or_none()
+    if row is None:
+        return ""
+    message, snapshot = row
+    if message.role == "assistant":
+        try:
+            verify_message_evidence(message, snapshot)
+        except ValueError:
+            log.error("chat_preview_evidence_integrity_failure message_id=%s", message.id)
+            return ""
+    return message.content
 
 
 # ── Transaction helpers ────────────────────────────────────────────────────────
@@ -368,6 +394,10 @@ _COMPACT_METADATA_KEYS = {
     "common_metric_count",
     "fallback",
     "response_kind",
+    "turn_id",
+    "client_turn_id",
+    "fulfillment",
+    "reason_code",
 }
 _DROP_METADATA_KEYS = {
     "source_chunks",
@@ -399,15 +429,127 @@ def _compact_entities(value: object) -> list[dict]:
     return compact
 
 
+def _public_news_metadata(raw: dict) -> dict:
+    """Persist bounded display fields, never prompts or unvalidated external URLs."""
+    if raw.get("response_kind") not in {"news", "company_overview"}:
+        return {}
+    from app.services.chat_company_news import official_link
+    from app.services.company_news_digest import media_link
+
+    result: dict = {"route": 'market_news' if raw.get('route') == 'market_news' else "company_overview" if raw.get('response_kind') == 'company_overview' else "company_news"}
+    for key in ("as_of", "window_start", "window_end"):
+        value = raw.get(key)
+        if isinstance(value, str) and len(value) <= 50:
+            try:
+                parsed = datetime.fromisoformat(value)
+                if parsed.utcoffset() is not None:
+                    result[key] = parsed.isoformat()
+            except (ValueError, OverflowError):
+                pass
+    if isinstance(raw.get("coverage"), str) and raw["coverage"] in {"company_news_mixed", "persisted_cninfo_events", "company_market_and_news", "market_news_keyword_search"}:
+        result["coverage"] = raw["coverage"]
+    statuses = raw.get("source_status")
+    if isinstance(statuses, dict):
+        allowed = {"ok", "limited", "stale", "unavailable", "not_requested", "partial", "fulfilled"}
+        result["source_status"] = {key: statuses[key] for key in ("official", "media")
+                                   if isinstance(statuses.get(key), str) and statuses[key] in allowed}
+    limits = raw.get("limitations")
+    if isinstance(limits, list):
+        result["limitations"] = [value[:240] for value in limits[:4] if isinstance(value, str)]
+    sources, size = [], 0
+    rows = raw.get("sources")
+    for row in rows[:16] if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        kind, url = row.get("source_type"), row.get("source_url")
+        if kind == "media_report" and (checked := media_link(url)):
+            url, name = checked
+        elif kind == "official_disclosure" and (checked_url := official_link(url)):
+            url, name = checked_url, "CNINFO"
+        else:
+            continue
+        source = {"source_type": kind, "source_url": url, "source_name": name}
+        cost = len(json.dumps(source, ensure_ascii=False).encode("utf-8"))
+        if size + cost > 3500:
+            continue
+        sources.append(source)
+        size += cost
+    result["sources"] = sources
+    return result
+
+
+def _public_support_metadata(raw: dict) -> dict:
+    if raw.get('response_kind') not in {'quote', 'policy', 'support', 'industry_market'}:
+        return {}
+    result = {}
+    if raw.get('route') in {'quote', 'broker_policy', 'account_status', 'trade_execution', 'investment_advice', 'smalltalk', 'out_of_scope', 'industry_market', 'loss_support', 'request_clarification', 'research_guidance', 'company_news'}:
+        result['route'] = raw['route']
+    if raw.get('coverage') in {'quote_snapshot', 'broker_policy', 'industry_market_samples'}:
+        result['coverage'] = raw['coverage']
+    if isinstance(raw.get('as_of'), str) and len(raw['as_of']) <= 50:
+        try:
+            dt = datetime.fromisoformat(raw['as_of'])
+            if dt.utcoffset() is not None:
+                result['as_of'] = dt.isoformat()
+        except ValueError:
+            pass
+    if type(raw.get('handoff_available')) is bool:
+        result['handoff_available'] = raw['handoff_available']
+    return result
+
+
 def public_message_metadata(metadata: dict | None) -> dict:
     """Sanitized metadata subset exposed to chat clients (P1.6.8)."""
     raw = metadata or {}
     public: dict = {}
+    if raw.get("evidence_available") is True:
+        public["evidence_available"] = True
     if raw.get("response_kind"):
         public["response_kind"] = raw.get("response_kind")
     if isinstance(raw.get("clarification"), dict):
         public["clarification"] = raw.get("clarification")
+    for key in ("status", "error_code", "fulfillment", "reason_code", "output_language"):
+        if isinstance(raw.get(key), str) and len(raw[key]) <= 80:
+            public[key] = raw[key]
+    for key in ("turn_id", "client_turn_id"):
+        try:
+            public[key] = str(uuid.UUID(str(raw.get(key))))
+        except ValueError:
+            pass
+    if public.get("error_code") == "EMPTY_FINAL_ANSWER":
+        # Older turns could store the skill's success status beside this finalizer error.
+        public["status"] = "failed"
+    elif raw.get("error") is True:
+        public.setdefault("status", "failed")
+    public.update(_public_news_metadata(raw))
+    public.update(_public_support_metadata(raw))
+    from app.agents.chat_task_contract import public_task_metadata
+    public.update(public_task_metadata(raw))
     return public
+
+
+def project_chat_answer(message: ChatMessage, user_message_id: uuid.UUID) -> ChatMessageSendResponse:
+    """One public projection of a committed assistant answer across protocols."""
+    metadata = public_message_metadata(message.msg_metadata)
+    return ChatMessageSendResponse(
+        message_id=user_message_id,
+        assistant_message_id=message.id,
+        status=metadata.get("status") or "completed",
+        answer=message.content,
+        tool_events=public_chat_tool_events(message.tool_events),
+        cards=message.cards or [],
+        confirmation=message.confirmation,
+        metadata=metadata or None,
+    )
+
+
+def public_chat_tool_events(events: list | None) -> list[dict]:
+    from app.agents.tool_progress import public_tool_progress
+
+    return [
+        public_tool_progress("tool_completed", {"tool_event": event})["tool_event"]
+        for event in (events or []) if isinstance(event, dict)
+    ]
 
 
 def compact_chat_message_metadata(metadata: dict | None) -> dict:
@@ -420,6 +562,10 @@ def compact_chat_message_metadata(metadata: dict | None) -> dict:
     for key in _COMPACT_METADATA_KEYS:
         if key in raw and raw.get(key) is not None:
             compact[key] = raw.get(key)
+    compact.update(_public_news_metadata(raw))
+    compact.update(_public_support_metadata(raw))
+    from app.agents.chat_task_contract import public_task_metadata
+    compact.update(public_task_metadata(raw))
 
     # P1.6.8: persist the sanitized clarification contract so candidates can
     # be restored after refresh (existing JSONB metadata; no migration).
@@ -436,10 +582,11 @@ def compact_chat_message_metadata(metadata: dict | None) -> dict:
             compact["clarification"] = compact_clar
 
     skill_data = raw.get("skill_data") if isinstance(raw.get("skill_data"), dict) else {}
-    if skill_data:
-        compact["status"] = skill_data.get("status") or compact.get("status")
+    if not compact.get("status"):
+        compact["status"] = skill_data.get("status") or ("failed" if raw.get("error") is True else "completed")
         if skill_data.get("error_code"):
-            compact["error_code"] = skill_data.get("error_code")
+            compact.setdefault("error_code", skill_data["error_code"])
+    if skill_data:
         comparison_input = skill_data.get("comparison_input") or {}
         if isinstance(comparison_input, dict):
             compact["entities"] = _compact_entities(comparison_input.get("entities"))
@@ -468,6 +615,10 @@ def compact_chat_message_metadata(metadata: dict | None) -> dict:
         compact = {
             key: compact.get(key)
             for key in (
+                "turn_id",
+                "client_turn_id",
+                "fulfillment",
+                "reason_code",
                 "trace_id",
                 "intent",
                 "status",
@@ -543,7 +694,13 @@ async def save_assistant_message(
     }
     if extra_metadata:
         base_meta.update(extra_metadata)
+    from app.services.chat_evidence import answer_digest, build_evidence_payload, evidence_digest
+
+    evidence = build_evidence_payload(base_meta)
     base_meta = compact_chat_message_metadata(base_meta)
+
+    if evidence is not None:
+        base_meta["evidence_available"] = True
 
     msg = ChatMessage(
         session_id=session_id,
@@ -557,7 +714,13 @@ async def save_assistant_message(
         msg_metadata=base_meta,
     )
     db.add(msg)
-    await safe_flush(db, context="save_assistant_message")  # C30.3.2: clean rollback on failure
+    await safe_flush(db, context="save_assistant_message")
+    if evidence is not None:
+        db.add(ChatEvidenceSnapshot(
+            message_id=msg.id, payload=evidence, payload_sha256=evidence_digest(evidence),
+            answer_sha256=answer_digest(answer),
+        ))
+        await safe_flush(db, context="save_chat_evidence")
     return msg
 
 
@@ -619,7 +782,7 @@ async def find_pending_confirmation(
         ChatMessage.user_id == user_id,
         ChatMessage.role == "assistant",
         ChatMessage.confirmation["id"].astext == confirmation_id,
-    )
+    ).with_for_update()
     return (await db.execute(stmt)).scalar_one_or_none()
 
 

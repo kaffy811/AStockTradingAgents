@@ -120,7 +120,7 @@ def test_cninfo_canonical_request_contract_and_mappings():
     szse = cninfo_request_contract("300750", "annual")
     assert sse["column"] == "sse"
     assert szse["column"] == "szse"
-    assert sse["query_endpoint_scheme"] == "http"
+    assert sse["query_endpoint_scheme"] == "https"
     assert "CNINFO" in sse["query_endpoint_scheme_reason"]
     assert "HTTPS" in sse["query_endpoint_scheme_reason"]
 

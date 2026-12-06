@@ -32,7 +32,7 @@
 
     <!-- Discovery attempts detail (shown when search returned nothing) -->
     <div v-if="discoverAttempts.length > 0 && !rows.length" class="rdp-attempts">
-      <div class="rdp-attempts-title">已搜索以下来源：</div>
+      <div class="rdp-attempts-title">搜索记录</div>
       <div class="rdp-attempts-list">
         <div
           v-for="(a, i) in discoverAttempts"
@@ -43,12 +43,6 @@
           <span class="rdp-attempt-year">{{ a.year }}年</span>
           <span class="rdp-attempt-status">
             {{ a.status === 'candidate_found' ? '✓ 找到 ' + a.candidate_count + ' 条' : '未找到' }}
-          </span>
-          <span v-if="a.providers && a.providers.length" class="rdp-attempt-providers">
-            {{ a.providers.join(' / ') }}
-          </span>
-          <span v-if="a.errors && a.errors.length" class="rdp-attempt-error">
-            {{ a.errors[0] }}
           </span>
         </div>
       </div>
@@ -84,7 +78,6 @@
         <div class="rdp-attempts-label">搜索记录：</div>
         <ul class="rdp-attempts-list">
           <li v-for="(a, i) in discoverAttempts" :key="i" class="rdp-attempt-item">
-            <span class="rdp-attempt-provider">{{ a.provider || a.source }}</span>
             <span class="rdp-attempt-year">{{ a.year }}</span>
             <span :class="['rdp-attempt-status', a.found || a.total_found > 0 ? 'status-found' : 'status-empty']">
               {{ (a.found || a.total_found > 0) ? '找到' : '未找到' }}
@@ -92,7 +85,7 @@
           </li>
         </ul>
         <div class="rdp-attempts-hint">
-          已尝试 CNINFO/SSE/SZSE 的年报，暂未找到可确认 PDF。你可以手动上传 PDF 或手动录入 PDF URL。
+          暂未找到可确认的财报。可以手动上传 PDF 或录入原文链接。
         </div>
       </div>
     </div>
@@ -106,7 +99,7 @@
             <th>报告期</th>
             <th>标题</th>
             <th>披露日</th>
-            <th>来源</th>
+            <th>置信度</th>
             <th>状态</th>
             <th>操作</th>
           </tr>
@@ -133,11 +126,7 @@
             </td>
             <!-- Disclosure date -->
             <td class="rdp-date">{{ doc.disclosure_date || '—' }}</td>
-            <!-- Source badge -->
             <td>
-              <span class="rdp-source-badge" :class="`rdp-source-${doc.source || 'manual'}`">
-                {{ sourceLabel(doc.source) }}
-              </span>
               <span v-if="doc.confidence" class="rdp-confidence" :title="`置信度 ${(doc.confidence * 100).toFixed(0)}%`">
                 {{ (doc.confidence * 100).toFixed(0) }}%
               </span>
@@ -147,13 +136,13 @@
               <span class="rdp-status" :class="parseStatusClass(doc)">
                 {{ parseStatusLabel(doc) }}
               </span>
-              <span v-if="doc.rag_status && doc.rag_status !== 'pending'" class="rdp-rag-badge" :class="ragStatusClass(doc.rag_status)" :title="`RAG: ${doc.rag_status}${doc.rag_provider ? ' (' + doc.rag_provider + ')' : ''}`">
+              <span v-if="REPORT_QA_UI_ENABLED && doc.rag_status && doc.rag_status !== 'pending'" class="rdp-rag-badge" :class="ragStatusClass(doc.rag_status)">
                 {{ ragStatusLabel(doc.rag_status) }}
               </span>
-              <span v-if="doc.chunk_count" class="rdp-chunk-count">{{ doc.chunk_count }} 片</span>
-              <span v-if="doc.rag_provider === 'mock'" class="rdp-mock-hint" title="当前为测试向量，检索结果仅用于链路验证">测试向量</span>
-              <span v-else-if="doc.rag_provider === 'local'" class="rdp-local-hint" title="本地语义向量（sentence-transformers）">本地语义向量</span>
-              <span v-else-if="doc.rag_provider === 'disabled'" class="rdp-disabled-hint" title="向量检索已禁用，仅关键词回退">关键词检索</span>
+              <span v-if="REPORT_QA_UI_ENABLED && doc.chunk_count" class="rdp-chunk-count">{{ doc.chunk_count }} 片</span>
+              <span v-if="REPORT_QA_UI_ENABLED && doc.rag_provider === 'mock'" class="rdp-mock-hint" title="当前为测试向量，检索结果仅用于链路验证">测试向量</span>
+              <span v-else-if="REPORT_QA_UI_ENABLED && doc.rag_provider === 'local'" class="rdp-local-hint" title="本地语义向量（sentence-transformers）">本地语义向量</span>
+              <span v-else-if="REPORT_QA_UI_ENABLED && doc.rag_provider === 'disabled'" class="rdp-disabled-hint" title="向量检索已禁用，仅关键词回退">关键词检索</span>
             </td>
             <!-- Actions -->
             <td class="rdp-actions">
@@ -171,7 +160,7 @@
                 title="下载到服务端缓存"
               >{{ downloadingId === doc.id ? '下载中…' : '下载' }}</button>
               <button
-                v-if="doc.download_status === 'downloaded' && !doc.parsed"
+                v-if="REPORT_QA_UI_ENABLED && doc.download_status === 'downloaded' && !doc.parsed"
                 class="rdp-action-btn rdp-action-parse"
                 :disabled="parsingId === doc.id"
                 @click="parsePdf(doc)"
@@ -184,7 +173,7 @@
                 title="查看提取的文本摘录"
               >查看摘录</button>
               <button
-                v-if="doc.parsed && doc.rag_status !== 'embedded'"
+                v-if="REPORT_QA_UI_ENABLED && doc.parsed && doc.rag_status !== 'embedded'"
                 class="rdp-action-btn rdp-action-rag"
                 :disabled="buildingRagId === doc.id"
                 @click="buildRag(doc)"
@@ -220,8 +209,7 @@
 
     <!-- Disclaimer -->
     <div class="rdp-disclaimer">
-      年报文件信息来自公开披露平台（CNINFO/SSE/SZSE），仅供参考，不构成投资建议。
-      数据以官方披露为准，本系统不对 PDF 内容准确性负责。
+      财务数据以正式披露文件为准。本页面不构成投资建议。
     </div>
   </div>
 
@@ -239,6 +227,7 @@
 </template>
 
 <script setup>
+import { REPORT_QA_UI_ENABLED } from '../../utils/researchCapabilities.js'
 import { ref, computed, watch } from 'vue'
 
 const props = defineProps({
@@ -493,10 +482,6 @@ function typeLabel(type) {
 
 function typeClass(type) {
   return { annual: 'rdp-type-annual', semi: 'rdp-type-semi', q1: 'rdp-type-q', q3: 'rdp-type-q' }[type] || ''
-}
-
-function sourceLabel(source) {
-  return { cninfo: 'CNINFO', sse: 'SSE', szse: 'SZSE', manual: '手动' }[source] || source || '—'
 }
 
 function parseStatusLabel(doc) {

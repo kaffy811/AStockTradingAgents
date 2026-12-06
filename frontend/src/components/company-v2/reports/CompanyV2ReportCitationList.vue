@@ -12,7 +12,7 @@
     <div v-if="selected" class="cv2-citation-detail" data-testid="report-citation-detail">
       <div class="cv2-citation-page">第 {{ selected.page }} 页</div>
       <p>{{ selected.excerpt }}</p>
-      <a v-if="selected.source_url" :href="selected.source_url" target="_blank" rel="noopener noreferrer">CNINFO PDF</a>
+      <a v-if="selected.source_url" :href="selected.source_url" target="_blank" rel="noopener noreferrer">查看原文</a>
     </div>
   </div>
 </template>

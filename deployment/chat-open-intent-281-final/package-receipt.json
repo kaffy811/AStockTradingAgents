@@ -1,0 +1,12 @@
+{
+  "commit": "6ef6bb03018762594a72d3c2a8fbf3a71b8573ca",
+  "baseline_commit": "8a69803696e197e23dffaedac542d2a33d85a31e",
+  "archive_sha256": "fe0b7bd2712f7e9b3cd38286dd2bed6af0f423e4749547fc101b7bd9a77ab3d4",
+  "controller_sha256": "5a39744a45e026d387a87c7db3353fb8bff38e74a2ab8bdb1d6d32319422b91f",
+  "verifier_sha256": "1ed257acd420fa22bc171c1a1e884aafc3cf8c8171828e0a701bb25528c9a4d1",
+  "package_bytes": 413675,
+  "package_file_count": 44,
+  "public_files": 65,
+  "backend_runtime_files": 8,
+  "frontend_unchanged_from": "8a69803696e197e23dffaedac542d2a33d85a31e"
+}

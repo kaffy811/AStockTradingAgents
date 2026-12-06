@@ -131,7 +131,7 @@ async def test_explicit_identifier_and_company_name_route_directly_to_eod(
     assert "## 公司资料" in result.answer
     expected_profile_name = "京东方科技集团股份有限公司" if symbol == "000725" else "贵州茅台酒股份有限公司"
     assert expected_profile_name in result.answer
-    gateway.assert_awaited_once_with("CN", symbol)
+    gateway.assert_awaited_once_with("CN", symbol, **({"ts_code": ts_code} if ts_code in query else {}))
     forbidden.assert_not_awaited()
 
 
@@ -160,7 +160,9 @@ async def test_current_turn_explicit_symbol_outranks_cross_turn_memory(
     assert result.metadata["symbol"] == expected_symbol
     assert result.metadata["ts_code"] == current_entity.ts_code
     memory.assert_not_awaited()
-    gateway.assert_awaited_once_with("CN", expected_symbol)
+    gateway.assert_awaited_once_with(
+        "CN", expected_symbol, **({"ts_code": current_entity.ts_code} if current_entity.ts_code in query else {}),
+    )
 
 
 @pytest.mark.asyncio
@@ -195,11 +197,10 @@ async def test_unknown_six_digit_candidate_fails_closed_without_gateway_skill_or
 
     result = await chat_orchestrator.process_message("123456 公司资料 + EOD", None, uuid4())
 
-    assert result.metadata == {
-        "route": "stock_eod_research",
-        "fulfillment": "unavailable",
-        "reason_code": "COMPANY_NOT_RESOLVED",
-    }
+    assert result.metadata["reason_code"] == "COMPANY_NOT_RESOLVED"
+    assert result.metadata["fulfillment"] == "unavailable"
+    assert result.metadata["context_delta"]["requires_clarification"] is True
+    assert not result.metadata["context_delta"]["subjects"]
     gateway.assert_not_awaited()
     general.assert_not_awaited()
 

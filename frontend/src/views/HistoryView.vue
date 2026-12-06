@@ -32,7 +32,7 @@
     <!-- ── Empty state ──────────────────────────────────────────────────────── -->
     <div v-if="!loading && !errorMsg && total === 0" class="hv-empty">
       <div class="hv-empty-icon">📋</div>
-      <p>{{ t('rpt_empty_p1') }}<RouterLink to="/" class="hv-link">{{ t('rpt_empty_link') }}</RouterLink>{{ t('rpt_empty_p2') }}</p>
+      <p>{{ t('rpt_empty_p1') }}<RouterLink to="/research" class="hv-link">{{ t('rpt_empty_link') }}</RouterLink>{{ t('rpt_empty_p2') }}</p>
     </div>
 
     <!-- ── Report cards ──────────────────────────────────────────────────────── -->
@@ -195,7 +195,7 @@ function goReanalyze(item) {
   if (!item.market || !item.symbol) return
   const q = { market: item.market, symbol: item.symbol }
   if (item.analysis_scope) q.scope = item.analysis_scope
-  router.push({ path: '/', query: q })
+  router.push({ path: '/research', query: q })
 }
 
 // ── Delete ────────────────────────────────────────────────────────────────────

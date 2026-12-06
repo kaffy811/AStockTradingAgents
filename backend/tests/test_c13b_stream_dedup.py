@@ -54,7 +54,7 @@ def _parse_sse_stream(chunks: list[str]) -> list[dict]:
 
 async def _collect_stream(session_id, user_id, content, output_language, db) -> list[str]:
     """Collect all SSE chunks from stream_chat_message."""
-    from app.agents.chat_streaming import stream_chat_message
+    from tests.stream_turn_harness import stream_chat_message
     chunks = []
     async for chunk in stream_chat_message(
         session_id=session_id,
@@ -97,7 +97,7 @@ class TestPhase5Dedup:
 
         emitted_realtime = []
 
-        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None):
+        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None, defer_memory_write=False):
             # Simulate real-time emission
             if event_callback:
                 await event_callback("tool_completed", {
@@ -111,10 +111,10 @@ class TestPhase5Dedup:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=fake_process),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", side_effect=fake_process),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -132,17 +132,17 @@ class TestPhase5Dedup:
         te = _make_tool_event("get_kline_summary_tool", started_at)
         mock_result = _make_mock_result(tool_events=[te])
 
-        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None):
+        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None, defer_memory_write=False):
             # Does NOT emit real-time tool_completed
             return mock_result
 
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=fake_process),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", side_effect=fake_process),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -161,16 +161,16 @@ class TestPhase5Dedup:
         ]
         mock_result = _make_mock_result(tool_events=rag_events)
 
-        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None):
+        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None, defer_memory_write=False):
             return mock_result
 
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=fake_process),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", side_effect=fake_process),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -193,7 +193,7 @@ class TestPhase5Dedup:
 
         real_time_keys = set()
 
-        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None):
+        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None, defer_memory_write=False):
             if event_callback:
                 # Emit with exact matching started_at
                 await event_callback("tool_completed", {
@@ -207,10 +207,10 @@ class TestPhase5Dedup:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=fake_process),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", side_effect=fake_process),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -225,17 +225,17 @@ class TestPhase5Dedup:
         te = {"name": "get_industry_hot_tool", "status": "success", "detail": "ok", "started_at": ""}
         mock_result = _make_mock_result(tool_events=[te])
 
-        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None):
+        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None, defer_memory_write=False):
             # Do NOT emit real-time (nothing registered in _emitted_tool_keys)
             return mock_result
 
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=fake_process),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", side_effect=fake_process),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -250,7 +250,7 @@ class TestPhase5Dedup:
         te = _make_tool_event("get_quote_tool", "2026-01-01T00:00:00+00:00")
         mock_result = _make_mock_result(tool_events=[te], answer="分析报告内容")
 
-        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None):
+        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None, defer_memory_write=False):
             if event_callback:
                 await event_callback("tool_completed", {
                     "tool_name": "get_quote_tool",
@@ -261,10 +261,10 @@ class TestPhase5Dedup:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=fake_process),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", side_effect=fake_process),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -278,7 +278,7 @@ class TestPhase5Dedup:
         te = _make_tool_event("get_quote_tool", "2026-01-01T00:00:00+00:00")
         mock_result = _make_mock_result(tool_events=[te], answer="test")
 
-        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None):
+        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None, defer_memory_write=False):
             if event_callback:
                 await event_callback("tool_completed", {
                     "tool_name": "get_quote_tool",
@@ -289,10 +289,10 @@ class TestPhase5Dedup:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=fake_process),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", side_effect=fake_process),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -307,7 +307,7 @@ class TestPhase5Dedup:
         te = _make_tool_event("get_quote_tool", started_at)
         mock_result = _make_mock_result(tool_events=[te])
 
-        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None):
+        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None, defer_memory_write=False):
             if event_callback:
                 await event_callback("tool_completed", {
                     "tool_name": "get_quote_tool",
@@ -319,10 +319,10 @@ class TestPhase5Dedup:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=fake_process),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", side_effect=fake_process),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -339,10 +339,10 @@ class TestPhase5Dedup:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", return_value=mock_result),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", return_value=mock_result),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "你好", "zh-CN", db)
 
@@ -359,17 +359,17 @@ class TestPhase5Dedup:
         te2 = _make_tool_event("get_latest_news_tool", "2026-01-01T10:01:00+00:00")
         mock_result = _make_mock_result(tool_events=[te1, te2])
 
-        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None):
+        async def fake_process(content, db, user_id, output_language, session_id, event_callback=None, defer_memory_write=False):
             # No real-time emission — both should be replayed in Phase 5
             return mock_result
 
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=fake_process),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", side_effect=fake_process),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 

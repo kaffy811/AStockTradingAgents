@@ -1,0 +1,233 @@
+{
+  "$defs": {
+    "AnswerCompleteness": {
+      "enum": [
+        "answered",
+        "partial",
+        "needs_clarification",
+        "unavailable"
+      ],
+      "title": "AnswerCompleteness",
+      "type": "string"
+    },
+    "Completeness": {
+      "enum": [
+        "complete",
+        "partial",
+        "unavailable",
+        "not_applicable"
+      ],
+      "title": "Completeness",
+      "type": "string"
+    },
+    "CoverageRatio": {
+      "additionalProperties": false,
+      "properties": {
+        "valid": {
+          "minimum": 0,
+          "title": "Valid",
+          "type": "integer"
+        },
+        "eligible": {
+          "minimum": 0,
+          "title": "Eligible",
+          "type": "integer"
+        },
+        "scope_label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Scope Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "valid",
+        "eligible",
+        "scope_label"
+      ],
+      "title": "CoverageRatio",
+      "type": "object"
+    },
+    "ExecutionStatus": {
+      "enum": [
+        "queued",
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ],
+      "title": "ExecutionStatus",
+      "type": "string"
+    },
+    "Freshness": {
+      "enum": [
+        "live_verified",
+        "delayed",
+        "eod_current",
+        "stale",
+        "unknown"
+      ],
+      "title": "Freshness",
+      "type": "string"
+    },
+    "ModelStatus": {
+      "enum": [
+        "enabled",
+        "disabled",
+        "quota_limited",
+        "provider_error"
+      ],
+      "title": "ModelStatus",
+      "type": "string"
+    },
+    "TradingStatus": {
+      "enum": [
+        "preopen",
+        "auction",
+        "continuous",
+        "break",
+        "closed",
+        "holiday",
+        "suspended",
+        "unknown"
+      ],
+      "title": "TradingStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "trading_status": {
+      "$ref": "#/$defs/TradingStatus"
+    },
+    "freshness": {
+      "$ref": "#/$defs/Freshness"
+    },
+    "completeness": {
+      "$ref": "#/$defs/Completeness"
+    },
+    "execution_status": {
+      "$ref": "#/$defs/ExecutionStatus"
+    },
+    "answer_completeness": {
+      "$ref": "#/$defs/AnswerCompleteness"
+    },
+    "model_status": {
+      "$ref": "#/$defs/ModelStatus"
+    },
+    "schema_version": {
+      "const": "standard_data_packet.v2",
+      "default": "standard_data_packet.v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "format": "uuid",
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "entity_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Entity Id",
+      "type": "string"
+    },
+    "trade_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Trade Date"
+    },
+    "source_time": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Source Time"
+    },
+    "fetch_time": {
+      "format": "date-time",
+      "title": "Fetch Time",
+      "type": "string"
+    },
+    "available_time": {
+      "format": "date-time",
+      "title": "Available Time",
+      "type": "string"
+    },
+    "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+    },
+    "coverage_ratio": {
+      "$ref": "#/$defs/CoverageRatio"
+    },
+    "degrade_reason": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Degrade Reason",
+      "type": "array"
+    },
+    "evidence_refs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Evidence Refs",
+      "type": "array"
+    },
+    "source_revision": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Source Revision",
+      "type": "string"
+    },
+    "data": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Data"
+    }
+  },
+  "required": [
+    "trading_status",
+    "freshness",
+    "completeness",
+    "execution_status",
+    "answer_completeness",
+    "model_status",
+    "snapshot_id",
+    "entity_id",
+    "trade_date",
+    "source_time",
+    "fetch_time",
+    "available_time",
+    "as_of",
+    "coverage_ratio",
+    "degrade_reason",
+    "evidence_refs",
+    "source_revision",
+    "data"
+  ],
+  "title": "StandardDataPacket[dict]",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

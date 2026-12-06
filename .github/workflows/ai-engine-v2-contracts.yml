@@ -1,0 +1,82 @@
+name: AI Engine V2 foundation
+on:
+  pull_request:
+    paths:
+      - 'backend/app/ai_engine_v2/**'
+      - 'backend/tests/test_ai_engine_v2*'
+      - 'backend/tests/ai_v2_fixtures.py'
+      - 'backend/tests/industry_source_fixtures.py'
+      - 'backend/tests/industry_v2_fixtures.py'
+      - 'backend/app/models/analysis_report.py'
+      - 'backend/app/services/industry_source_admission.py'
+      - 'backend/app/services/industry_source_archive.py'
+      - 'backend/app/services/industry_publication_quality.py'
+      - 'backend/app/datasource/industry_source_client.py'
+      - 'frontend/src/components/v2/**'
+      - 'frontend/src/types/aiEngineV2.ts'
+      - 'frontend/src/api/aiEngineV2.ts'
+      - 'frontend/src/tests/aiEngineV2*.test.js'
+      - 'docs/ai-engine-v2/**'
+      - 'docs/implementation/ai-engine-v2/**'
+      - 'scripts/ai_v2_source_inventory.py'
+      - 'scripts/ai_v2_source_readiness.py'
+      - 'scripts/export_ai_engine_v2_contracts.py'
+      - 'scripts/run_ai_engine_v2_acceptance.py'
+      - 'scripts/ai_v2_acceptance_fixture.py'
+      - 'scripts/ai_v2_execution_report.py'
+      - 'scripts/ai_v2_dependencies.py'
+      - 'scripts/check_ai_engine_v2_execution.py'
+      - 'scripts/check_ai_engine_v2_release.py'
+      - '.github/workflows/ai-engine-v2-contracts.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: v2_test
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: v2_test
+        ports: ['55431:5432']
+        options: >-
+          --health-cmd 'pg_isready -U v2_test -d v2_test'
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PYTHONPATH: backend
+      TRADING_V2_CI_DATABASE: v2_test
+      GEMINI_API_KEY: ''
+      DEEPSEEK_API_KEY: ''
+      OPENAI_API_KEY: ''
+      TUSHARE_TOKEN: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r docs/implementation/ai-engine-v2/requirements-tests.txt
+      - run: python -m pytest -q -W error::sqlalchemy.exc.SAWarning -W error::pytest.PytestUnraisableExceptionWarning backend/tests/test_ai_engine_v2_foundation.py backend/tests/test_ai_engine_v2_postgres.py backend/tests/test_ai_engine_v2_review_regressions.py backend/tests/test_ai_engine_v2_consistent_reads.py backend/tests/test_ai_engine_v2_write_cleanup.py backend/tests/test_ai_engine_v2_recovery.py backend/tests/test_ai_engine_v2_source_inventory.py backend/tests/test_ai_engine_v2_published_sources.py backend/tests/test_ai_engine_v2_source_application.py backend/tests/test_ai_engine_v2_delivery_metadata.py backend/tests/test_ai_engine_v2_local_responses.py backend/tests/test_ai_engine_v2_request_coverage.py backend/tests/test_ai_engine_v2_gemini_trial.py --junitxml=v2-results.xml
+      - run: python scripts/export_ai_engine_v2_contracts.py && git diff --exit-code -- docs/implementation/ai-engine-v2/schemas docs/implementation/ai-engine-v2/openapi-chat.json
+      - run: python -m pytest -q docs/ai-engine-v2/reference/test_contracts.py
+      - run: python -m pytest -q backend/tests/test_ai_engine_v2_execution_reporting.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - run: npm test -- --run src/tests/aiEngineV2.test.js src/tests/aiEngineV2.review-regressions.test.js
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v2-foundation-tests
+          path: v2-results.xml
+# No deployment job and no production/model secrets. postgres:17/action major
+# refs are CI scaffolding; pin approved digests/SHAs before protected releases.
+# The independent 120-case application gate is separately required by README.

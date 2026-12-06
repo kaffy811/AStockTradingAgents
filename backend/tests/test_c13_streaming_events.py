@@ -53,7 +53,7 @@ def _parse_sse_stream(chunks: list[str]) -> list[dict]:
 
 async def _collect_stream(session_id, user_id, content, output_language, db) -> list[str]:
     """Collect all SSE chunks from stream_chat_message."""
-    from app.agents.chat_streaming import stream_chat_message
+    from tests.stream_turn_harness import stream_chat_message
     chunks = []
     async for chunk in stream_chat_message(
         session_id=session_id,
@@ -79,10 +79,10 @@ class TestStreamEventSequence:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", return_value=mock_result),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", return_value=mock_result),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "你好", "zh-CN", db)
 
@@ -99,10 +99,10 @@ class TestStreamEventSequence:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", return_value=mock_result),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", return_value=mock_result),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "你好", "zh-CN", db)
 
@@ -119,10 +119,10 @@ class TestStreamEventSequence:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", return_value=mock_result),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", return_value=mock_result),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "你好", "zh-CN", db)
 
@@ -146,10 +146,10 @@ class TestStreamEventSequence:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", return_value=mock_result),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", return_value=mock_result),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "查询", "zh-CN", db)
 
@@ -177,10 +177,10 @@ class TestAnswerDeltaEvents:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", return_value=mock_result),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", return_value=mock_result),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "茅台", "zh-CN", db)
 
@@ -207,10 +207,10 @@ class TestAnswerDeltaEvents:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", return_value=mock_result),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", return_value=mock_result),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -244,10 +244,10 @@ class TestToolCompletedEvents:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", return_value=mock_result),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", return_value=mock_result),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "茅台行情", "zh-CN", db)
 
@@ -283,10 +283,10 @@ class TestConfirmationRequiredEvent:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", return_value=mock_result),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", return_value=mock_result),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "分析茅台并保存", "zh-CN", db)
 
@@ -309,8 +309,8 @@ class TestAgentErrorEvent:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=RuntimeError("boom")),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.routers.chat.process_message", side_effect=RuntimeError("boom")),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -324,8 +324,8 @@ class TestAgentErrorEvent:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", side_effect=RuntimeError("DB connection failed: password invalid")),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.routers.chat.process_message", side_effect=RuntimeError("DB connection failed: password invalid")),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "test", "zh-CN", db)
 
@@ -357,10 +357,10 @@ class TestCardsDeltaEvent:
         db = AsyncMock()
 
         with (
-            patch("app.agents.chat_streaming.process_message", return_value=mock_result),
-            patch("app.agents.chat_streaming.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
-            patch("app.agents.chat_streaming.update_session_last_message"),
+            patch("app.routers.chat.process_message", return_value=mock_result),
+            patch("app.services.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())),
+            patch("app.services.chat_service.update_session_last_message"),
         ):
             chunks = await _collect_stream(uuid.uuid4(), _make_uid(), "茅台行情", "zh-CN", db)
 

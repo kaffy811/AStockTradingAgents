@@ -164,9 +164,9 @@ function typeMsg(type) {
   if (type === 'upstream_empty')
     return '上游暂未返回该股票的部分财务数据，相关模块已显示为空状态。'
   if (type === 'free_source_limited')
-    return '当前为公开免费数据源（BaoStock/AkShare），部分财务字段可能缺失或口径不一致，数据仅供参考。'
+    return '部分财务字段可能缺失或口径不一致，数据仅供参考。'
   if (type === 'market_unavailable_financial_ok')
-    return '行情/估值数据暂不可用（AkShare 受当前环境限制）；BaoStock 财务基本面数据已正常加载，成长、盈利、现金流等分析模块可正常使用。'
+    return '行情和估值数据暂不可用，已加载成长、盈利和现金流等财务数据。'
   if (type === 'module_removed')
     return '该模块在当前数据源配置下不可用。'
   // Phase 6N-8B

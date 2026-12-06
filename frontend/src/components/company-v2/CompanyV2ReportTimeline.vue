@@ -46,13 +46,13 @@
                   {{ item.announcement_date }}
                 </span>
                 <span v-if="item.is_correction" class="cv2-rt-correction-badge">更正版</span>
-                <span v-if="debugMode" class="cv2-rt-source">{{ item.source || 'CNINFO' }}</span>
+                <span v-if="REPORT_QA_UI_ENABLED && debugMode" class="cv2-rt-source">{{ item.source || 'CNINFO' }}</span>
                 <!-- RAG 状态 badge -->
                 <span
                   v-if="item.rag_status === 'rag_ready' || item.rag_index_status === 'indexed'"
                   class="cv2-rt-rag-badge ready"
                   title="RAG 已就绪"
-                >可分析</span>
+                >可检索</span>
                 <span
                   v-else-if="debugMode && item.rag_status === 'downloaded'"
                   class="cv2-rt-rag-badge downloaded"
@@ -99,24 +99,27 @@
                 >
                   打开 PDF
                 </a>
-                <button v-if="debugMode" class="cv2-rt-btn" @click="copyUrl(item.pdf_url)">
+                <button v-if="REPORT_QA_UI_ENABLED && debugMode" class="cv2-rt-btn" @click="copyUrl(item.pdf_url)">
                   {{ copiedUrl === item.pdf_url ? '已复制 ✓' : '复制链接' }}
                 </button>
-                <button v-if="debugMode" class="cv2-rt-btn" data-testid="parse-report-btn" @click="$emit('download-parse', item)">
+                <button v-if="REPORT_QA_UI_ENABLED && debugMode" class="cv2-rt-btn" data-testid="parse-report-btn" @click="$emit('download-parse', item)">
                   下载/解析
                 </button>
-                <button v-if="debugMode" class="cv2-rt-btn" data-testid="verify-report-btn" @click="$emit('verify', item)">
+                <button v-if="REPORT_QA_UI_ENABLED && debugMode" class="cv2-rt-btn" data-testid="verify-report-btn" @click="$emit('verify', item)">
                   查看核验结果
                 </button>
-                <button v-if="debugMode" class="cv2-rt-btn" data-testid="ai-verify-report-btn" @click="$emit('ai-verify', item)">
+                <button v-if="REPORT_QA_UI_ENABLED && debugMode" class="cv2-rt-btn" data-testid="ai-verify-report-btn" @click="$emit('ai-verify', item)">
                   AI 校对
                 </button>
-                <button class="cv2-rt-btn" data-testid="report-qa-toggle-btn" @click="toggleQa(item)">
-                  分析此报告
+                <button v-if="REPORT_QA_UI_ENABLED" class="cv2-rt-btn" data-testid="report-qa-toggle-btn" @click="toggleQa(item)">
+                  定位报告原文
                 </button>
+                <RouterLink v-if="FULL_REPORT_UI_ENABLED && debugMode" class="cv2-rt-btn" :to="{ name: 'FullReportAnalysis', query: { report: reportId(item) } }">
+                  全文深度分析（内部）
+                </RouterLink>
               </div>
               <CompanyV2ReportQaPanel
-                v-if="qaOpenId === reportId(item)"
+                v-if="REPORT_QA_UI_ENABLED && qaOpenId === reportId(item)"
                 :market="market"
                 :symbol="symbol"
                 :report="item"
@@ -149,7 +152,7 @@
     </div>
 
     <!-- 操作栏 -->
-    <div v-if="debugMode" class="cv2-rt-toolbar">
+    <div v-if="REPORT_QA_UI_ENABLED && debugMode" class="cv2-rt-toolbar">
       <button
         class="cv2-rt-action-btn"
         :disabled="discovering"
@@ -171,12 +174,13 @@
 
     <!-- 数据免责提示 -->
     <p class="cv2-rt-disclaimer">
-      报告文件来源：巨潮资讯（CNINFO）官方公告。PDF URL 仅供参考，以 CNINFO 实际披露为准。本页面不构成投资建议。
+      财务数据以正式披露文件为准。本页面不构成投资建议。
     </p>
   </div>
 </template>
 
 <script setup>
+import { REPORT_QA_UI_ENABLED, FULL_REPORT_UI_ENABLED } from '../../utils/researchCapabilities.js'
 import { computed, ref } from 'vue'
 import CompanyV2ReportQaPanel from './reports/CompanyV2ReportQaPanel.vue'
 
@@ -200,7 +204,7 @@ const qaOpenId = ref(null)
 
 const visibleReports = computed(() => {
   if (debugMode.value) return props.reports
-  return props.reports.filter(item => !item.report_document_kind || item.report_document_kind === 'annual_full')
+  return props.reports.filter(item => !item.report_document_kind || ['annual_full', 'semi_annual_full', 'quarterly'].includes(item.report_document_kind))
 })
 
 const REPORT_TYPE_LABELS = {
@@ -290,7 +294,7 @@ function pdfStatusLabel(item) {
     downloading: '正在下载',
     downloaded: '已下载',
     parsing: '正在解析',
-    parsed: '可分析',
+    parsed: '已解析',
     verified: '可分析',
     indexed: '可分析',
     failed: '处理失败',

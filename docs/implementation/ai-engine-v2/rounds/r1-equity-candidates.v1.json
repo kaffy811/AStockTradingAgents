@@ -1,0 +1,16 @@
+{
+  "schema_version": "panxiao_beta_r1_equity_candidates.v1",
+  "date": "2026-11-29",
+  "status": "product_candidates_not_verified_master",
+  "purpose": "R1 identity verification and R2 close-record source acceptance",
+  "not_runtime_admission": true,
+  "formal_source_admitted": false,
+  "securities": [
+    {"candidate_id": "CN/SZSE/000001", "candidate_name": "平安银行", "identity_verified": false, "formal_quote_admitted": false, "identity_evidence": []},
+    {"candidate_id": "CN/SSE/600519", "candidate_name": "贵州茅台", "identity_verified": false, "formal_quote_admitted": false, "identity_evidence": []},
+    {"candidate_id": "CN/SZSE/000333", "candidate_name": "美的集团", "identity_verified": false, "formal_quote_admitted": false, "identity_evidence": []},
+    {"candidate_id": "CN/SZSE/300750", "candidate_name": "宁德时代", "identity_verified": false, "formal_quote_admitted": false, "identity_evidence": []},
+    {"candidate_id": "CN/SZSE/002428", "candidate_name": "云南锗业", "identity_verified": false, "formal_quote_admitted": false, "identity_evidence": []}
+  ],
+  "replacement_policy": "R1 may replace an unverified candidate with a documented reason, preserving exactly five verified stocks and both SSE/SZSE coverage; preserve the original candidate record."
+}

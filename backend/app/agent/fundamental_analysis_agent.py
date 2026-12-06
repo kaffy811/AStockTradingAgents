@@ -1,7 +1,7 @@
 """
 app/agent/fundamental_analysis_agent.py — Analysis Agent (Phase 3)
 
-调用 DeepSeek LLM，基于 data_pack 生成结构化财报分析 JSON。
+调用已配置的文本模型，基于 data_pack 生成结构化财报分析 JSON。
 """
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ def _compress_data_pack_for_prompt(data_pack: dict, facts_limit: int = 60) -> st
 
 class FundamentalAnalysisAgent:
     """
-    分析层 Agent — 调用 DeepSeek 生成结构化财报分析。
+    分析层 Agent — 生成结构化财报分析。
     """
 
     async def analyze(self, data_pack: dict, mode: str = "summary") -> dict:
@@ -80,8 +80,10 @@ class FundamentalAnalysisAgent:
             raise RuntimeError("AI API Key 未配置，AI 分析暂不可用")
 
         try:
-            from app.llm.deepseek_client import DeepSeekClient
-            client = DeepSeekClient()
+            from app.llm.factory import get_llm_client
+
+            provider = settings.effective_ai_provider
+            client = get_llm_client(provider)
         except ValueError as e:
             raise RuntimeError(f"AI 服务初始化失败: {e}") from e
 
@@ -97,14 +99,9 @@ class FundamentalAnalysisAgent:
             {"role": "user",   "content": user_prompt},
         ]
 
-        # Use pro model for better analysis quality; fallback to flash
         try:
-            import asyncio
-            loop = asyncio.get_running_loop()
-            raw_text = await loop.run_in_executor(
-                None,
-                lambda: client.chat(messages, temperature=0.2, model=settings.deepseek_pro_model),
-            )
+            model = settings.deepseek_pro_model if provider == "deepseek" else None
+            raw_text = await client.achat_flash(messages, temperature=0.2, model=model)
         except Exception as e:
             log.error("Analysis Agent LLM call failed: %s", e)
             raise RuntimeError(f"AI 服务调用失败: {e}") from e
@@ -114,7 +111,7 @@ class FundamentalAnalysisAgent:
         try:
             result = json.loads(cleaned)
         except json.JSONDecodeError as e:
-            log.error("Analysis Agent JSON parse failed. Raw: %s", cleaned[:500])
+            log.error("Analysis Agent JSON parse failed")
             raise ValueError(f"LLM 输出解析失败（非合法 JSON）: {e}") from e
 
         # Validate structure

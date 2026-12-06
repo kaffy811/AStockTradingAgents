@@ -1,16 +1,18 @@
 import { createApp, nextTick } from 'vue'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '../views/LoginView.vue'
-import { googleConfigApi } from '../api/auth.js'
+import { emailLoginConfigApi, googleConfigApi, requestEmailCodeApi } from '../api/auth.js'
 
 const mocks = vi.hoisted(() => ({
-  store: { sessionExpired: false, loginGoogle: vi.fn() },
+  store: { sessionExpired: false, loginGoogle: vi.fn(), loginEmail: vi.fn() },
   router: { replace: vi.fn() },
   load: vi.fn(),
 }))
 vi.mock('../stores/auth.js', () => ({ useAuthStore: () => mocks.store }))
 vi.mock('vue-router', () => ({ useRouter: () => mocks.router }))
-vi.mock('../api/auth.js', () => ({ googleConfigApi: vi.fn() }))
+vi.mock('../api/auth.js', () => ({
+  googleConfigApi: vi.fn(), emailLoginConfigApi: vi.fn(), requestEmailCodeApi: vi.fn(),
+}))
 vi.mock('../utils/googleIdentity.js', () => ({ loadGoogleIdentity: () => mocks.load() }))
 
 let callback, click, app, el, gis
@@ -31,8 +33,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.store.sessionExpired = false
   mocks.store.loginGoogle.mockResolvedValue(undefined)
+  mocks.store.loginEmail.mockResolvedValue(undefined)
   mocks.load.mockResolvedValue(undefined)
   googleConfigApi.mockResolvedValue({ enabled: true, client_id: 'test-client', nonce: 'new-nonce' })
+  emailLoginConfigApi.mockResolvedValue({ enabled: false })
   gis = {
     initialize: vi.fn(config => { callback = config.callback }),
     renderButton: vi.fn((target, options) => {
@@ -153,4 +157,28 @@ describe('Google-only login', () => {
     await stale({ credential: 'late-token' })
     expect(mocks.store.loginGoogle).not.toHaveBeenCalled()
   })
+})
+
+it('signs in with an email code while Google configuration is still pending', async () => {
+  googleConfigApi.mockReturnValue(new Promise(() => {}))
+  emailLoginConfigApi.mockResolvedValue({ enabled: true })
+  requestEmailCodeApi.mockResolvedValue({ challenge_id: 'challenge', retry_after: 60 })
+  await mount()
+  const form = el.querySelector('form')
+  expect(el.textContent).toContain('其他邮箱验证码登录')
+  expect(el.textContent).toContain('Google 快速登录')
+  const email = form.querySelector('input[type=email]')
+  email.value = 'tester@qq.com'
+  email.dispatchEvent(new Event('input', { bubbles: true }))
+  form.dispatchEvent(new Event('submit', { cancelable: true }))
+  await flush()
+  const code = form.querySelector('input[autocomplete=one-time-code]')
+  expect(document.activeElement).toBe(code)
+  code.value = '012345'
+  code.dispatchEvent(new Event('input', { bubbles: true }))
+  form.dispatchEvent(new Event('submit', { cancelable: true }))
+  await flush()
+  expect(mocks.store.loginEmail).toHaveBeenCalledWith('tester@qq.com', 'challenge', '012345', { signal: expect.any(AbortSignal) })
+  expect(mocks.router.replace).toHaveBeenCalledWith('/')
+  expect(mocks.store.loginGoogle).not.toHaveBeenCalled()
 })

@@ -94,12 +94,4 @@ def _extract_stock_hint(msg: str) -> dict:
     m = re.search(r"(?<!\d)(\d{6})(?!\d)", msg)
     if m:
         return {"market": "CN", "symbol": m.group(1), "name": m.group(1), "query": m.group(1)}
-    # HK code: 5-digit or 4-digit
-    m = re.search(r"(?<!\d)0?(\d{4,5})(?!\d)", msg)
-    if m:
-        return {"market": "HK", "symbol": m.group(1).zfill(5), "name": m.group(1), "query": m.group(1)}
-    # US ticker: only for explicit all-caps tokens to avoid guessing prose.
-    m = re.search(r"\b([A-Z]{1,5}(?:[.-][A-Z])?)\b", msg)
-    if m:
-        return {"market": "US", "symbol": m.group(1).upper(), "name": m.group(1).upper(), "query": m.group(1)}
     return {}

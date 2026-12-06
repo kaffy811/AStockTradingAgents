@@ -1,0 +1,19 @@
+{
+  "approved_market_date": "2026-11-17",
+  "baseline_policy": "exact_paired_7ce9_e1fc_dfaf_d425_for_authorized_chat_updates_and_rollback",
+  "commit": "d425e0a80144f17f86c8e4321128b00936641938",
+  "files": {
+    "panxiao-shared-daily-e1fc.service": "0d040ab326d47aefd915d8dd69642285dd04a16554019c9c58acb1a41c73d270",
+    "panxiao-shared-daily-e1fc.timer": "aad405816a0e0de4621122137b8b0ba2a9173ae683a43134427d846b13e06b4b",
+    "run.py": "2d085f9922e9a599c51d1608febf2b99e26d8c4a49a1f484c5cb09f4abea392e",
+    "worker.py": "56f89de8a725b55ab24ef6f45fb36aa34e0d428ee87e93c00382dc8eeecacd03"
+  },
+  "full_release_accepted": false,
+  "image": "sha256:6b8c07ab2fd7b087cae2f7ff1e6b190efad726e20bf39cbf6e05da2bdb114214",
+  "scheduled_times": [
+    "16:10",
+    "16:20",
+    "16:30"
+  ],
+  "timezone": "Asia/Shanghai"
+}

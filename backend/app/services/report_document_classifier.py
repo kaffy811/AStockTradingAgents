@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 
-CLASSIFICATION_VERSION = "report_kind_v1"
+CLASSIFICATION_VERSION = "report_kind_v2"
 
 KIND_ANNUAL_FULL = "annual_full"
 KIND_ANNUAL_SUMMARY = "annual_summary"
@@ -40,8 +41,24 @@ _EXCLUSION_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     (KIND_CORRECTION, ("更正", "修订", "补充", "取消")),
     (KIND_AUDIT_REPORT, ("审计报告",)),
     (KIND_BOARD_RESOLUTION, ("董事会决议", "监事会决议", "股东大会决议")),
-    (KIND_OTHER, ("披露提示性公告", "提示性公告", "英文版")),
+    (KIND_OTHER, ("披露提示性公告", "提示性公告", "英文版", "说明会", "致投资者", "披露提示")),
 )
+
+
+def formal_report_title(title: str | None) -> tuple[int, str] | None:
+    """Recognize report bodies, including revised bodies; exclude notices about them."""
+    text = re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(title or "")))
+    match = re.search(
+        r"(?P<year>(?:19|20)\d{2})年?(?P<kind>年度报告|半年度报告|(?:第?[一三])季度报告)"
+        r"(?:全文|正文)?(?:\((?:更正后|更正版|修订后|修订版|修订稿|更新后|更新版)\))?$", text,
+    )
+    if not match or any(token in text for token in (
+        '摘要', '英文版', '提示', '公告', '说明会', '问询', '回复', '债券', '可转债', '社会责任', '审计报告',
+    )):
+        return None
+    kind = match['kind']
+    return int(match['year']), ('semi_annual' if kind == '半年度报告' else
+                               'annual' if kind == '年度报告' else 'q1' if '一' in kind else 'q3')
 
 
 @dataclass(frozen=True)
@@ -101,6 +118,13 @@ def classify_report_document(
     title_text = _normalize_title(title)
     haystack = _normalize_title(" ".join(str(v or "") for v in (category, title, first_page_text)))
     year = extract_report_year_from_title(title)
+
+    formal = formal_report_title(title)
+    if formal:
+        year, report_kind = formal
+        kind = {'annual': KIND_ANNUAL_FULL, 'semi_annual': KIND_SEMI_ANNUAL_FULL,
+                'q1': KIND_QUARTERLY, 'q3': KIND_QUARTERLY}[report_kind]
+        return ReportDocumentClassification(kind, CLASSIFICATION_VERSION, 'formal_report_body_title', year)
 
     if "年度报告摘要" in haystack or ("年度报告" in haystack and "摘要" in haystack):
         return ReportDocumentClassification(KIND_ANNUAL_SUMMARY, CLASSIFICATION_VERSION, "title_contains_annual_summary", year)

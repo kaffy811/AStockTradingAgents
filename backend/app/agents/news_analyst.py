@@ -12,7 +12,6 @@ NewsAnalystAgent — 新闻面分析师。
   - 只分析 news items 中存在的新闻，不推断、不编造。
   - items=[] 时生成"暂无相关新闻数据"报告，不报错、不崩溃。
   - data_quality.message 注入 prompt，LLM 须据此说明数据质量。
-  - HK keyword search 时报告须注明相关性可能较弱。
   - 不给确定性投资建议。
   - 输出为标准 Markdown，章节结构固定。
 """
@@ -53,7 +52,6 @@ _SYSTEM_PROMPT = """\
 4. items 为空（count=0）时，必须明确说明"暂无相关新闻数据"，不得假设或补充任何新闻。
 5. summary 较短（低于 50 字）时，必须说明新闻内容有限，不能过度解读摘要片段。
 6. 如果 data_quality.message 包含 "keyword search"，必须在报告中注明：
-   "港股新闻通过关键词搜索获取，结果相关性可能较弱，分析结论需谨慎参考。"
 
 【合规限制 — 严格执行】
 1. 不得给出买入/卖出/持有建议。
@@ -232,7 +230,7 @@ class NewsAnalystAgent:
         生成新闻面分析报告。
 
         Args:
-            market:     "CN" 或 "HK"（已大写）
+            market:     "CN"（已大写）
             symbol:     股票代码（已 strip）
             hours_back: 分析最近 N 小时内的新闻
             limit:      最多使用的新闻条数

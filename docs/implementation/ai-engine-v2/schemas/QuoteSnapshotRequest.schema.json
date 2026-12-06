@@ -1,0 +1,28 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "publication_id": {
+      "format": "uuid",
+      "title": "Publication Id",
+      "type": "string"
+    },
+    "entity_id": {
+      "pattern": "^CN/(SSE|SZSE|BSE)/[0-9]{6}$",
+      "title": "Entity Id",
+      "type": "string"
+    },
+    "as_of": {
+      "format": "date-time",
+      "title": "As Of",
+      "type": "string"
+    }
+  },
+  "required": [
+    "publication_id",
+    "entity_id",
+    "as_of"
+  ],
+  "title": "QuoteSnapshotRequest",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

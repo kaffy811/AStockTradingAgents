@@ -146,13 +146,8 @@ def _ts_code(symbol: str) -> str:
     """将6位股票代码（CN市场）转为 Tushare 格式。"""
     if "." in symbol:
         return symbol
-    if symbol.startswith(("6", "5", "9")):
-        return f"{symbol}.SH"
-    elif symbol.startswith(("0", "3", "2")):
-        return f"{symbol}.SZ"
-    elif symbol.startswith(("4", "8")):
-        return f"{symbol}.BJ"
-    return f"{symbol}.SH"
+    from app.services.security_entity_resolver import ts_code_for
+    return ts_code_for("CN", symbol)
 
 
 async def build_company_history_dashboard(
@@ -255,7 +250,7 @@ async def build_company_history_dashboard(
         str(start_year),
         str(end_year),
         quarter_sig,
-        version="v4",
+        version="v5",
     )
     cached, swr_status, _status = await company_v2_snapshot_cache_service.get_swr(
         cache_key, force_refresh=force_refresh
@@ -306,6 +301,7 @@ async def build_company_history_dashboard(
             period=period if period != "all" else "quarterly",
             valid_quarters=valid_quarters,
             stats_out=provider_stats,
+            force_refresh=force_refresh,
         )
     except Exception as e:
         log.warning("fetch_all_modules_history [%s] failed: %s", ts, e)

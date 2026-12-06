@@ -728,13 +728,13 @@ cp .env.example .env
 # DEEPSEEK_API_KEY=sk-...
 ```
 
-### 12.2 执行部署脚本
+### 12.2 执行发布门禁
 
 ```bash
-./scripts/deploy_smoke_check.sh
+bash scripts/deploy_smoke_check.sh /absolute/path/release-manifest.json
 ```
 
-或手动执行：
+目标环境按 [发布清单契约](deployment_docker.md#d2-f-私有候选发布门禁) 执行。以下命令仅用于隔离开发项目初始化。
 
 ```bash
 # 1. 配置验证
@@ -743,8 +743,10 @@ docker compose config
 # 2. 构建镜像
 docker compose build
 
-# 3. 启动服务
-docker compose up -d
+# 3. 迁移隔离库，再启动开发服务
+docker compose up -d redis
+docker compose run --rm migrate
+docker compose up -d backend frontend
 
 # 4. 等待 migrate 完成
 docker compose logs migrate --follow

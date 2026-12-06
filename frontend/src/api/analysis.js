@@ -1,5 +1,6 @@
 import { baseFetch } from './http.js'
 import { useAuthStore } from '../stores/auth.js'
+import { getSettings } from '../utils/settings.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000/api/v1'
 
@@ -22,7 +23,7 @@ export function runComprehensiveAnalysisV2(payload, options = {}) {
     market:          payload.market,
     symbol:          payload.symbol,
     analysis_scope:  payload.analysis_scope || 'comprehensive',
-    output_language: payload.output_language || 'zh-CN',
+    output_language: getSettings().language === 'en-US' ? 'en-US' : payload.output_language || getSettings().report_language,
   }
   if (payload.engine) {
     body.engine = payload.engine
@@ -45,7 +46,7 @@ export function createAnalysisRun(payload, options = {}) {
     market:          payload.market,
     symbol:          payload.symbol,
     analysis_scope:  payload.analysis_scope || 'comprehensive',
-    output_language: payload.output_language || 'zh-CN',
+    output_language: getSettings().language === 'en-US' ? 'en-US' : payload.output_language || getSettings().report_language,
   }
   if (payload.engine) {
     body.engine = payload.engine

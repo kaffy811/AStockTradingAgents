@@ -1,0 +1,46 @@
+[
+  {
+    "block_id": "block_scope_contract",
+    "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+    "text": "仅统计已覆盖的9个行业，目标范围为31个；以下是行业成分样本表现，不能代表全市场行业指数排名。",
+    "evidence_refs": [
+      "covered",
+      "target"
+    ]
+  },
+  {
+    "block_id": "block_rank_a_contract",
+    "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+    "text": "电子区间表现为8.10%。",
+    "evidence_refs": [
+      "industry_a",
+      "return_a"
+    ]
+  },
+  {
+    "block_id": "block_rank_b_contract",
+    "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+    "text": "机械设备区间表现为5.70%。",
+    "evidence_refs": [
+      "industry_b",
+      "return_b"
+    ]
+  },
+  {
+    "block_id": "block_rank_c_contract",
+    "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+    "text": "基础化工区间表现为4.20%。",
+    "evidence_refs": [
+      "industry_c",
+      "return_c"
+    ]
+  },
+  {
+    "block_id": "block_method_contract",
+    "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+    "text": "按同交易区间、同分类层级的等权样本表现排序；价格表现不等同于资金流向，未覆盖行业不参与比较。",
+    "evidence_refs": [
+      "method"
+    ]
+  }
+]

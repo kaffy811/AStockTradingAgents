@@ -1,117 +1,127 @@
 <template>
-  <div class="app-shell">
+  <div class="app-shell watchlist-shell">
     <AppHeader />
 
-    <!-- ── Page title ─────────────────────────────────────────────────────────── -->
-    <div class="wv-title-bar">
-      <div>
-        <h1 class="wv-title">{{ t('wl_title') }}</h1>
-        <p class="wv-subtitle">{{ t('wl_subtitle') }}</p>
-      </div>
-    </div>
-
-    <!-- ── Add form ───────────────────────────────────────────────────────────── -->
-    <div class="card">
-      <div class="form-row">
-        <div class="form-group">
-          <label>{{ t('input_market_label') }}</label>
-          <select v-model="form.market" :disabled="adding">
-            <option value="CN">{{ t('input_market_cn') }}</option>
-            <option value="HK">{{ t('input_market_hk') }}</option>
-          </select>
+    <main class="watchlist-page">
+      <section class="wv-hero" aria-labelledby="watchlist-title">
+        <svg class="wv-flow" viewBox="0 0 360 176" fill="none" aria-hidden="true">
+          <defs>
+            <pattern id="watchlist-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M24 0H0v24" stroke="#6397f4" stroke-opacity=".24" />
+            </pattern>
+          </defs>
+          <path d="M0 0h360v176H0z" fill="url(#watchlist-grid)" />
+          <path d="M18 147h65l36-36h47l44-44h44l39-39h67M105 176l52-52h52l41-41h54l31-31h25" stroke="#5794ff" stroke-opacity=".55" stroke-width="1.5" />
+          <path d="M58 176l59-59h32l48-48h35l29-29h44l40-40" stroke="#17adba" stroke-opacity=".66" stroke-width="2" />
+          <circle cx="117" cy="117" r="4" fill="#16a5b8" />
+          <circle cx="197" cy="69" r="4" fill="#16a5b8" />
+          <circle cx="293" cy="28" r="4" fill="#4788ff" />
+          <circle cx="250" cy="83" r="4" fill="#4788ff" />
+        </svg>
+        <div class="wv-hero-copy">
+          <span class="wv-kicker"><i aria-hidden="true"></i>{{ t('wl_overview_kicker') }}</span>
+          <h1 id="watchlist-title" class="wv-title">{{ t('wl_title') }}</h1>
+          <p class="wv-subtitle">{{ t('wl_subtitle') }}</p>
         </div>
-        <div class="form-group wv-ssb-group">
-          <label>{{ t('input_symbol_label') }}</label>
+        <button
+          ref="addTrigger" type="button" class="wv-primary"
+          :aria-expanded="addOpen" aria-controls="watchlist-add"
+          :disabled="adding" @click="toggleAdd"
+        >
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path :d="addOpen ? 'm6 6 8 8m0-8-8 8' : 'M10 4v12M4 10h12'" />
+          </svg>
+          {{ t(addOpen ? 'wl_del_cancel' : 'wl_add_stock') }}
+        </button>
+      </section>
+
+      <section id="watchlist-add" v-show="addOpen" class="wv-add-panel" :aria-label="t('wl_add_stock')">
+        <div class="wv-add-row">
+          <select v-model="form.market" :aria-label="t('input_market_label')" :disabled="adding" @change="clearAddStock">
+            <option value="CN">{{ t('input_market_cn') }}</option>
+          </select>
           <StockSearchBox
+            ref="addSearch"
             v-model:symbol="form.symbol"
             :market="form.market"
+            :placeholder="form.market === 'CN' ? t('market_home_search') : undefined"
+            :empty-label="form.market === 'CN' ? t('market_home_search_empty') : ''"
+            :failure-label="t('market_home_search_failed')"
             :disabled="adding"
             @select="onSearchSelect"
             @keydown.enter="handleAdd"
           />
-        </div>
-        <div class="form-group wv-submit-group">
-          <button
-            class="btn btn-primary"
-            :disabled="adding || !form.symbol.trim()"
-            @click="handleAdd"
-          >
-            <span v-if="adding"><span class="spinner"></span>{{ t('wl_add_loading') }}</span>
-            <span v-else>{{ t('wl_add_btn') }}</span>
+          <button type="button" class="wv-primary" :disabled="adding || !validSymbol" @click="handleAdd">
+            {{ t(adding ? 'wl_add_loading' : 'wl_add_btn') }}
           </button>
         </div>
-      </div>
-      <ErrorBox :message="addError" />
-    </div>
+        <ErrorBox :message="addError" />
+      </section>
 
-    <!-- ── Loading ──────────────────────────────────────────────────────────── -->
-    <div v-if="loading" class="wv-empty">
-      <span class="spinner"></span> {{ t('wl_loading') }}
-    </div>
+      <WatchlistStats v-if="items.length > 0" :items="items" />
 
-    <!-- ── List error ─────────────────────────────────────────────────────────── -->
-    <ErrorBox :message="listError" />
+      <section class="wv-list-panel" aria-labelledby="watchlist-list-title" :aria-busy="loading">
+        <div class="wv-list-heading">
+          <h2 id="watchlist-list-title">{{ t('wl_list_heading') }}</h2>
+          <span v-if="items.length" class="wv-count">{{ filteredItems.length }} / {{ items.length }}</span>
+        </div>
+        <WatchlistToolbar
+          v-if="items.length > 0"
+          v-model:filters="filters"
+          v-model:sortKey="sortKey"
+          :bulk-mode="bulkMode"
+          :selected-count="selectedIds.size"
+          :industries="allIndustries"
+          :has-other-market="items.some(item => item.market !== 'CN')"
+          :loading="loading"
+          @toggle-bulk="toggleBulk"
+          @clear-selection="selectedIds.clear()"
+          @batch-delete="openBatchConfirm"
+          @compare="handleCompare"
+          @refresh="loadItems"
+        />
 
-    <!-- ── Stats (shown when items exist) ────────────────────────────────────── -->
-    <WatchlistStats v-if="items.length > 0" :items="items" :loading="loading" />
+        <div v-if="batchStatus" class="wv-batch-status" role="status">{{ batchStatus }}</div>
+        <div v-if="listError" class="wv-message" role="alert">
+          {{ listError }}
+          <button type="button" class="wv-link-btn" @click="loadItems">{{ t('market_home_retry') }}</button>
+        </div>
+        <div v-if="loading && !items.length" class="wv-empty" role="status">
+          <span class="spinner"></span> {{ t('wl_loading') }}
+        </div>
+        <div v-else-if="!loading && !listError && !items.length" class="wv-empty">
+          <p>{{ t('wl_empty') }}</p>
+          <button type="button" class="wv-link-btn" @click="openAdd">{{ t('wl_add_stock') }}</button>
+        </div>
+        <div v-else-if="!loading && items.length && !filteredItems.length" class="wv-empty">
+          {{ t('wl_no_results') }}
+          <button type="button" class="wv-link-btn" @click="resetFilters">{{ t('wl_clear_filter') }}</button>
+        </div>
 
-    <!-- ── Toolbar (shown when items exist) ──────────────────────────────────── -->
-    <WatchlistToolbar
-      v-if="items.length > 0"
-      v-model:filters="filters"
-      v-model:sortKey="sortKey"
-      :bulk-mode="bulkMode"
-      :selected-count="selectedIds.size"
-      :industries="allIndustries"
-      :loading="loading"
-      @toggle-bulk="toggleBulk"
-      @clear-selection="selectedIds.clear()"
-      @batch-delete="openBatchConfirm"
-      @compare="handleCompare"
-      @refresh="loadItems"
-    />
-
-    <!-- ── Batch status message ───────────────────────────────────────────────── -->
-    <div v-if="batchStatus" class="wv-batch-status">{{ batchStatus }}</div>
-
-    <!-- ── Empty state ──────────────────────────────────────────────────────── -->
-    <div v-if="!loading && !listError && items.length === 0" class="wv-empty">
-      <div class="wv-empty-icon">⭐</div>
-      <p>{{ t('wl_empty') }}</p>
-    </div>
-
-    <div
-      v-else-if="!loading && items.length > 0 && filteredItems.length === 0"
-      class="wv-empty"
-    >
-      {{ t('wl_no_results') }}
-      <button class="wv-link-btn" @click="resetFilters">{{ t('wl_clear_filter') }}</button>
-    </div>
-
-    <!-- ── Stock cards ────────────────────────────────────────────────────────── -->
-    <template v-if="!loading && filteredItems.length > 0">
-      <WatchlistStockCard
-        v-for="item in filteredItems"
-        :key="item.id"
-        :item="item"
-        :selected="selectedIds.has(item.id)"
-        :bulk-mode="bulkMode"
-        :is-editing-note="editingNoteId === item.id"
-        :edit-note-value="editNoteValue"
-        :is-saving-note="savingNoteId === item.id"
-        :note-error="editingNoteId === item.id ? noteError : ''"
-        @toggle-select="toggleSelect(item.id)"
-        @detail="goDetail(item)"
-        @analyze="goAnalyze(item)"
-        @history="goHistory(item)"
-        @delete="handleDelete(item)"
-        @edit-note="startEditNote(item)"
-        @update:editNoteValue="editNoteValue = $event"
-        @save-note="saveNote(item)"
-        @cancel-note="cancelEditNote"
-      />
-    </template>
-
+        <div v-if="filteredItems.length" class="wv-rows">
+          <WatchlistStockCard
+            v-for="item in filteredItems"
+            :key="item.id"
+            :item="item"
+            :selected="selectedIds.has(item.id)"
+            :bulk-mode="bulkMode"
+            :is-editing-note="editingNoteId === item.id"
+            :edit-note-value="editNoteValue"
+            :is-saving-note="savingNoteId === item.id"
+            :note-error="editingNoteId === item.id ? noteError : ''"
+            @toggle-select="toggleSelect(item.id)"
+            @detail="goDetail(item)"
+            @analyze="goAnalyze(item)"
+            @history="goHistory(item)"
+            @delete="handleDelete(item)"
+            @edit-note="startEditNote(item)"
+            @update:editNoteValue="editNoteValue = $event"
+            @save-note="saveNote(item)"
+            @cancel-note="cancelEditNote"
+          />
+        </div>
+      </section>
+    </main>
   </div>
 
   <!-- ── Single delete confirm ──────────────────────────────────────────────── -->
@@ -154,7 +164,6 @@ import {
   patchWatchlist,
   getWatchlistEnriched,
 } from '../api/watchlist.js'
-import { formatTime } from '../utils/warningMap.js'
 import AppHeader         from '../components/AppHeader.vue'
 import ErrorBox          from '../components/ErrorBox.vue'
 import ConfirmDialog     from '../components/ConfirmDialog.vue'
@@ -170,7 +179,6 @@ const route  = useRoute()
 const loading   = ref(false)
 const listError = ref('')
 const items     = ref([])
-const enriched  = ref(false)
 
 // ── Filter & sort state ───────────────────────────────────────────────────────
 const filters = ref({
@@ -191,10 +199,13 @@ const batchStatus     = ref('')
 // ── Add form state ────────────────────────────────────────────────────────────
 const adding   = ref(false)
 const addError = ref('')
-const form     = reactive({ market: 'CN', symbol: '', name: '' })
+const addOpen = ref(false)
+const addSearch = ref(null)
+const addTrigger = ref(null)
+const form = reactive({ market: 'CN', symbol: '', stock: null })
+const validSymbol = computed(() => (form.market === 'CN' ? /^\d{6}$/ : /^\d{1,5}$/).test(form.symbol.trim()))
 
 // ── Single delete state ───────────────────────────────────────────────────────
-const deletingId         = ref(null)
 const confirmOpen        = ref(false)
 const deleteLoading      = ref(false)
 const pendingDeleteItem  = ref(null)
@@ -220,7 +231,7 @@ const filteredItems = computed(() => {
     // Direction
     if (f.direction === 'up'     && !(item.change_pct != null && item.change_pct > 0 && item.quote_status !== 'failed')) return false
     if (f.direction === 'down'   && !(item.change_pct != null && item.change_pct < 0 && item.quote_status !== 'failed')) return false
-    if (f.direction === 'unavail' && item.quote_status !== 'failed') return false
+    if (f.direction === 'unavail' && item.quote_status !== 'failed' && item.latest_price != null) return false
     // Industry
     if (f.industry) {
       const iname = item.industry_name || ''
@@ -263,13 +274,11 @@ const filteredItems = computed(() => {
 
 // ── Load (enriched with fallback) ─────────────────────────────────────────────
 async function loadItems() {
-  loading.value   = true
+  loading.value = true
   listError.value = ''
-  enriched.value  = false
   try {
     const data = await getWatchlistEnriched()
     items.value    = data.items
-    enriched.value = true
   } catch {
     try {
       const data = await listWatchlist()
@@ -285,25 +294,47 @@ async function loadItems() {
 // ── Add ───────────────────────────────────────────────────────────────────────
 function onSearchSelect(item) {
   form.symbol = item.symbol
-  form.name   = item.name || ''
+  form.stock = item
 }
 
-async function handleAdd() {
+function clearAddStock() {
+  form.symbol = ''
+  form.stock = null
+  addError.value = ''
+}
+
+async function openAdd() {
+  addOpen.value = true
+  await nextTick()
+  addSearch.value?.focus()
+}
+
+function toggleAdd() {
+  if (addOpen.value) addOpen.value = false
+  else void openAdd()
+}
+
+async function handleAdd(event) {
+  if (event?.isComposing || !validSymbol.value || adding.value) return
   const sym = form.symbol.trim()
-  if (!sym || adding.value) return
   adding.value  = true
   addError.value = ''
   try {
     const body = { market: form.market, symbol: sym }
-    if (form.name.trim()) body.name = form.name.trim()
+    if (form.stock?.symbol === sym && form.stock.name) body.name = form.stock.name
     await addWatchlist(body)
     form.symbol = ''
-    form.name   = ''
+    form.stock = null
+    addOpen.value = false
     await loadItems()
   } catch (e) {
     addError.value = e.status === 409 ? t('wl_add_dup') : (e.message || t('wl_add_fail'))
   } finally {
     adding.value = false
+    if (!addOpen.value) {
+      await nextTick()
+      addTrigger.value?.focus()
+    }
   }
 }
 
@@ -322,7 +353,6 @@ async function doDelete() {
   const item = pendingDeleteItem.value
   if (!item) return
   deleteLoading.value = true
-  deletingId.value    = item.id
   try {
     await deleteWatchlist(item.id)
     confirmOpen.value       = false
@@ -333,7 +363,6 @@ async function doDelete() {
     confirmOpen.value = false
   } finally {
     deleteLoading.value = false
-    deletingId.value    = null
   }
 }
 
@@ -456,7 +485,7 @@ function goDetail(item) {
 }
 
 function goAnalyze(item) {
-  router.push({ path: '/', query: { market: item.market, symbol: item.symbol } })
+  router.push({ path: '/research', query: { market: item.market, symbol: item.symbol } })
 }
 
 function goHistory(item) {
@@ -473,79 +502,91 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-/* ── Title bar ── */
-.wv-title-bar {
-  margin-bottom: 16px;
-}
-
-.wv-title {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--text);
-  margin: 0 0 4px;
-}
-
-.wv-subtitle {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 0;
-}
-
-/* ── Add form ── */
-.form-row {
+:global(html[data-theme="light-holo"] body:has(.watchlist-shell)) { background: #f4f8ff; }
+.watchlist-shell { max-width: 1140px; }
+.watchlist-page { display: grid; gap: 16px; }
+.wv-hero {
+  position: relative;
+  isolation: isolate;
   display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  margin-top: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 168px;
+  padding: 26px 30px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: linear-gradient(112deg, var(--surface) 42%, color-mix(in srgb, #4689ff 10%, var(--surface)));
 }
-
-.wv-ssb-group {
-  min-width: 200px;
-  flex: 1;
+.wv-flow {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(44%, 360px);
+  height: 100%;
+  z-index: -1;
+  mask-image: linear-gradient(to right, transparent, #000 38%);
 }
-
-.wv-submit-group { justify-content: flex-end; }
-
-/* ── Empty / loading ── */
-.wv-empty {
-  text-align: center;
-  color: var(--muted);
-  padding: 40px 0;
-  font-size: 14px;
+.wv-hero-copy { min-width: 0; }
+.wv-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #11a8bd 12%, var(--surface));
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 650;
 }
-
-.wv-empty-icon {
-  font-size: 36px;
-  margin-bottom: 12px;
-  opacity: 0.5;
-}
-
-.wv-link-btn {
-  background: none;
-  border: none;
-  color: var(--accent);
+.wv-kicker i { width: 6px; height: 6px; border-radius: 50%; background: #0896a8; }
+.wv-title { font-size: clamp(29px, 4vw, 40px); font-weight: 730; line-height: 1.15; margin: 9px 0 6px; }
+.wv-subtitle { color: var(--muted); font-size: 14px; }
+.wv-primary {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 17px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #1258da;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
   cursor: pointer;
-  text-decoration: underline;
-  font-size: 14px;
-  padding: 0;
+  transition: background-color .18s;
 }
+.wv-primary:hover:not(:disabled) { background: #0b47bc; }
+.wv-primary:disabled { opacity: .55; cursor: not-allowed; }
+.wv-primary:focus-visible, .wv-link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.wv-add-panel, .wv-list-panel { min-width: 0; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.wv-add-panel { padding: 15px 18px; }
+.wv-add-row { display: flex; align-items: center; gap: 10px; }
+.wv-add-row > :nth-child(2) { min-width: 0; flex: 1; }
+.wv-add-row > select { max-width: 38%; min-height: 44px; }
+.wv-add-row :deep(.ssb-input) { min-height: 44px; border-radius: 12px; }
+.wv-list-heading { display: flex; align-items: center; gap: 10px; padding: 17px 20px 4px; }
+.wv-list-heading h2 { font-size: 17px; line-height: 1.4; }
+.wv-count { padding: 2px 8px; border-radius: 999px; background: var(--surface2); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.wv-rows { display: grid; padding: 0 8px 8px; }
+.wv-empty { padding: 36px 16px; text-align: center; color: var(--muted); }
+.wv-message, .wv-batch-status { margin: 8px 18px; padding: 10px 12px; border-radius: 10px; background: var(--surface2); }
+.wv-message { color: var(--danger); }
+.wv-link-btn { border: 0; background: transparent; color: var(--accent); cursor: pointer; font: inherit; min-height: 36px; padding-inline: 5px; }
 
-/* ── Batch status ── */
-.wv-batch-status {
-  font-size: 13px;
-  color: var(--success);
-  padding: 8px 0 4px;
-  text-align: center;
+@media (min-width: 1024px) {
+  .watchlist-shell { max-width: min(1140px, calc(100% - 240px)); }
 }
-
-/* ── Mobile ── */
-@media (max-width: 480px) {
-  .wv-title { font-size: 18px; }
-  .wv-subtitle { font-size: 12px; }
-
-  .wv-ssb-group { width: 100%; }
-  .wv-submit-group { justify-content: stretch; }
-  .wv-submit-group .btn { width: 100%; }
+@media (max-width: 540px) {
+  .watchlist-page { gap: 12px; }
+  .wv-hero { align-items: flex-start; flex-direction: column; gap: 14px; padding: 18px; border-radius: 18px; }
+  .wv-flow { width: 64%; opacity: .7; }
+  .wv-subtitle { font-size: 13px; }
+  .wv-list-heading { padding-inline: 14px; }
+  .wv-add-panel { padding: 12px; }
+  .wv-rows { padding-inline: 5px; }
 }
 </style>

@@ -33,7 +33,7 @@
             <span class="db-unavail">行情加载中…</span>
           </div>
 
-          <p v-if="quoteStale" class="db-unavail">过期缓存 · {{ quoteProvider }}（{{ quoteMessage || '实时行情暂不可用' }}）</p>
+          <QuoteTiming :quote="quoteTiming" />
 
           <!-- Watchlist badge -->
           <div class="db-watchlist-row">
@@ -153,6 +153,7 @@
 </template>
 
 <script setup>
+import QuoteTiming from './QuoteTiming.vue'
 import { computed } from 'vue'
 import { formatAmount, formatVolume } from '../utils/marketFormat.js'
 import { buildDashboardSummary } from '../utils/dashboardSummary.js'
@@ -167,9 +168,7 @@ const props = defineProps({
   quoteChangeText: { type: String,  default: '' },
   quoteChangeClass: { type: String, default: '' },
   quoteError:      { type: Boolean, default: false },
-  quoteStale:      { type: Boolean, default: false },
-  quoteProvider:   { type: String, default: '' },
-  quoteMessage:    { type: String, default: '' },
+  quoteTiming:     { type: Object, default: null },
   technicalInsight: { type: Object, default: null },
   newsItems:       { type: Array,   default: () => [] },
   latestReport:    { type: Object,  default: null },

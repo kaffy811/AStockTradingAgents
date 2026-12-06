@@ -22,6 +22,10 @@ from app.routers.report_chat import report_chat_router
 from app.routers.pi_canary_provider import router as pi_canary_provider_router
 from app.routers.mvp import router as mvp_router
 from app.routers.admin_invites import router as admin_invites_router
+from app.routers.full_report_reviews import router as full_report_reviews_router
+from app.routers.full_report_analysis import router as full_report_analysis_router
+from app.routers.full_report_beta import router as full_report_beta_router
+from app.routers.full_report_user import router as full_report_user_router
 from app.services.cache_service import set_event_loop
 from app.core.structured_debug_logger import CompanyV2RequestIdMiddleware
 
@@ -92,6 +96,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+from app.core.report_qa_access import ReportResearchGateMiddleware
+app.add_middleware(ReportResearchGateMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -156,3 +163,7 @@ app.include_router(company_v2_report_rag_router)  # /api/v2/company/{market}/{sy
 app.include_router(pi_canary_provider_router)     # /pi-canary/provider-budget (P1.31)
 app.include_router(mvp_router)                    # /mvp/*, /chat/feedback (P1.32)
 app.include_router(admin_invites_router, prefix="/api/v1")  # /api/v1/admin/invites (MVP-R1.3)
+app.include_router(full_report_reviews_router)
+app.include_router(full_report_analysis_router)
+app.include_router(full_report_beta_router)
+app.include_router(full_report_user_router)

@@ -174,30 +174,23 @@ class TestSyncEndpointBackwardsCompatibility:
     @pytest.mark.asyncio
     async def test_sync_send_still_works(self):
         """POST /messages sync endpoint must still return correct response shape."""
-        from app.agents.chat_orchestrator import OrchestratorResult
-        mock_result = OrchestratorResult(
+        from types import SimpleNamespace
+        from app.models.chat import ChatMessageSendRequest, ChatMessageSendResponse
+        from app.routers.chat import send_chat_message
+
+        result = ChatMessageSendResponse(
+            message_id=uuid.uuid4(), assistant_message_id=uuid.uuid4(), status="completed",
             answer="你好，茅台今天涨了 2%。",
-            tool_events=[{"name": "get_quote_tool", "status": "success", "detail": "ok"}],
-            cards=[],
-            confirmation=None,
+            tool_events=[{"name": "get_quote_tool", "status": "success"}], cards=[], confirmation=None,
         )
-        with patch("app.routers.chat.process_message", return_value=mock_result):
-            with patch("app.routers.chat.chat_service.get_session", return_value=MagicMock()):
-                with patch("app.routers.chat.chat_service.save_user_message", return_value=MagicMock(id=uuid.uuid4())):
-                    with patch("app.routers.chat.chat_service.save_assistant_message", return_value=MagicMock(id=uuid.uuid4())):
-                        with patch("app.routers.chat.chat_service.update_session_last_message"):
-                            from app.models.chat import ChatMessageSendRequest
-                            from app.routers.chat import send_chat_message
-                            db = AsyncMock()
-                            db.commit = AsyncMock()
-                            user = MagicMock()
-                            user.id = uuid.uuid4()
-                            body = ChatMessageSendRequest(content="茅台今天怎么样？")
-                            resp = await send_chat_message(
-                                session_id=uuid.uuid4(),
-                                body=body,
-                                user=user,
-                                db=db,
-                            )
-                            assert resp.answer == "你好，茅台今天涨了 2%。"
-                            assert len(resp.tool_events) == 1
+        service = SimpleNamespace(
+            register=AsyncMock(return_value=object()),
+            execute=AsyncMock(return_value=SimpleNamespace(result=result)),
+        )
+        with patch("app.routers.chat.ChatTurnService", return_value=service):
+            response = await send_chat_message(
+                session_id=uuid.uuid4(), body=ChatMessageSendRequest(content="茅台今天怎么样？"),
+                user=SimpleNamespace(id=uuid.uuid4()),
+            )
+        assert response == result
+        service.execute.assert_awaited_once()

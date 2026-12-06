@@ -11,8 +11,8 @@ TaskIntent
 {
     "query":          str,
     "symbol":         str,
-    "market":         str,       # US | CN | HK
-    "exchange":       str,       # SSE | SZSE | NASDAQ | NYSE | HKEX | SEC
+    "market":         str,       # CN (A-share only)
+    "exchange":       str,       # SSE | SZSE | BSE
     "company_name":   str,
     "need_fundamental": bool,
     "need_market":    bool,

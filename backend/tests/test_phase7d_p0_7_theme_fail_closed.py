@@ -34,7 +34,7 @@ async def test_unapproved_theme_variants_fail_closed_before_llm_or_provider(monk
 
     result = await chat_orchestrator.process_message(query, None, uuid.uuid4())
 
-    assert result.metadata == {
+    assert {key: value for key, value in result.metadata.items() if key != "context_delta"} == {
         "route": "industry_news",
         "fulfillment": "unavailable",
         "reason_code": "NO_APPROVED_INDUSTRY_NEWS_SOURCE",
@@ -46,6 +46,7 @@ async def test_unapproved_theme_variants_fail_closed_before_llm_or_provider(monk
         "coverage": "approved_cninfo_only",
         "quality": "unavailable",
     }
+    assert not result.metadata["context_delta"]["publishable"]
     assert result.tool_events == []
     forbidden.assert_not_awaited()
 

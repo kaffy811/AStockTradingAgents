@@ -1,0 +1,440 @@
+{
+  "schema_version": "evidence_context.v2",
+  "context_id": "diagnosis_fixture",
+  "user_query": "东方国信最近怎么样，资金流入是不是说明业绩改善？",
+  "fixture_only": true,
+  "owner_scope_hash": "synthetic_owner",
+  "request_hash": "synthetic_request",
+  "as_of": "2026-11-24T08:10:00Z",
+  "plan": {
+    "schema_version": "intent_plan.v2",
+    "decision": "execute",
+    "tasks": [
+      {
+        "task_id": "task_main",
+        "intent": "STOCK_DIAGNOSIS",
+        "subtype": "overview",
+        "targets": [
+          {
+            "kind": "instrument",
+            "id": "CN/SZSE/300166",
+            "label": "东方国信"
+          }
+        ],
+        "horizon": {
+          "basis": "trading_sessions",
+          "count": 20,
+          "start": "2026-10-27",
+          "end": "2026-11-24"
+        },
+        "metric_id": null,
+        "top_k": null,
+        "direction": null,
+        "required_capabilities": [
+          "quotes",
+          "daily_factors",
+          "financial_factors"
+        ]
+      }
+    ],
+    "candidates": [],
+    "active_symbol": "CN/SZSE/300166",
+    "active_scope": "instrument",
+    "context_revision": 2,
+    "decision_basis": "master_exact",
+    "reason_codes": []
+  },
+  "coverage": {
+    "eligible": 100,
+    "valid": 100,
+    "industry_target": 0,
+    "industry_valid": 0,
+    "classification_version": "fixture_sw_level_one",
+    "universe_version": "fixture_universe",
+    "calculation_method": "equal_weight_constituent_returns"
+  },
+  "enabled_capabilities": [
+    "quotes",
+    "daily_factors",
+    "financial_factors"
+  ],
+  "evidence": [
+    {
+      "evidence_id": "close",
+      "kind": "quant_fact",
+      "subject_id": "CN/SZSE/300166",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "310ff200149b44a32f124023d7caba19a1a890763a980606813d3a3d4a085d36",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "close_fixture",
+      "metric_id": "nominal_close",
+      "value": "21.40",
+      "unit": "CNY",
+      "format_id": "cny_yuan_2",
+      "text_value": null,
+      "reason_code": null,
+      "required_capability": "quotes",
+      "permitted_predicates": [
+        "quote_observation"
+      ],
+      "display_name": "close",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": "nominal_close",
+        "source_field": "nominal_close",
+        "source_unit": "CNY",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "funds",
+      "kind": "quant_fact",
+      "subject_id": "CN/SZSE/300166",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "1dae3331ad544f4fb61f347585dc3975e5e3c119fa6aa5ed4e6d9d580c77b225",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "five_sessions_fixture",
+      "metric_id": "large_order_net_active_5d_cny",
+      "value": "10000000",
+      "unit": "CNY",
+      "format_id": "cny_yuan_2",
+      "text_value": null,
+      "reason_code": null,
+      "required_capability": "daily_factors",
+      "permitted_predicates": [
+        "fund_flow_observation",
+        "flow_profit_tension"
+      ],
+      "display_name": "funds",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": "large_order_net_active_5d_cny",
+        "source_field": "large_order_net_active_5d_cny",
+        "source_unit": "CNY",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "profit",
+      "kind": "quant_fact",
+      "subject_id": "CN/SZSE/300166",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "d23be8d1141403ea5dd4df238b3b374b09c14e6671fb22a6c2e40c72cef92e26",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "disclosed_quarter_fixture",
+      "metric_id": "parent_net_profit",
+      "value": "-20000000",
+      "unit": "CNY",
+      "format_id": "cny_yuan_2",
+      "text_value": null,
+      "reason_code": null,
+      "required_capability": "financial_factors",
+      "permitted_predicates": [
+        "flow_profit_tension"
+      ],
+      "display_name": "profit",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": "parent_net_profit",
+        "source_field": "parent_net_profit",
+        "source_unit": "CNY",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "roe_missing",
+      "kind": "missing",
+      "subject_id": "CN/SZSE/300166",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "d87ee3e65fdee300184ef718b70af574ccf92fb1bf6d0e04c407d74b297392c5",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "close_fixture",
+      "metric_id": "roe",
+      "value": null,
+      "unit": "not_applicable",
+      "format_id": "na",
+      "text_value": null,
+      "reason_code": "source_field_unavailable",
+      "required_capability": "financial_factors",
+      "permitted_predicates": [
+        "missing_roe"
+      ],
+      "display_name": "roe_missing",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": "roe",
+        "source_field": "roe",
+        "source_unit": "not_applicable",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "pe_na",
+      "kind": "missing",
+      "subject_id": "CN/SZSE/300166",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "41391d659fcb6115caa361f45e1bba2a7a3aa794d50ace3774d9af5ff6d71212",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "close_fixture",
+      "metric_id": "pe_ttm",
+      "value": null,
+      "unit": "not_applicable",
+      "format_id": "na",
+      "text_value": null,
+      "reason_code": "negative_earnings",
+      "required_capability": "financial_factors",
+      "permitted_predicates": [
+        "loss_pe_not_applicable"
+      ],
+      "display_name": "pe_na",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": "pe_ttm",
+        "source_field": "pe_ttm",
+        "source_unit": "not_applicable",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    }
+  ],
+  "conflict_flag": true,
+  "counter_evidence": [
+    {
+      "conflict_id": "flow_loss_conflict",
+      "rule_id": "flow_positive_profit_negative",
+      "relation": "cross_dimension_tension",
+      "subject_id": "CN/SZSE/300166",
+      "support_refs": [
+        "funds"
+      ],
+      "counter_refs": [
+        "profit"
+      ],
+      "confirmed_at": "2026-11-24T08:10:00Z",
+      "limitation_code": "different_horizons_not_causation"
+    }
+  ],
+  "claim_contracts": [
+    {
+      "contract_id": "quote_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SZSE/300166",
+      "kind": "observation",
+      "predicate": "quote_observation",
+      "allowed_evidence_refs": [
+        "close"
+      ],
+      "required_evidence_refs": [
+        "close"
+      ],
+      "required_placeholder_refs": [
+        "close"
+      ],
+      "allowed_template_ids": [
+        "quote"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "quotes"
+      ]
+    },
+    {
+      "contract_id": "fund_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SZSE/300166",
+      "kind": "observation",
+      "predicate": "fund_flow_observation",
+      "allowed_evidence_refs": [
+        "funds"
+      ],
+      "required_evidence_refs": [
+        "funds"
+      ],
+      "required_placeholder_refs": [
+        "funds"
+      ],
+      "allowed_template_ids": [
+        "fund_observation"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "daily_factors"
+      ]
+    },
+    {
+      "contract_id": "counter_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SZSE/300166",
+      "kind": "counter",
+      "predicate": "flow_profit_tension",
+      "allowed_evidence_refs": [
+        "funds",
+        "profit"
+      ],
+      "required_evidence_refs": [
+        "funds",
+        "profit"
+      ],
+      "required_placeholder_refs": [
+        "profit"
+      ],
+      "allowed_template_ids": [
+        "profit_counter"
+      ],
+      "conflict_id": "flow_loss_conflict",
+      "required_capabilities": [
+        "daily_factors",
+        "financial_factors"
+      ]
+    },
+    {
+      "contract_id": "roe_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SZSE/300166",
+      "kind": "limitation",
+      "predicate": "missing_roe",
+      "allowed_evidence_refs": [
+        "roe_missing"
+      ],
+      "required_evidence_refs": [
+        "roe_missing"
+      ],
+      "required_placeholder_refs": [],
+      "allowed_template_ids": [
+        "missing_roe"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "financial_factors"
+      ]
+    },
+    {
+      "contract_id": "pe_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SZSE/300166",
+      "kind": "limitation",
+      "predicate": "loss_pe_not_applicable",
+      "allowed_evidence_refs": [
+        "pe_na"
+      ],
+      "required_evidence_refs": [
+        "pe_na"
+      ],
+      "required_placeholder_refs": [],
+      "allowed_template_ids": [
+        "loss_pe"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "financial_factors"
+      ]
+    }
+  ],
+  "allowed_action_ids": [
+    "view_evidence"
+  ],
+  "missing_reason_codes": [
+    "source_field_unavailable",
+    "negative_earnings"
+  ],
+  "counter_search_status": "qualified_counter_found"
+}

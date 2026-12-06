@@ -8,7 +8,7 @@ app/routers/fundamentals.py — Stock Fundamental Service API 路由（Phase 1.5
 
 响应格式：build_api_response() 统一 JSON 结构（见 aggregator/envelope.py）
 响应头：X-Data-Disclaimer: 本页面数据仅供参考，不构成投资建议。
-市场代码：CN / HK / US
+市场代码：CN
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ router = APIRouter(
 )
 
 _DISCLAIMER_HEADER = "For informational purposes only. Not investment advice. Invest at your own risk."
-_VALID_MARKETS = {"CN", "HK", "US"}
+_VALID_MARKETS = {"CN"}
 
 
 def _disclaimer_response(data: Any, status_code: int = 200) -> JSONResponse:
@@ -51,7 +51,7 @@ def _validate_market(market: str) -> str:
     if m not in _VALID_MARKETS:
         raise HTTPException(
             status_code=400,
-            detail=f"不支持的市场代码 '{market}'，合法值: CN / HK / US",
+            detail=f"不支持的市场代码 '{market}'，合法值: CN",
         )
     return m
 
@@ -67,7 +67,7 @@ def _module_name(module_key: str) -> str:
     summary="首屏基本面快照（行情 + 财务摘要，并发）",
 )
 async def get_fundamentals_snapshot(
-    market: str = Path(..., description="市场代码：CN / HK / US"),
+    market: str = Path(..., description="市场代码：CN"),
     symbol: str = Path(..., description="股票代码，如 600519"),
 ) -> JSONResponse:
     """
@@ -97,7 +97,7 @@ async def get_fundamentals_snapshot(
     summary="单模块基本面数据（带缓存）",
 )
 async def get_fundamentals_module(
-    market: str = Path(..., description="市场代码：CN / HK / US"),
+    market: str = Path(..., description="市场代码：CN"),
     symbol: str = Path(..., description="股票代码"),
     module_key: str = Path(..., description="模块 key，如 valuation / dupont / cashflow_quality"),
 ) -> JSONResponse:
@@ -139,7 +139,7 @@ async def get_fundamentals_module(
     summary="全模块声明列表（23+1，含 status/seq/name_en）",
 )
 async def list_fundamentals_modules(
-    market: str = Path(..., description="市场代码：CN / HK / US"),
+    market: str = Path(..., description="市场代码：CN"),
     symbol: str = Path(..., description="股票代码"),
 ) -> JSONResponse:
     """
@@ -163,7 +163,7 @@ async def list_fundamentals_modules(
     summary="上市公司年报/半年报文件索引（Phase 6A）",
 )
 async def get_report_documents(
-    market: str = Path(..., description="市场代码：CN / HK / US"),
+    market: str = Path(..., description="市场代码：CN"),
     symbol: str = Path(..., description="股票代码"),
     db: AsyncSession = Depends(get_db),
 ) -> JSONResponse:

@@ -754,6 +754,7 @@ async def fetch_all_modules_history(
     period: str = "quarterly",
     valid_quarters: list[tuple[int, int]] | None = None,
     stats_out: dict[str, Any] | None = None,
+    force_refresh: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """
     一次性获取所有财务模块的全历史数据（并行）。
@@ -774,7 +775,7 @@ async def fetch_all_modules_history(
     modules = list(_MODULE_BAOSTOCK_TABLE.keys())
     quarter_sig = ",".join(f"{y}Q{q}" for y, q in (valid_quarters or [])) or "full"
 
-    if period == "quarterly":
+    if period == "quarterly" and not force_refresh:
         try:
             from app.services.company_v2_snapshot_cache_service import (
                 company_v2_snapshot_cache_service as cache,
@@ -822,6 +823,7 @@ async def fetch_all_modules_history(
             end_year=end_year,
             mode="annual" if period == "annual" else "quarterly",
             valid_quarters=valid_quarters,
+            force_refresh=force_refresh,
         )
         if stats_out is not None and isinstance(aggregate.get("_bulk_stats"), dict):
             stats_out.update(aggregate["_bulk_stats"])

@@ -65,7 +65,7 @@ describe('CompanyV2 Phase 6U-D3 lifecycle and report states', () => {
   it('normal report cards avoid raw English PDF status labels', async () => {
     const timeline = await import('../components/company-v2/CompanyV2ReportTimeline.vue?raw')
     expect(timeline.default).toContain("discovered: '已发现'")
-    expect(timeline.default).toContain("parsed: '可分析'")
+    expect(timeline.default).toContain("parsed: '已解析'")
     expect(timeline.default).toContain("download_failed: '处理失败'")
     expect(timeline.default).not.toContain('PDF discovered')
     expect(timeline.default).not.toContain('Unverified')

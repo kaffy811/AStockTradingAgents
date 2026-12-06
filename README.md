@@ -1,6 +1,6 @@
 # TradingAgents — OpenClaw-inspired 金融智能 Agents 系统
 
-> **研究工作台**：多 Agent 并行分析 · 技术面 / 基本面 / 同行对比 / 新闻面 · A 股 + 港股  
+> **研究工作台**：多 Agent 并行分析 · 技术面 / 基本面 / 同行对比 / 新闻面 · A 股
 > **Chat Copilot**：Tool Registry · Skill Registry · Controlled Planner · Memory · Action Confirmation · Audit · Safety · SSE Streaming
 
 **本项目不提供投资建议，所有报告仅供研究参考。**
@@ -163,6 +163,14 @@ npm run dev                  # http://localhost:3001
 
 ## Docker 部署
 
+生产发布统一走 [固定镜像与发布清单](docs/deployment_docker.md#d2-f-私有候选发布门禁)。
+
+```bash
+bash scripts/deploy_smoke_check.sh /absolute/path/release-manifest.json
+```
+
+### 隔离开发项目初始化
+
 ```bash
 cp .env.example .env
 # 填写 DATABASE_URL, SECRET_KEY, DEEPSEEK_API_KEY
@@ -186,9 +194,14 @@ Nginx 在 `:80` 提供服务，`/api/v1/*` 反向代理至 backend:8000。
 | `DEFAULT_ANALYSIS_ENGINE` | `custom_coordinator` | `langgraph` 可在 staging 灰度 LangGraph |
 | `ANALYSIS_RUN_TTL_SECONDS` | `7200` | Run 状态 TTL（Redis 模式）|
 | `ANALYSIS_RUN_EVENT_MAXLEN` | `500` | 单 run 最大事件数（超出淘汰最旧事件）|
-| `DEEPSEEK_API_KEY` | — | LLM API key（或其他 OpenAI-compatible）|
+| `LLM_PROVIDER` | `gemini` | 通用聊天和综合分析的系统文本模型提供商 |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini 模型 ID |
+| `GEMINI_API_KEY` | — | Gemini API Key，填写在后端私有运行配置 |
+| `REPORT_CHAT_MODEL_PROVIDER` | `system` | 问财报事实选择器默认跟随系统模型 |
 | `SECRET_KEY` | — | JWT 签名密钥 |
 | `DEBUG` | `false` | 开启调试模式 |
+
+API Key 的文件位置见 [Gemini 系统模型与 API Key](docs/deployment_docker.md#gemini-系统模型与-api-key)。财报原件持久化和真实调用验收见 [问财报接入 Gemini](docs/deployment_docker.md#问财报接入-gemini)。
 
 ---
 
@@ -219,14 +232,13 @@ cd backend && alembic current   # → d7e3a9b5c2f8 (head)
 - **Route C**（3 min）：加入自选 → 确认卡 → 执行 → watchlist card
 - **Route D**（2 min）：SkillSpec 技能发现 → GET /chat/skills
 
-完整导师演示材料：[`docs/advisor_demo_package.md`](docs/advisor_demo_package.md)  
+完整导师演示材料：[`docs/advisor_demo_package.md`](docs/advisor_demo_package.md)
 技术问答参考：[`docs/advisor_qa.md`](docs/advisor_qa.md)
 
 推荐演示股票：
 - `CN/688146`（中船特气）— 推荐，异动分析、多步 Planner 效果好
 - `CN/000001`（平安银行）— 完整 A 股演示，含技术面/基本面/新闻面
 - `CN/600519`（贵州茅台）— 知名标的，适合行业对比演示
-- `HK/00700`（腾讯控股）— 港股特殊处理演示
 
 ---
 
@@ -235,7 +247,6 @@ cd backend && alembic current   # → d7e3a9b5c2f8 (head)
 完整列表见 [`docs/known_limitations.md`](docs/known_limitations.md)。主要：
 
 - 分析耗时较长（technical_only 约 20-40s，comprehensive 约 60-180s，LLM 速度依赖）
-- 港股行业体系不适用申万分类，同行/行业分析有限；股票主数据约 30 只主流港股
 - `asyncio.to_thread` 无法强制取消已启动的同步 agent 线程；取消语义为"停止等待"
 - Redis `event_maxlen`（默认 500）超出时，最旧事件被淘汰，replay 仅能回放保留事件
 - 数据来源为 AkShare / Sina / yfinance 等第三方接口，稳定性不受控
@@ -246,6 +257,6 @@ cd backend && alembic current   # → d7e3a9b5c2f8 (head)
 
 本项目所有报告内容仅供研究参考，不构成任何投资建议。使用者应自行判断投资风险，项目作者不承担因使用本系统而产生的任何投资损失。
 
-## Google 登录
+## 账户登录
 
-账户仅支持 Google 登录。新用户验签后自动创建普通账户，无需邀请码或密码；同邮箱旧账户不会自动合并，请联系管理员走独立身份核验。配置、限流、旧账户迁移审阅及发布/回滚步骤见 [Google 登录说明](docs/GOOGLE_LOGIN.md)。本地修复尚未部署，Google 控制台受众/测试策略仍可能限制可用账号。
+默认使用 Google 登录。部署方可为指定邮箱开启一次性验证码登录。已有普通账户可在 Google 登录后绑定邮箱，并继续使用原账户。相同邮箱产生的账户冲突需独立核实。 [Google 登录说明](docs/GOOGLE_LOGIN.md) · [邮箱登录配置与验收](docs/EMAIL_LOGIN.md)

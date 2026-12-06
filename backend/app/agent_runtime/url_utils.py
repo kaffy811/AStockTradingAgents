@@ -14,8 +14,6 @@ _OFFICIAL_DOMAINS = {
     "disc.static.szse.cn",
     "www.szse.cn",
     "szse.cn",
-    "www.hkexnews.hk",
-    "hkexnews.hk",
 }
 _TRACKING_PREFIXES = ("utm_",)
 _TRACKING_KEYS = {"spm", "from", "source", "channel", "campaign", "share_token"}

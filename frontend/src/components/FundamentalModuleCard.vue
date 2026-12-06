@@ -7,7 +7,6 @@
         <span v-if="isPlanned" class="fmc-planned-badge">即将上线</span>
         <span v-if="isLegacy" class="fmc-legacy-badge">旧版</span>
         <!-- Source badge -->
-        <span v-if="sourceActual" class="fmc-source-badge">{{ sourceActual }}</span>
         <div class="fmc-header-actions">
           <!-- Export CSV button (only when data has rows) -->
           <button
@@ -117,7 +116,6 @@ const isPlanned = computed(() => props.moduleMeta?.status === 'planned')
 const isLegacy  = computed(() => props.moduleMeta?.status === 'legacy')
 
 // Source badge from envelope
-const sourceActual = computed(() => props.envelope?.source?.actual || null)
 
 // Check if data has exportable rows (without running full adapter) — for CSV
 const hasRows = computed(() => {

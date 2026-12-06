@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
+import { createApp, h } from 'vue'
+import StatusCard from '../components/chat/ChatResearchStatusCard.vue'
 import {
   normalizeResearchMetadata,
   researchFulfillmentView,
@@ -106,17 +108,25 @@ describe('five acceptance response shapes', () => {
 describe('component wiring', () => {
   const read = (relative) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8')
 
-  it('shows only the verified-source empty state when provenance is absent', () => {
-    const source = read('../components/chat/ChatResearchStatusCard.vue')
-    expect(source).toContain('v-if="research.sources.length"')
-    expect(source).toContain('未获得可验证来源')
-    expect(source).toContain("v-if=\"research.retryable\"")
+  it('shows data coverage and timing without provider names', () => {
+    const host = document.createElement('div')
+    const research = normalizeResearchMetadata({ fulfillment: 'partial', as_of: '2026-11-13', coverage: 'eod',
+      sources: [{ source_name: 'Tushare EOD', source_url: 'https://example.test/eod' }] })
+    const app = createApp({ render: () => h(StatusCard, { research }) })
+    app.mount(host)
+    try {
+      expect(host.textContent).toContain('数据截至时间')
+      expect(host.textContent).toContain('个股日线行情')
+      expect(host.textContent).not.toMatch(/Tushare|数据服务|已授权行情数据/i)
+      expect(host.querySelector('a')).toBeNull()
+      expect(host.querySelector('button').textContent).toContain('重试')
+    } finally { app.unmount() }
   })
 
   it('passes fulfillment to the thinking panel and gates the legacy retry action', () => {
     const source = read('../components/chat/ChatMessageList.vue')
     expect(source).toContain(':fulfillment="msg.research?.status ?? \'\'"')
     expect(source).toContain('(!msg.research || msg.research.retryable)')
-    expect(source).toContain('<ChatResearchStatusCard')
+    expect(source).not.toContain('<ChatResearchStatusCard')
   })
 })

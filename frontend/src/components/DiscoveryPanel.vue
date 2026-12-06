@@ -123,6 +123,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { listIndustries, getIndustryHotStocks } from '../api/industries.js'
 import { getTopSearches } from '../utils/recentSearches.js'
+import { onlyAshares } from '../utils/researchMarket.js'
 import EmptyState from './EmptyState.vue'
 import { useI18n } from '../utils/i18n.js'
 
@@ -132,8 +133,6 @@ const DEFAULT_PICKS = [
   { market: 'CN', symbol: '600519', name: '贵州茅台' },
   { market: 'CN', symbol: '000001', name: '平安银行' },
   { market: 'CN', symbol: '300750', name: '宁德时代' },
-  { market: 'HK', symbol: '00700', name: '腾讯控股' },
-  { market: 'HK', symbol: '09988', name: '阿里巴巴-W' },
 ]
 
 const emit = defineEmits(['pick'])
@@ -156,7 +155,7 @@ const displayChips = computed(() => {
 })
 
 function refreshTopSearches() {
-  topSearches.value = getTopSearches(5)
+  topSearches.value = onlyAshares(getTopSearches(20)).slice(0, 5)
 }
 
 function handleRecentUpdate() {

@@ -1,5 +1,4 @@
 """
-yfinance stock data provider — secondary fallback for CN and HK markets.
 
 Used when AkShare (eastmoney.com) is unreachable due to proxy/TUN mode.
 Yahoo Finance is accessible through most proxy setups.
@@ -8,8 +7,6 @@ Symbol conversion:
   CN: 600519  → 600519.SS  (Shanghai: starts with 6)
       000001  → 000001.SZ  (Shenzhen: starts with 0/3)
       300xxx  → 300xxx.SZ
-  HK: 00700   → 0700.HK
-      700     → 0700.HK
 
 Rate-limit protection:
   - Minimum 1 second between any two requests (same provider instance).
@@ -45,15 +42,6 @@ def _cn_to_yf(symbol: str) -> str:
     return f"{symbol}.SZ"
 
 
-def _hk_to_yf(symbol: str) -> str:
-    """
-    Map HK code (any digit length) to Yahoo Finance ticker.
-    700     → 0700.HK
-    00700   → 0700.HK
-    00005   → 0005.HK
-    """
-    num = int(symbol)
-    return f"{num:04d}.HK"
 
 
 # ── Period mapping ────────────────────────────────────────────────────────────
@@ -91,7 +79,6 @@ def _safe(v):
 
 class YFinanceStockDataProvider(BaseStockDataProvider):
     """
-    yfinance-backed provider for CN and HK markets (Yahoo Finance).
 
     Rate-limit protection:
       - ≥1 second between requests
@@ -170,7 +157,7 @@ class YFinanceStockDataProvider(BaseStockDataProvider):
     def get_quote(self, market: str, symbol: str) -> dict:
         market = market.upper()
         if market not in SUPPORTED_MARKETS:
-            raise ValueError(f"Unsupported market '{market}'. Use CN or HK.")
+            raise ValueError(f"Unsupported market '{market}'. Use CN (A-share only).")
         if not symbol:
             raise ValueError("symbol must not be empty.")
 
@@ -184,7 +171,7 @@ class YFinanceStockDataProvider(BaseStockDataProvider):
 
         import yfinance as yf
 
-        ticker_str = _cn_to_yf(symbol) if market == "CN" else _hk_to_yf(symbol)
+        ticker_str = _cn_to_yf(symbol)
 
         def _fetch():
             t = yf.Ticker(ticker_str)
@@ -234,13 +221,13 @@ class YFinanceStockDataProvider(BaseStockDataProvider):
     ) -> list[dict]:
         market = market.upper()
         if market not in SUPPORTED_MARKETS:
-            raise ValueError(f"Unsupported market '{market}'. Use CN or HK.")
+            raise ValueError(f"Unsupported market '{market}'. Use CN (A-share only).")
         if not symbol:
             raise ValueError("symbol must not be empty.")
 
         import yfinance as yf
 
-        ticker_str = _cn_to_yf(symbol) if market == "CN" else _hk_to_yf(symbol)
+        ticker_str = _cn_to_yf(symbol)
         interval = _PERIOD_MAP.get(period, "1d")
 
         # Fetch enough history to guarantee `limit` trading days

@@ -289,6 +289,24 @@ def build_output_language_instruction(output_language: str | None) -> str:
     """
     lang = normalize_output_language(output_language)
     label = OUTPUT_LANGUAGE_LABELS[lang]
+    if lang == "en-US":
+        return """\n\n[OUTPUT_LANGUAGE=en-US]
+Write the entire reader-facing response in English only, with no Chinese characters.
+The request and evidence may be in Chinese or English. Interpret both with identical
+research scope, tool capabilities, evidence requirements and action-confirmation rules.
+Translate ALL headings, labels, table headers, limitations, news titles and quotations.
+Use a verified English company name, or romanize it; retain ticker codes exactly.
+Never copy a Chinese heading or raw Chinese source sentence into the final report.
+Keep the same supported detail and analysis depth as the Chinese version; do not omit
+a dimension merely because the request is English. Do not invent missing evidence.
+Terminology: 营业收入 = revenue; 净利润 = net profit; 归母净利润 = net profit
+attributable to shareholders; 经营现金流 = operating cash flow; 同比 = YoY;
+环比 = period-on-period; 均线 = moving average; 同行 = peers; 热度 = market activity.
+Preserve every supplied number, sign, unit scale, date, period, currency and ticker.
+Do not convert units/currencies, calculate new metrics, predict returns or give trading instructions.
+Clearly distinguish Observed facts, Analysis, Limitations and What to watch, in English.
+For research purposes only. Not investment advice.
+"""
     return (
         f"\n\n【输出语言要求】\n"
         f"请使用 {label} 撰写本次分析内容。\n"

@@ -2,6 +2,17 @@
  * Locale: es-ES  Español
  */
 export default {
+  chat_recommend_welcome_title: "Empieza con una acción que sigues",
+  chat_recommend_welcome_sub: "Consulta anuncios recientes, tu lista de seguimiento o un concepto financiero.",
+  chat_recommend_title: "Preguntas sugeridas",
+  chat_recommend_hint: "Elige una pregunta, revísala y envíala",
+  chat_recommend_announcement: "Anuncios recientes",
+  chat_recommend_watchlist: "Tu lista de seguimiento",
+  chat_recommend_learning: "Conceptos básicos",
+  chat_recommend_learning_sub: "Comprende los indicadores habituales",
+  chat_recommend_refresh_failed: "No se pudo actualizar. Puedes usar las preguntas que aparecen.",
+  chat_recommend_quote_hint: "Precio, variación y hora de cotización",
+  panxiao_brand: 'Panxiao',
   // ── AppHeader ──────────────────────────────────────────────────────────────
   nav_analysis:     'Análisis',
   nav_history:      'Historial',
@@ -20,10 +31,9 @@ export default {
 
   // ── HomeHeroPanel ──────────────────────────────────────────────────────────
   hero_title:            'Investigación bursátil con IA multiagente',
-  hero_subtitle:         'Múltiples agentes de IA analizan en colaboración acciones de China-A y Hong Kong, cubriendo técnico, fundamental, noticias y comparativa sectorial, generando informes de investigación estructurados.',
+  hero_subtitle:         'Múltiples agentes de IA analizan en colaboración acciones de China-A, cubriendo técnico, fundamental, noticias y comparativa sectorial, generando informes de investigación estructurados.',
   hero_chip_multi_agent: 'Multi-Agente',
   hero_chip_a_shares:    'Acciones-A',
-  hero_chip_hk:          'Acciones HK',
   hero_chip_charts:      'Gráficos',
   hero_chip_reports:     'Informes',
   hero_chip_watchlist:   'Seguimiento',
@@ -64,7 +74,6 @@ export default {
   input_title:          'Generar informe de análisis',
   input_market_label:   'Mercado',
   input_market_cn:      'CN — Acciones-A',
-  input_market_hk:      'HK — Acciones HK',
   input_symbol_label:   'Símbolo / Nombre',
   input_submit_idle:    'Generar informe',
   input_submit_loading: 'Analizando...',
@@ -136,7 +145,6 @@ export default {
   psp_market_label:        'Mercado por defecto',
   psp_market_desc:         'Mercado inicial en página de análisis',
   psp_market_cn:           'Acciones-A (CN)',
-  psp_market_hk:           'Acciones HK (HK)',
   psp_scope_label:         'Alcance por defecto',
   psp_scope_desc:          'Alcance inicial de análisis',
   psp_scope_comprehensive: 'Análisis completo',

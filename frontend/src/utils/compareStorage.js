@@ -20,7 +20,7 @@ export function getCompareList() {
         item &&
         typeof item.market  === 'string' &&
         typeof item.symbol  === 'string' &&
-        item.market.length > 0 &&
+        item.market === 'CN' &&
         item.symbol.length > 0
     )
   } catch {
@@ -43,6 +43,7 @@ function _save(list) {
  */
 export function addCompareStock({ market, symbol, stock_name = '' }) {
   const list = getCompareList()
+  if (market !== 'CN') return { ok: false, reason: 'unsupported_market', list }
   const key = `${market}:${symbol}`
 
   if (list.some(i => `${i.market}:${i.symbol}` === key)) {
@@ -77,7 +78,7 @@ export function clearCompareList() {
 /**
  * Build the URL query param string.
  * @param {Array} list
- * @returns {string}  e.g. "CN:000001,CN:600519,HK:00700"
+ * @returns {string}  e.g. "CN:000001,CN:600519,CN:300666"
  */
 export function buildCompareQuery(list) {
   return list.map(i => `${i.market}:${i.symbol}`).join(',')

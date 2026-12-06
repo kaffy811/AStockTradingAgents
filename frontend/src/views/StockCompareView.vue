@@ -191,7 +191,7 @@ function goDetail(p) {
 }
 
 function goAnalyze(p) {
-  router.push({ path: '/', query: { market: p._market, symbol: p._symbol } })
+  router.push({ path: '/research', query: { market: p._market, symbol: p._symbol } })
 }
 
 function goHistory(p) {
@@ -212,7 +212,7 @@ function _parseTokens(stocksParam) {
       const market = t.slice(0, colonIdx).toUpperCase()
       const symbol = t.slice(colonIdx + 1).trim()
       if (!symbol) return null
-      if (!['CN', 'HK'].includes(market)) return null
+      if (market !== 'CN') return null
       return { market, symbol, name: '' }
     })
     .filter(Boolean)

@@ -173,14 +173,13 @@ const reportAnchorLabel = computed(
 const _SECTION_BADGE_MAP = {
   technical:       { label: '技术图表',   hkLabel: null },
   fundamental:     { label: '基本面',     hkLabel: null },
-  peer_comparison: { label: '同行对比',   hkLabel: '港股同行对比' },
+  peer_comparison: { label: '同行对比' },
   news:            { label: '新闻信息',   hkLabel: null },
 }
 
 const activeBadges = computed(() => {
   const sections = props.result?.sections || {}
   const agents   = props.result?.metadata?.agents || {}
-  const isHK     = props.result?.market === 'HK'
   return Object.keys(_SECTION_BADGE_MAP)
     .filter(key => {
       const content = sections[key]
@@ -189,7 +188,7 @@ const activeBadges = computed(() => {
     })
     .map(key => {
       const def = _SECTION_BADGE_MAP[key]
-      return (isHK && def.hkLabel) ? def.hkLabel : def.label
+      return def.label
     })
 })
 </script>

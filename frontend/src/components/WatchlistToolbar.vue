@@ -1,85 +1,18 @@
 <template>
-  <div class="wt-card card">
-
-    <!-- ── Filter row ─────────────────────────────────────────────────────────── -->
-    <div class="wt-filters">
-
-      <!-- Market -->
-      <div class="form-group wt-fg">
-        <label class="wt-label">{{ t('wl_tb_market') }}</label>
-        <select
-          :value="filters.market"
-          class="wt-select"
-          @change="patchFilter('market', $event.target.value)"
-        >
-          <option value="">{{ t('rpt_flt_all') }}</option>
-          <option value="CN">CN</option>
-          <option value="HK">HK</option>
-        </select>
-      </div>
-
-      <!-- Direction -->
-      <div class="form-group wt-fg">
-        <label class="wt-label">{{ t('wl_tb_change') }}</label>
-        <select
-          :value="filters.direction"
-          class="wt-select"
-          @change="patchFilter('direction', $event.target.value)"
-        >
-          <option value="">{{ t('rpt_flt_all') }}</option>
-          <option value="up">{{ t('wl_tb_up_only') }}</option>
-          <option value="down">{{ t('wl_tb_down_only') }}</option>
-          <option value="unavail">{{ t('wl_tb_unavail') }}</option>
-        </select>
-      </div>
-
-      <!-- Industry -->
-      <div v-if="industries.length > 0" class="form-group wt-fg">
-        <label class="wt-label">{{ t('wl_tb_industry') }}</label>
-        <select
-          :value="filters.industry"
-          class="wt-select"
-          @change="patchFilter('industry', $event.target.value)"
-        >
-          <option value="">{{ t('rpt_flt_all') }}</option>
-          <option v-for="n in industries" :key="n" :value="n">{{ n }}</option>
-        </select>
-      </div>
-
-      <!-- Report filter -->
-      <div class="form-group wt-fg">
-        <label class="wt-label">{{ t('wl_tb_report') }}</label>
-        <select
-          :value="filters.reportFilter"
-          class="wt-select"
-          @change="patchFilter('reportFilter', $event.target.value)"
-        >
-          <option value="">{{ t('rpt_flt_all') }}</option>
-          <option value="has">{{ t('wl_tb_has_report') }}</option>
-          <option value="none">{{ t('wl_tb_no_report') }}</option>
-        </select>
-      </div>
-
-      <!-- Sort -->
-      <div class="form-group wt-fg">
-        <label class="wt-label">{{ t('wl_tb_sort') }}</label>
-        <select
-          :value="sortKey"
-          class="wt-select"
-          @change="emit('update:sortKey', $event.target.value)"
-        >
-          <option value="default">{{ t('wl_tb_sort_time') }}</option>
-          <option value="change_desc">{{ t('wl_tb_sort_chg_desc') }}</option>
-          <option value="change_asc">{{ t('wl_tb_sort_chg_asc') }}</option>
-          <option value="symbol">{{ t('wl_tb_sort_symbol') }}</option>
-          <option value="name">{{ t('wl_tb_sort_name') }}</option>
-        </select>
-      </div>
-
-    </div>
+  <div class="wt-card">
 
     <!-- ── Action row ─────────────────────────────────────────────────────────── -->
     <div class="wt-actions">
+      <button
+        type="button" class="btn btn-secondary btn-sm wt-btn" :aria-expanded="filtersOpen"
+        aria-controls="watchlist-filters" @click="filtersOpen = !filtersOpen"
+      >
+        <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M3 5h14M6 10h8m-5 5h2" stroke-linecap="round" />
+        </svg>
+        {{ t('wl_filter_sort') }}
+        <span v-if="activeCount" class="wt-filter-count">{{ activeCount }}</span>
+      </button>
 
       <!-- Bulk mode: off -->
       <template v-if="!bulkMode">
@@ -126,10 +59,94 @@
 
     </div>
 
+    <!-- ── Filter row ─────────────────────────────────────────────────────────── -->
+    <div v-show="filtersOpen" id="watchlist-filters" class="wt-filters">
+
+      <!-- Market -->
+      <div v-if="hasOtherMarket" class="form-group wt-fg">
+        <label class="wt-label">{{ t('wl_tb_market') }}</label>
+        <select
+          :value="filters.market"
+          :aria-label="t('wl_tb_market')"
+          class="wt-select"
+          @change="patchFilter('market', $event.target.value)"
+        >
+          <option value="">{{ t('rpt_flt_all') }}</option>
+          <option value="CN">CN</option>
+        </select>
+      </div>
+
+      <!-- Direction -->
+      <div class="form-group wt-fg">
+        <label class="wt-label">{{ t('wl_tb_change') }}</label>
+        <select
+          :value="filters.direction"
+          :aria-label="t('wl_tb_change')"
+          class="wt-select"
+          @change="patchFilter('direction', $event.target.value)"
+        >
+          <option value="">{{ t('rpt_flt_all') }}</option>
+          <option value="up">{{ t('wl_tb_up_only') }}</option>
+          <option value="down">{{ t('wl_tb_down_only') }}</option>
+          <option value="unavail">{{ t('wl_tb_unavail') }}</option>
+        </select>
+      </div>
+
+      <!-- Industry -->
+      <div v-if="industries.length > 0" class="form-group wt-fg">
+        <label class="wt-label">{{ t('wl_tb_industry') }}</label>
+        <select
+          :value="filters.industry"
+          :aria-label="t('wl_tb_industry')"
+          class="wt-select"
+          @change="patchFilter('industry', $event.target.value)"
+        >
+          <option value="">{{ t('rpt_flt_all') }}</option>
+          <option v-for="n in industries" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </div>
+
+      <!-- Report filter -->
+      <div class="form-group wt-fg">
+        <label class="wt-label">{{ t('wl_tb_report') }}</label>
+        <select
+          :value="filters.reportFilter"
+          :aria-label="t('wl_tb_report')"
+          class="wt-select"
+          @change="patchFilter('reportFilter', $event.target.value)"
+        >
+          <option value="">{{ t('rpt_flt_all') }}</option>
+          <option value="has">{{ t('wl_tb_has_report') }}</option>
+          <option value="none">{{ t('wl_tb_no_report') }}</option>
+        </select>
+      </div>
+
+      <!-- Sort -->
+      <div class="form-group wt-fg">
+        <label class="wt-label">{{ t('wl_tb_sort') }}</label>
+        <select
+          :value="sortKey"
+          :aria-label="t('wl_tb_sort')"
+          class="wt-select"
+          @change="emit('update:sortKey', $event.target.value)"
+        >
+          <option value="default">{{ t('wl_tb_sort_time') }}</option>
+          <option value="change_desc">{{ t('wl_tb_sort_chg_desc') }}</option>
+          <option value="change_asc">{{ t('wl_tb_sort_chg_asc') }}</option>
+          <option value="symbol">{{ t('wl_tb_sort_symbol') }}</option>
+          <option value="name">{{ t('wl_tb_sort_name') }}</option>
+        </select>
+      </div>
+
+    </div>
+
+
+
   </div>
 </template>
 
 <script setup>
+import { computed, ref } from 'vue'
 import { useI18n } from '../utils/i18n.js'
 
 const { t } = useI18n()
@@ -144,7 +161,11 @@ const props = defineProps({
   selectedCount:  { type: Number,  default: 0 },
   industries:     { type: Array,   default: () => [] },
   loading:        { type: Boolean, default: false },
+  hasOtherMarket: { type: Boolean, default: false },
 })
+
+const filtersOpen = ref(false)
+const activeCount = computed(() => Object.values(props.filters).filter(Boolean).length + Number(props.sortKey !== 'default'))
 
 const emit = defineEmits([
   'update:filters',
@@ -162,115 +183,26 @@ function patchFilter(key, value) {
 </script>
 
 <style scoped>
-.wt-card {
-  padding: 14px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.wt-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: flex-end;
-}
-
-.wt-fg {
-  display: flex;
-  flex-direction: column;
-  min-width: 100px;
-}
-
-.wt-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  margin-bottom: 5px;
-}
-
-.wt-select {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  padding: 6px 10px;
-  font-size: 13px;
-  outline: none;
-  cursor: pointer;
-}
-
-.wt-select:focus { border-color: var(--accent); }
-
-/* ── Actions row ── */
-.wt-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.wt-btn {
-  white-space: nowrap;
-}
-
-.wt-refresh {
-  margin-left: auto;
-}
-
-.wt-selected-count {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.btn-danger {
-  background: var(--status-up-bg);
-  color: var(--danger);
-  border: 1px solid var(--status-up-ring);
-}
-
-.btn-danger:hover:not(:disabled) {
-  background: var(--status-up-ring);
-}
-
-.btn-compare {
-  background: var(--status-info-bg);
-  color: var(--accent);
-  border: 1px solid var(--status-info-ring);
-}
-
-.btn-compare:hover:not(:disabled) {
-  background: var(--status-info-ring);
-}
-
-.btn-compare:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.spinner--sm {
-  width: 12px;
-  height: 12px;
-  border-width: 2px;
-}
-
-/* ── Mobile ── */
+.wt-card { display: grid; gap: 10px; padding: 10px 20px 12px; }
+.wt-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); }
+.wt-fg { min-width: 0; gap: 4px; }
+.wt-label { font-size: 12px; font-weight: 600; }
+.wt-fg .wt-select { min-width: 0; width: 100%; min-height: 38px; background: var(--surface); border-radius: 8px; }
+.wt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.wt-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding-inline: 11px; border-radius: 999px; }
+.wt-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wt-filter-count { background: var(--status-info-bg); color: var(--accent); border-radius: 50%; min-width: 17px; text-align: center; }
+.wt-refresh { margin-left: auto; }
+.wt-selected-count { font-size: 13px; font-weight: 600; color: var(--text); }
+.btn-danger { background: var(--status-up-bg); color: var(--danger); border: 1px solid var(--status-up-ring); }
+.btn-danger:hover:not(:disabled) { background: var(--status-up-ring); }
+.btn-compare { background: var(--status-info-bg); color: var(--accent); border: 1px solid var(--status-info-ring); }
+.btn-compare:hover:not(:disabled) { background: var(--status-info-ring); }
+.btn-compare:disabled { opacity: .45; cursor: not-allowed; }
+.spinner--sm { width: 13px; height: 13px; border-width: 2px; }
 @media (max-width: 540px) {
-  .wt-card { padding: 12px 14px; }
-
-  .wt-filters {
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .wt-fg {
-    width: 100%;
-    min-width: unset;
-  }
-
-  .wt-refresh {
-    margin-left: 0;
-  }
+  .wt-card { padding-inline: 13px; }
+  .wt-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wt-btn { min-height: 44px; }
 }
 </style>

@@ -1,10 +1,10 @@
-"""Google subject is the only login identity. Email never grants ownership."""
+"""Google sign-in uses its verified subject as the account identity."""
 import asyncio
 import secrets
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +12,7 @@ from app.core.security import hash_password
 from app.core.config import settings
 from app.models.user import User
 from app.services.auth_rate_limit import auth_error, enforce_auth_limit
+from app.services.email_login import email_ownership_filter, lock_login_email
 
 
 async def _by_subject(db: AsyncSession, sub: str):
@@ -34,8 +35,10 @@ async def resolve_google_account(db: AsyncSession, claims: dict, ip: str) -> Use
 
     # This query is a collision guard, never an identity lookup for login/linking.
     email = claims['email'].strip().lower()
+    if settings.email_login_enabled:
+        await lock_login_email(db, email)
     collision = (await db.execute(
-        select(User.id).where(func.lower(User.email) == email).limit(1)
+        select(User.id).where(email_ownership_filter(email)).limit(1)
     )).scalar_one_or_none()
     if collision is not None:
         # The same subject may have committed between our first lookup and the

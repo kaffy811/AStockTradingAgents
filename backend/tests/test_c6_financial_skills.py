@@ -234,7 +234,7 @@ def test_report_explanation_skill_can_handle():
 
 @pytest.mark.asyncio
 async def test_anomaly_skill_run_tool_failure():
-    """All tools fail → SkillResult still ok=True with partial data, no crash."""
+    """Unresolved subjects require clarification instead of a sample stock."""
     skill = StockAnomalySkill()
     reg = _make_registry_mock(
         _fail_tool("resolve_stock_tool"),
@@ -244,7 +244,8 @@ async def test_anomaly_skill_run_tool_failure():
     )
     ctx = _make_context(tool_registry=reg)
     result = await skill.run("中船特气为什么涨", ctx)
-    assert result.ok is True  # Partial result, no crash
+    assert result.ok is False
+    assert result.error == "SECURITY_CLARIFICATION_REQUIRED"
     assert result.skill_name == "stock_anomaly_skill"
     assert _DISCLAIMER_STRIPPED in result.answer
 

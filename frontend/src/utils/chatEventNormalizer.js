@@ -38,6 +38,9 @@ export const TOOL_DISPLAY_NAMES = {
   // FinancialAgent tool name variants
   stock_quote_tool:                  '查询实时行情',
   stock_kline_tool:                  '查询 K 线数据',
+  get_quote_tool:                    '查询行情',
+  get_kline_summary_tool:            '查询 K 线数据',
+  stock_eod_research:                '查询盘后行情',
   financial_news_tool:               '检索相关新闻',
   // Report skill tools
   get_recent_reports_tool:           '查找历史报告',
@@ -47,6 +50,16 @@ export const TOOL_DISPLAY_NAMES = {
   watchlist_remove_tool:             '移除自选股',
   watchlist_list_tool:               '查看自选股列表',
   get_watchlist_tool:                '查看自选股',
+}
+
+const MARKET_DATA_TOOLS = new Set([
+  'stock_quote', 'stock_quote_tool', 'get_quote_tool',
+  'stock_kline', 'stock_kline_tool', 'get_kline_summary_tool',
+  'stock_eod_research',
+])
+
+export function isMarketDataTool(name) {
+  return typeof name === 'string' && MARKET_DATA_TOOLS.has(name.replace(/^tool:/, ''))
 }
 
 export const AGENT_DISPLAY_NAMES = {
@@ -78,7 +91,7 @@ export function normalizeChatEvent(rawEventType, rawPayload) {
         stepKey: `tool:${p.tool_name}`,
         title:   TOOL_DISPLAY_NAMES[p.tool_name] ?? p.display_name ?? p.tool_name ?? 'tool',
         status:  'running',
-        detail:  p.arguments ? JSON.stringify(p.arguments).slice(0, 80) : '',
+        detail:  !isMarketDataTool(p.tool_name) && p.arguments ? JSON.stringify(p.arguments).slice(0, 80) : '',
       }
 
     case 'tool_call_result':
@@ -87,7 +100,8 @@ export function normalizeChatEvent(rawEventType, rawPayload) {
         stepKey: `tool:${p.tool_name}`,
         title:   TOOL_DISPLAY_NAMES[p.tool_name] ?? p.display_name ?? p.tool_name ?? 'tool',
         status:  p.status === 'success' ? 'success' : 'error',
-        summary: p.result_summary ?? (p.status === 'success' ? '完成' : '失败'),
+        summary: (!isMarketDataTool(p.tool_name) ? p.result_summary : undefined)
+          ?? (p.status === 'success' ? '完成' : '失败'),
       }
 
     // ── Legacy planner tool events ─────────────────────────────────────────────
@@ -107,7 +121,7 @@ export function normalizeChatEvent(rawEventType, rawPayload) {
         stepKey: `tool:${tn}`,
         title:   TOOL_DISPLAY_NAMES[tn] ?? tn,
         status:  p.tool_event?.status ?? p.status ?? 'success',
-        summary: p.tool_event?.summary ?? p.summary ?? '',
+        summary: isMarketDataTool(tn) ? '' : (p.tool_event?.summary ?? p.summary ?? ''),
       }
     }
 

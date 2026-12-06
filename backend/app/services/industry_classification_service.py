@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.industry import IndustryMaster, StockIndustryMap
 from app.models.stock_master import StockMaster
+from app.agents.bilingual_query import routing_query
 
 
 class IndustryClassificationService:
@@ -93,7 +94,7 @@ class IndustryClassificationService:
             .limit(limit)
         )
         rows = (await db.execute(stmt)).scalars().all()
-        return [
+        records = [
             {
                 "market":        r.market,
                 "symbol":        r.symbol,
@@ -103,6 +104,7 @@ class IndustryClassificationService:
             }
             for r in rows
         ]
+        return records
 
     async def search_stocks(
         self,
@@ -121,7 +123,7 @@ class IndustryClassificationService:
             list of dict(market, symbol, name, industry_code, industry_name, source)
             按 symbol 升序。
         """
-        q = q.strip()
+        q = routing_query(q).strip()
         if not q:
             return []
         market = market.upper()
@@ -137,7 +139,6 @@ class IndustryClassificationService:
             return await self._search_stocks_from_master(db, market, q, limit)
         return await self._search_stocks_from_industry_map(db, market, q, limit)
 
-    # ── private: HK symbol filter ─────────────────────────────────────────────
 
     @staticmethod
     def _build_symbol_filter(market: str, q: str):
@@ -145,18 +146,8 @@ class IndustryClassificationService:
         Build the WHERE clause filter for stock_master symbol/name search.
 
         CN: symbol ILIKE 'q%' OR name ILIKE '%q%'
-        HK: also try zero-padded variant so '700' matches '00700',
             and pure-name queries ('腾讯') skip the numeric padding.
         """
-        if market == "HK" and q.isdigit():
-            # Numeric query: try both raw and 5-digit zero-padded forms
-            padded = q.lstrip("0").zfill(5)   # 700 → 00700
-            return or_(
-                StockMaster.symbol.ilike(f"{q}%"),
-                StockMaster.symbol.ilike(f"{padded}%"),
-                StockMaster.name.ilike(f"%{q}%"),
-            )
-        # Default (CN + HK name/symbol queries)
         return or_(
             StockMaster.symbol.ilike(f"{q}%"),
             StockMaster.name.ilike(f"%{q}%"),
@@ -174,8 +165,6 @@ class IndustryClassificationService:
         """
         Query stock_master for matching stocks, then LEFT JOIN stock_industry_map
         to populate industry_code / industry_name.
-        HK numeric queries (700, 00700) are matched via zero-padded expansion.
-        HK industry_code/industry_name will be None (no HK data in stock_industry_map).
         """
         # Step 1: find matching master rows
         master_stmt = (
@@ -302,7 +291,7 @@ class IndustryClassificationService:
             .order_by(IndustryMaster.industry_code)
         )
         rows = (await db.execute(stmt)).scalars().all()
-        return [
+        records = [
             {
                 "market":         r.market,
                 "industry_code":  r.industry_code,
@@ -312,7 +301,26 @@ class IndustryClassificationService:
             }
             for r in rows
         ]
+        # IndustryMaster permits multiple sources for one classification code.
+        return deduplicate_industries(records)
 
 
 # 模块级单例
+def deduplicate_industries(records: list[dict]) -> list[dict]:
+    selected: dict[tuple[str, str], dict] = {}
+    for row in records:
+        code = str(row.get("industry_code") or "").strip()
+        if not code:
+            continue
+        market = str(row.get("market") or "CN").strip().upper()
+        key = (market, code)
+        current = selected.get(key)
+        def priority(item):
+            source = str(item.get("source") or "")
+            return (source == "sw_2021_swsresearch", "sample" not in source, bool(item.get("industry_name")), source)
+        if current is None or priority(row) > priority(current):
+            selected[key] = {**row, "market": market, "industry_code": code}
+    return [selected[key] for key in sorted(selected)]
+
+
 industry_classification_service = IndustryClassificationService()

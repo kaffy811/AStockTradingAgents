@@ -145,7 +145,6 @@ _SYSTEM_PROMPT = """\
    - 禁止写成"公司没有 PE/PB"或"该公司 PE 为零"等暗示公司本身缺陷的表达。
 5. 某个 section 是错误说明（以 "[xxx 模块暂时不可用" 开头）时，
    综合报告必须明确说明该维度数据暂缺，不得假设该模块正常运行。
-6. HK（港股）基本面数据不足时，综合报告必须说明分析受限。
 7. 综合摘要只能整合，不得放大：
    - 不新增任何子报告中未出现的事实或数据；
    - 不扩大子报告的局部结论；
@@ -160,7 +159,6 @@ _SYSTEM_PROMPT = """\
     - 如果新闻 section 说明"暂无相关新闻数据"或"items 为空"，
       综合报告的新闻面要点必须明确写明"本时间窗口内暂无新闻数据"，不得补充任何新闻。
     - 如果新闻 section 提示"keyword search""关键词搜索"或"相关性可能较弱"，
-      综合报告必须说明"港股新闻通过关键词搜索获取，新闻相关性需谨慎判断"。
     - 不得将新闻分析写成确定性利好或确定性利空。
     - 严禁使用：该新闻利好、该新闻利空、将推动股价上涨、将导致下跌、
       对股价形成确定性支撑、对股价形成确定性打压。
@@ -255,7 +253,7 @@ class ComprehensiveAnalysisCoordinator:
         生成综合分析报告。
 
         Args:
-            market: "CN" 或 "HK"
+            market: "CN"
             symbol: 股票代码
 
         Returns:
@@ -348,18 +346,13 @@ class ComprehensiveAnalysisCoordinator:
 
         精确匹配规则：
           CN: item["symbol"] == symbol
-          HK: 5 位补零格式均视为同一只股票（lstrip("0") 比较）
         """
         try:
             from app.services.industry_classification_service import industry_classification_service
             items = await industry_classification_service.search_stocks(db, market, symbol, limit=3)
             for item in items:
-                if market == "HK":
-                    if item["symbol"].lstrip("0") == symbol.lstrip("0"):
-                        return item["name"] or None
-                else:
-                    if item["symbol"] == symbol:
-                        return item["name"] or None
+                if item["symbol"] == symbol:
+                    return item["name"] or None
         except Exception as exc:
             log.warning("_fetch_stock_name failed [%s/%s]: %s", market, symbol, exc)
         return None
@@ -734,8 +727,7 @@ class ComprehensiveAnalysisCoordinator:
         fund_text = _trunc(sections.get("fundamental", ""), "基本面", _SECTION_MAX_CHARS)
 
         hk_note = (
-            "\n注意：港股基本面数据覆盖有限，整合时请明确说明此限制。\n"
-            if market == "HK" else ""
+            ""
         )
 
         lang_label = OUTPUT_LANGUAGE_LABELS.get(output_language, "简体中文")
@@ -743,6 +735,9 @@ class ComprehensiveAnalysisCoordinator:
             f"\n【输出语言】请使用 {lang_label} 撰写报告，"
             "除股票名称、代码、专有名词、财务字段名称可保留原文外，其余均应使用该语言。\n"
         )
+        if output_language == "en-US":
+            from app.agents.language_utils import build_output_language_instruction
+            lang_instruction = build_output_language_instruction(output_language)
 
         prompt = f"""\
 请基于以下技术面与基本面子报告，生成简洁的整合分析摘要报告。{hk_note}
@@ -894,13 +889,7 @@ class ComprehensiveAnalysisCoordinator:
         )
 
         hk_note = (
-            "\n⚠️ HK 港股补充约束：\n"
-            "- 港股基本面数据源当前覆盖有限，综合报告必须说明这一限制。\n"
-            "- 若同行 available 字段为空，不得强行做同行对比结论。\n"
-            "- 可提及港股流动性、财报披露质量等风险，但不得编造具体事实。\n"
-            "- 若新闻 section 提示 keyword search / 关键词搜索 / 相关性可能较弱，\n"
-            "  不得将新闻结论当作确定性事实，必须说明港股新闻相关性需谨慎判断。\n"
-            if market == "HK" else ""
+            ""
         )
 
         lang_label = OUTPUT_LANGUAGE_LABELS.get(output_language, "简体中文")
@@ -910,6 +899,9 @@ class ComprehensiveAnalysisCoordinator:
             f"除股票名称、代码、公司专有名词、新闻标题、财务字段名称可保留原文外，"
             f"其余解释、章节标题、摘要、风险提示均应使用 {lang_label}。\n"
         )
+        if output_language == "en-US":
+            from app.agents.language_utils import build_output_language_instruction
+            language_instruction = build_output_language_instruction(output_language)
 
         prompt = f"""\
 请基于以下四份子报告，生成综合分析摘要报告。
@@ -1666,7 +1658,7 @@ def _build_metadata(
     构建综合分析 metadata。
 
     Args:
-        market:   "CN" 或 "HK"
+        market:   "CN"
         sections: 各 Agent 子报告文本
         statuses: 各 Agent 执行状态
 
@@ -1679,9 +1671,6 @@ def _build_metadata(
     """
     warnings: list[str] = []
 
-    # HK 数据覆盖受限
-    if market == "HK":
-        warnings.append("HK fundamentals coverage is limited.")
 
     # 估值字段缺失
     all_text = " ".join(sections.values())
@@ -1698,13 +1687,6 @@ def _build_metadata(
     if any(kw in news_text for kw in ("暂无相关新闻数据", "暂无新闻", "items 为空")):
         warnings.append("news data is unavailable.")
 
-    # 新闻相关性受限（仅 HK keyword search）
-    # 必须同时满足 market=="HK"，避免 CN 报告中出现"无keyword search提示"等字样误触发
-    if market == "HK" and any(kw in news_text for kw in (
-        "港股新闻通过关键词搜索", "HK news is fetched via",
-        "keyword search", "关键词搜索", "相关性可能较弱",
-    )):
-        warnings.append("news relevance may be limited.")
 
     # Agent 失败 / 超时
     for name, s in statuses.items():

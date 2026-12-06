@@ -125,7 +125,7 @@ function goReanalyze() {
     symbol: result.value.symbol,
   }
   if (result.value.analysis_scope) q.scope = result.value.analysis_scope
-  router.push({ path: '/', query: q })
+  router.push({ path: '/research', query: q })
 }
 
 onMounted(loadDetail)

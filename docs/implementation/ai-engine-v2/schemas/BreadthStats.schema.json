@@ -1,0 +1,46 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "up": {
+      "minimum": 0,
+      "title": "Up",
+      "type": "integer"
+    },
+    "down": {
+      "minimum": 0,
+      "title": "Down",
+      "type": "integer"
+    },
+    "flat": {
+      "minimum": 0,
+      "title": "Flat",
+      "type": "integer"
+    },
+    "valid": {
+      "minimum": 0,
+      "title": "Valid",
+      "type": "integer"
+    },
+    "volume_comparison": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Volume Comparison"
+    }
+  },
+  "required": [
+    "up",
+    "down",
+    "flat",
+    "valid",
+    "volume_comparison"
+  ],
+  "title": "BreadthStats",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

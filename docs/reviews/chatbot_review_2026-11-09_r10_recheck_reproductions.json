@@ -1,0 +1,187 @@
+{
+  "date": "2026-11-09",
+  "branch": "release/demo-staging",
+  "head": "e457475a99acd7c6d475d27abb379854fc741206",
+  "scope": "第十轮三项原始反例、既有定向回归、仓库默认生产构建与本地隔离浏览器。",
+  "developer_report": "HKNA/update_report/update_194.md",
+  "matched_developer_file_sha256": {
+    "backend/app/agent/report_chat_cache.py": "ab1453943c985b29ba7eb4f2f5908337e3cce4a84ce89685dfb24a5c1a0d69ca",
+    "backend/app/agent/report_chat_copilot_agent.py": "d1fa9078c66971bc272a947babd997ad67b89a234e48e83bbefa50d088a49e13",
+    "backend/app/services/company_v2_report_pdf_service.py": "376277a70e45cc3cdc3f31b9af31b2da201617464519813d80b5b562e3714605",
+    "backend/app/services/report_fact_publication.py": "2c61105becf2602b6612b14a7e32d0ef2a83b27a3f1275b240fa1c430298757c",
+    "backend/app/services/report_pdf_download_service.py": "0d42d66e2def4a96935ef38137208921048f43b9c88cda8ba65b17fe69713878",
+    "backend/app/services/report_pdf_storage.py": "bc87c4fe12e545275721b27435ef53199e2a1d55fe379a15d5b56d1aa290fc33",
+    "backend/app/services/verified_report_revision.py": "dffa7137836baa02a604688e8e1aa0dbb36c1c501fa58553e5a47211963e15e9",
+    "backend/tests/fundamental/test_phase6e_report_pdf_download_parse_ai.py": "3f386e5541e22f297b12c310dfa9fe224b41ad662f682d2bbcc96eeec149dee3",
+    "backend/tests/fundamental/test_phase6j_report_chat_copilot.py": "bdb45c8be76b6d6d299129b3552966f5c1725c8224403207f57135cfb5dba5c4",
+    "backend/tests/fundamental/test_phase6tc_pdf_download_parse.py": "b9cbb9df8063c102cb1c6364eabdbd59aaca6ef539a0880c60f02510c1c717fb",
+    "backend/tests/fundamental/test_phase6u_report_chain_alignment.py": "7cf08d08bbccbc44585cfbd38aaf475cc143114ba83961ed0b55ec438ee622aa",
+    "backend/tests/report_revision_fixtures.py": "4027c201b48550cbf20832f8e9231820f3559fdb68ce30d30f62f62cc811ae06",
+    "backend/tests/test_chat_r8_accuracy.py": "648eecdde73e6f0108128e915198ab5a756751857f9deea3227c0965d8f47db2",
+    "backend/tests/test_chat_review_hardening.py": "a7ff9ff093684008b6245eac0dbbedac12279f6ef73ef32cc4be88f126436c67",
+    "backend/tests/test_chat_review_r10.py": "f3b8bd3225e9034255ad820d2f9669a3605c326ec6f791ff6916fc0c4d11f4ff",
+    "backend/tests/test_chat_review_r5.py": "d3bcf545219ede407df9bd786963b1ecfc2d82ad6507ae56aa8052afada8209c",
+    "backend/tests/test_chat_review_r6.py": "75ba6e3121a3a454da04f0a547651f17a5b6256acb36b0c259e97c854ba86496",
+    "backend/tests/test_chat_review_r8.py": "c6849dd61df9755d6f04281d38eb51c6e98417b9c6252cc3c5260a41e70ee4a4",
+    "backend/tests/test_chat_review_r9.py": "aaf24bd1584dded810763a4184aa8acb4c02aa005c969e9007d7cc38f24f512d",
+    "backend/tests/test_phase6w_r1_1_acceptance.py": "7297d1eec7101b5525f8bd6776b06a78079362df6c0943f3a17906ea7ab3ead3",
+    "backend/tests/test_phase6w_r1_2_numeric_pipeline.py": "f1c850a09e538aa96447883641b1bdae1a71197152868dabe6e68527f7f6dec1",
+    "backend/tests/test_phase6w_r2_6_synthesis_optimization.py": "ea257e0d72248165d3e5f5b861051f93fb7969b50c9f620daadc4cb2d45224ff",
+    "backend/tests/test_phase6w_r3_3_trace_durability.py": "46c61b91fa47c855dd83f651990e29af0b50d9f4a9d597c1af5866a70aa1a6fd"
+  },
+  "verification": {
+    "backend": {
+      "command": "backend/.venv/bin/python -m pytest -q backend/tests/test_chat_review_hardening.py backend/tests/test_c4_orchestrator.py backend/tests/test_c5_confirmation_manager.py backend/tests/test_c5_action_tools.py backend/tests/test_c6_financial_skills.py backend/tests/test_c6_orchestrator_integration.py backend/tests/test_c7_planner_executor.py backend/tests/test_c7_orchestrator_integration.py backend/tests/test_c8_memory_service.py backend/tests/test_c8_memory_safety.py backend/tests/test_c8_orchestrator_memory_integration.py backend/tests/test_c8_audit_trail.py backend/tests/test_c13_streaming_events.py backend/tests/test_c13_streaming_api.py backend/tests/test_c13_streaming_persistence.py backend/tests/test_c13b_realtime_tool_events.py backend/tests/test_c14_llm_answer_generation.py backend/tests/test_c14_fallback_answer.py backend/tests/test_c16_financial_agent_phase1.py backend/tests/test_c23_financial_orchestrator_phase2e.py backend/tests/test_c24_orchestrator_synthesis_phase2e2.py backend/tests/test_c260_financial_safety_postprocessor.py backend/tests/test_c303_transaction_safety.py backend/tests/test_c3211_memory_llm.py backend/tests/test_c32_conversation_memory.py backend/tests/test_c28_browser_polish.py backend/tests/test_phase7e_p1_6_explicit_symbol_routing.py backend/tests/test_phase7e_p1_9_eod_display_normalization.py backend/tests/fundamental/test_phase7d_p0_6_stock_eod_numeric_validation.py backend/tests/fundamental/test_security_entity_resolver_marketwide.py backend/tests/fundamental/test_phase6j_report_chat_copilot.py backend/tests/fundamental/test_phase6k_report_chat_cache_rate_memory.py backend/tests/fundamental/test_phase6u_e1_3_2_metric_comparability.py backend/tests/test_c14_deepseek_client.py backend/tests/test_chat_review_r2.py backend/tests/fundamental/test_phase7d_p0_2_tushare_eod_gateway.py backend/tests/test_phase6w_r1_1_acceptance.py backend/tests/test_phase6w_r1_2_numeric_pipeline.py backend/tests/test_phase6w_r3_3i2_8_4_provider_error_normalization.py backend/tests/fundamental/test_phase6l_production_hardening.py backend/tests/fundamental/test_phase6u_d6_3_report_entity_resolution.py backend/tests/fundamental/test_phase6u_report_chain_alignment.py backend/tests/test_chat_review_r3.py backend/tests/test_market_io_resilience.py backend/tests/test_chat_review_r4.py backend/tests/test_chat_review_r5.py backend/tests/test_chat_review_r6.py backend/tests/test_chat_review_r7.py backend/tests/test_chat_r8_accuracy.py backend/tests/test_chat_review_r8.py backend/tests/test_phase6w_r2_6_synthesis_optimization.py backend/tests/test_phase6w_r3_3_trace_durability.py backend/tests/test_phase6w_r3_3i_derived_fact_provenance.py backend/tests/test_phase6w_r3_3i2_3_citation_claim_boundary.py backend/tests/test_chat_review_r9.py backend/tests/fundamental/test_phase6e_report_pdf_download_parse_ai.py backend/tests/test_chat_review_r10.py backend/tests/fundamental/test_phase6tc_pdf_download_parse.py",
+      "file_count": 58,
+      "passed": 1131,
+      "skipped": 5,
+      "warnings": 52
+    },
+    "postgresql": {
+      "version": "17.11",
+      "environment": "临时实例、私有 Unix 套接字，已清理。测试 URL 通过 TRADING_CHAT_TEST_PG_URL 设置。",
+      "command": "backend/.venv/bin/python -m pytest -q backend/tests/test_chat_review_r7.py backend/tests/test_chat_review_r8.py backend/tests/test_chat_review_r9.py backend/tests/test_chat_review_r10.py",
+      "passed": 92,
+      "real_database_cases": 5,
+      "cross_service_recovery_download_requests": 1,
+      "cross_service_recovery_http": "受控响应"
+    },
+    "frontend": {
+      "cwd": "frontend",
+      "command": "npm test -- src/tests/chatReducer.test.js src/tests/chatStreamingFix.test.js src/tests/chatEventNormalizer.test.js src/tests/chatP168Clarification.test.js src/tests/chatStabilityFixes.test.js src/tests/chatR2AnswerProtocol.test.js src/tests/chatR3ToolProgress.test.js src/tests/chatR4QuoteCard.test.js",
+      "files": [
+        "src/tests/chatReducer.test.js",
+        "src/tests/chatStreamingFix.test.js",
+        "src/tests/chatEventNormalizer.test.js",
+        "src/tests/chatP168Clarification.test.js",
+        "src/tests/chatStabilityFixes.test.js",
+        "src/tests/chatR2AnswerProtocol.test.js",
+        "src/tests/chatR3ToolProgress.test.js",
+        "src/tests/chatR4QuoteCard.test.js"
+      ],
+      "passed": 110
+    },
+    "build": {
+      "cwd": "frontend",
+      "command": "npm run build",
+      "status": "passed",
+      "warnings": [
+        "Vite CJS API 弃用",
+        "部分构建包 minify 后超过 500 kB"
+      ]
+    },
+    "migration": {
+      "cwd": "backend",
+      "head": "u9v0w1x2y3z4",
+      "up_command": ".venv/bin/alembic upgrade t8u9v0w1x2y3:u9v0w1x2y3z4 --sql",
+      "down_command": ".venv/bin/alembic downgrade u9v0w1x2y3z4:t8u9v0w1x2y3 --sql",
+      "status": "offline_up_down_passed"
+    },
+    "official_pdf": {
+      "issuer": "贵州茅台",
+      "period": "2025 年半年报",
+      "url": "https://static.cninfo.com.cn/finalpage/2025-08-13/1224462930.PDF",
+      "sha256": "c80fb7180169469053c396e65315414368bcfa9f1f1d4e3bf793c8fb327e6b0c",
+      "deducted_basic_eps": {
+        "value": "36.17",
+        "unit": "元/股",
+        "page": 5,
+        "layout_line": 29,
+        "column": 1
+      },
+      "consolidated_operating_cashflow": {
+        "value": "13119061031.33",
+        "unit": "元"
+      },
+      "recovery": {
+        "entrances": [
+          "ReportPdfDownloadService.download",
+          "CompanyV2ReportPdfService.download_report"
+        ],
+        "setup": "临时目录中将已登记原件字节替换为 %PDF- damaged，保留登记 SHA-256 和 downloaded 状态。",
+        "transport": "正式巨潮 HTTPS",
+        "database": "替代数据库",
+        "status": "两条路径均 downloaded，SHA-256 吻合，Copilot 均 completed"
+      }
+    },
+    "local_browser": {
+      "browser": "Chrome 157.0.8103.38",
+      "build": "仓库 Vite 生产构建，VITE_API_BASE=/api/v1，VITE_COMPANY_TAB_VERSION=v2。",
+      "boundary": "本地隔离服务，真实前端、正式 PDF、HTTP 和 SSE。登录、数据库、检索、模型、缓存为替代件。",
+      "default_company_page": {
+        "path": "/stocks/CN/600519",
+        "action": "点击公司，等待 Company V2 页面标记及贵州茅台公司名称。",
+        "assertion": "问财报标题和 .rcp-textarea 元素均为 0。",
+        "observed": "复现 R10-C01"
+      },
+      "legacy_company_page": {
+        "path": "/stocks/CN/600519?company_v2=0",
+        "action": "点击公司，在问财报提交扣非基本 EPS，展开证据，随后提交半年累计经营现金流。",
+        "assertion": "显示 36.17，响应带第 5 页、第 29 行、第 1 列。现金流 13119061031.33。旧答案缓存注入命中 0 次。",
+        "status": "passed"
+      },
+      "sessionless_cache_api": {
+        "path": "/api/v1/stock/600519/report-chat",
+        "body": {
+          "question": "2025年半年报经营活动现金流量净额是多少？",
+          "top_k": 6
+        },
+        "stub": {
+          "publication_contract": "report_facts_v2_original_pdf",
+          "claim_ids": [
+            "0000000000000000000000000000000000000000000000000000000000000000"
+          ],
+          "answer": "888.88元"
+        },
+        "assertion": "无 session_id，缓存注入命中 1 次。HTTP 200，返回原件事实 13119061031.33，响应无 888.88。",
+        "status": "passed"
+      },
+      "main_chat": {
+        "path": "/chat",
+        "action": "在主 Chat 提交扣非基本 EPS，核对 SSE，另从浏览器中断现金流 SSE 后重试。",
+        "assertion": "SSE 返回 36.17 和 answer_completed。被取消的首帧无 answer_completed 或恶意金额，重试返回 13119061031.33。",
+        "status": "passed"
+      }
+    },
+    "local_load": {
+      "source": "HKNA/update_report/update_194.md",
+      "attribution": "开发报告数据，本次未独立重跑",
+      "warm_cache_concurrency": 8,
+      "warm_cache_p95_seconds": 3.15,
+      "substitutions": [
+        "模型",
+        "检索",
+        "Redis",
+        "数据库"
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "R10-C01",
+      "severity": "P1",
+      "status": "reproduced_local_default_production_build",
+      "scope": "承诺提供两个界面入口的默认构建验收",
+      "evidence": [
+        "frontend/.env.production:2",
+        "frontend/src/views/StockDetailView.vue:144",
+        "frontend/src/views/StockDetailView.vue:264",
+        "frontend/src/components/CompanyFundamentalsPanel.vue:353"
+      ]
+    }
+  ],
+  "original_findings": {
+    "R10-01": "closed",
+    "R10-02": "closed",
+    "R10-03": "closed"
+  },
+  "pending": [
+    "目标浏览器和完整登录",
+    "真实模型对抗",
+    "正式索引页码覆盖",
+    "目标环境负载",
+    "历史修订版本",
+    "东方财富报价观察时点"
+  ],
+  "use_scope": "人工核对的个人研究"
+}

@@ -9,6 +9,8 @@
       </span>
     </div>
 
+    <p class="news-scope">媒体关键词检索，可能包含行业或榜单提及；不等同于公司公告，采集覆盖可能不完整。</p>
+
     <!-- ── 加载中 ──────────────────────────────────────────────────────────── -->
     <div v-if="loading" class="state-row">
       <span class="spinner"></span>
@@ -31,7 +33,7 @@
       v-else-if="newsItems.length === 0"
       icon="📰"
       title="暂无相关新闻"
-      message="近 72 小时内暂无该股票的相关新闻数据。"
+      :message="`近 ${hours} 小时当前来源未返回匹配新闻，不能据此认定没有新闻。`"
       :compact="true"
     />
 
@@ -90,14 +92,15 @@
               <span :class="['type-badge', `badge--${item._cls.type}`]">
                 {{ item._cls.label }}
               </span>
-              <span class="news-source">{{ item.source || '来源未知' }}</span>
+              <LocalizedText class="news-source" :text="item.source || '来源未知'" />
               <span class="news-time">{{ formatNewsTime(item.publish_time) }}</span>
             </div>
-            <p class="news-title">{{ item.title }}</p>
-            <p v-if="item.summary" class="news-snippet">{{ item.summary }}</p>
-            <div v-if="item.url" class="news-link-row">
+            <LocalizedText tag="p" class="news-title" :text="item.title" />
+            <LocalizedText v-if="item._excerpt" tag="p" class="news-snippet" :text="item._excerpt" />
+            <p v-else-if="item.summary" class="news-snippet">原文包含数据表，请查看原文核对字段和单位。</p>
+            <div v-if="item._sourceLink" class="news-link-row">
               <a
-                :href="item.url"
+                :href="item._sourceLink"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="news-link"
@@ -114,7 +117,8 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import EmptyState from './EmptyState.vue'
-import { classifyNewsItem, buildNewsImpactSummary, formatNewsTime } from '../utils/newsInsights.js'
+import LocalizedText from './LocalizedText.vue'
+import { classifyNewsItem, buildNewsImpactSummary, formatNewsTime, newsExcerpt, newsSourceLink } from '../utils/newsInsights.js'
 
 // ── Props / emits ─────────────────────────────────────────────────────────────
 const props = defineProps({
@@ -154,7 +158,7 @@ watch(() => props.newsItems, () => {
 const classifiedItems = computed(() => {
   const items = props.newsItems || []
   return items
-    .map(item => ({ ...item, _cls: classifyNewsItem(item) }))
+    .map(item => ({ ...item, _cls: classifyNewsItem(item), _excerpt: newsExcerpt(item.summary), _sourceLink: newsSourceLink(item.url) }))
     .sort((a, b) => {
       const ta = a.publish_time ? new Date(a.publish_time).getTime() : 0
       const tb = b.publish_time ? new Date(b.publish_time).getTime() : 0
@@ -168,10 +172,11 @@ const filteredItems = computed(() => {
 })
 
 // ── Impact summary ────────────────────────────────────────────────────────────
-const impactSummary = computed(() => buildNewsImpactSummary(props.newsItems || []))
+const impactSummary = computed(() => buildNewsImpactSummary(props.newsItems || [], props.hours))
 </script>
 
 <style scoped>
+.news-scope { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 0 0 12px; }
 /* ── Header ── */
 .panel-header {
   display: flex;

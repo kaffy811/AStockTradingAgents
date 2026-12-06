@@ -9,6 +9,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../utils/englishPresentation.js'
+
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 
 // Dynamic import cache — avoids re-bundling echarts statically in this chunk
@@ -132,7 +134,7 @@ async function initChart() {
     chartInstance = null
   }
   chartInstance = ec.init(chartEl.value, null, { renderer: 'canvas' })
-  chartInstance.setOption(buildOption(), true)
+  setLocalizedChartOption(chartInstance, buildOption(), true)
 }
 
 // ResizeObserver for automatic resize
@@ -169,7 +171,7 @@ watch(() => [props.series, props.xAxis, props.chartType], async () => {
     initChart()
     setupResizeObserver()
   } else {
-    chartInstance.setOption(buildOption(), true)
+    setLocalizedChartOption(chartInstance, buildOption(), true)
   }
 }, { deep: true })
 </script>

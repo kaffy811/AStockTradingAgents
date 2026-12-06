@@ -37,9 +37,7 @@ _CANDIDATE_FIELDS: list[str] = [
 ]
 
 def _normalize_symbol(market: str, symbol: str) -> str:
-    """归一化股票代码。HK 统一为 5 位补零格式（700 → 00700）。"""
-    if market.upper() == "HK":
-        return symbol.strip().lstrip("0").zfill(5)
+    """归一化 A 股股票代码。"""
     return symbol.strip()
 
 # ── 工具函数 ──────────────────────────────────────────────────────────────────
@@ -342,7 +340,12 @@ class PeerComparisonService:
         symbol = symbol.strip()
 
         # ── Step 1: 发现同行 ─────────────────────────────────────────────────
-        discovery = await dynamic_peer_discovery_service.discover_peers(db, market, symbol)
+        try:
+            discovery = await dynamic_peer_discovery_service.discover_peers(db, market, symbol)
+        finally:
+            # Callers use this session for read-only discovery. The returned
+            # dict needs no open transaction while financial providers run.
+            await db.rollback()
 
         # ── Step 2: 提取 peer_specs ──────────────────────────────────────────
         peer_specs: list[tuple[str, str]] = [

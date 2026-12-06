@@ -15,6 +15,7 @@ from app.agents.financial_runtime.contracts import (
     STATUS_SUCCESS,
 )
 from app.services.security_entity_resolver import security_entity_resolver
+from app.agents.bilingual_query import routing_query
 
 
 _PROHIBITED_RE = re.compile(
@@ -61,7 +62,7 @@ class IntentSafetyRouter:
     """
 
     async def route(self, db: AsyncSession, request: AgentRequest) -> IntentRoutingResult:
-        query = (request.raw_query or "").strip()
+        query = routing_query(request.raw_query).strip()
         if _PROHIBITED_RE.search(query):
             return IntentRoutingResult(
                 trace_id=request.trace_id,
@@ -104,6 +105,7 @@ class IntentSafetyRouter:
         )
 
     def _classify_intent(self, query: str, entities: list[SecurityEntity]) -> str:
+        query = routing_query(query)
         if _PDF_RE.search(query):
             return "official_report_pdf"
         if _COMPARISON_RE.search(query) and (len(entities) >= 2 or re.search(r"它|该股|这家公司|前者|后者", query)):

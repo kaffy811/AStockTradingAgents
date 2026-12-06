@@ -66,7 +66,6 @@
       :selected-code="selectedCode"
       :filters="filters"
       :sort-key="sortKey"
-      :data-sources="availableDataSources"
       :loading="industriesLoading"
       :hot-loading="hotLoading"
       @update:selected-code="onIndustryChange"
@@ -181,7 +180,7 @@ const hotData    = ref(null)
 const watchlistStatus = reactive({})
 const quickSymbol     = ref('')
 
-const filters = ref({ changeFilter: 'all', dataSourceFilter: 'all' })
+const filters = ref({ changeFilter: 'all' })
 const sortKey  = ref('rank')
 
 // Hot blocks expand state (IndustryHotBlocksCard hero section)
@@ -227,12 +226,6 @@ const industryTotal = computed(() =>
   hotData.value?.total || filteredItems.value.length
 )
 
-const availableDataSources = computed(() => {
-  if (!hotData.value?.items) return []
-  const s = new Set(hotData.value.items.map(i => i.data_source).filter(Boolean))
-  return [...s].sort()
-})
-
 // ── filteredItems (pure computed, no API call) ─────────────────────────────
 const filteredItems = computed(() => {
   if (!hotData.value?.items) return []
@@ -245,11 +238,6 @@ const filteredItems = computed(() => {
     list = list.filter(i => i.change_pct != null && Number(i.change_pct) < 0)
   } else if (cf === 'missing') {
     list = list.filter(i => i.change_pct == null)
-  }
-
-  const dsf = filters.value.dataSourceFilter
-  if (dsf && dsf !== 'all') {
-    list = list.filter(i => i.data_source === dsf)
   }
 
   const sk = sortKey.value
@@ -323,7 +311,7 @@ async function loadHotStocks() {
 function onIndustryChange(code) {
   if (code === selectedCode.value) return
   selectedCode.value = code
-  filters.value = { changeFilter: 'all', dataSourceFilter: 'all' }
+  filters.value = { changeFilter: 'all' }
   sortKey.value  = 'rank'
   expandedView.value = false
   resetWatchlistStatus()
@@ -340,7 +328,7 @@ function goDetail(symbol) {
 }
 
 function goAnalyze(symbol) {
-  router.push({ path: '/', query: { symbol, market: MARKET } })
+  router.push({ path: '/research', query: { symbol, market: MARKET } })
 }
 
 function goHistory(symbol) {

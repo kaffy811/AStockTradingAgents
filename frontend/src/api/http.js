@@ -38,11 +38,13 @@ export async function baseFetch(path, options = {}) {
   if (res.status === 503) {
     const data = await readJsonResponse(res)
     const err = new Error(
-      data?.detail?.message || data?.message || '连接暂时不稳定，请重试'
+      data?.detail?.message || data?.message ||
+      (typeof data?.detail === 'string' && data.detail) || '连接暂时不稳定，请重试'
     )
     err.status = 503
     err.errorCode = data?.detail?.error_code || data?.error_code || 'SERVICE_UNAVAILABLE'
     err.retryAfter = res.headers.get('Retry-After')
+    err.retryable = data?.detail?.retryable ?? data?.retryable ?? true
     throw err
   }
 

@@ -2,6 +2,17 @@
  * Locale: ko-KR  한국어
  */
 export default {
+  chat_recommend_welcome_title: "관심 있는 종목부터 시작하세요",
+  chat_recommend_welcome_sub: "최근 공시와 관심 종목을 살펴보거나 투자 기초를 알아보세요.",
+  chat_recommend_title: "추천 질문",
+  chat_recommend_hint: "질문을 선택하고 확인한 뒤 전송하세요",
+  chat_recommend_announcement: "최근 공시",
+  chat_recommend_watchlist: "관심 종목 시세",
+  chat_recommend_learning: "기초 배우기",
+  chat_recommend_learning_sub: "주요 지표 알아보기",
+  chat_recommend_refresh_failed: "새로 고치지 못했습니다. 기존 질문은 사용할 수 있습니다.",
+  chat_recommend_quote_hint: "가격·등락률·시세 시각 확인",
+  panxiao_brand: 'Panxiao',
   // ── AppHeader ──────────────────────────────────────────────────────────────
   nav_analysis:     '종합 분석',
   nav_history:      '보고서 기록',
@@ -20,10 +31,9 @@ export default {
 
   // ── HomeHeroPanel ──────────────────────────────────────────────────────────
   hero_title:            'AI 멀티 에이전트 주식 리서치',
-  hero_subtitle:         '여러 AI 에이전트가 A주·홍콩 주식을 협력 분석. 기술적·펀더멘털·뉴스·동종업계 비교를 포괄하여 구조화된 리서치 보고서를 자동 생성합니다.',
+  hero_subtitle:         '여러 AI 에이전트가 A주을 협력 분석. 기술적·펀더멘털·뉴스·동종업계 비교를 포괄하여 구조화된 리서치 보고서를 자동 생성합니다.',
   hero_chip_multi_agent: '멀티 에이전트',
   hero_chip_a_shares:    'A주',
-  hero_chip_hk:          '홍콩주',
   hero_chip_charts:      '차트',
   hero_chip_reports:     '보고서',
   hero_chip_watchlist:   '관심 종목',
@@ -64,7 +74,6 @@ export default {
   input_title:          '분석 보고서 생성',
   input_market_label:   '시장',
   input_market_cn:      'CN — A주',
-  input_market_hk:      'HK — 홍콩주',
   input_symbol_label:   '종목 코드 / 종목명',
   input_submit_idle:    '보고서 생성',
   input_submit_loading: '분석 중...',
@@ -136,7 +145,6 @@ export default {
   psp_market_label:        '기본 시장',
   psp_market_desc:         '분석 페이지 초기 시장',
   psp_market_cn:           'A주 (CN)',
-  psp_market_hk:           '홍콩주 (HK)',
   psp_scope_label:         '기본 분석 범위',
   psp_scope_desc:          '분석 페이지 초기 scope',
   psp_scope_comprehensive: '종합 분석',

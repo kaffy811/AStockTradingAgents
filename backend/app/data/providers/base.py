@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 
-SUPPORTED_MARKETS = {"CN", "HK"}
+SUPPORTED_MARKETS = {"CN"}
 
 
 class BaseStockDataProvider(ABC):
@@ -12,7 +12,7 @@ class BaseStockDataProvider(ABC):
     - No business / agent logic here.
     - Returns only plain Python dicts/lists (JSON-serializable).
     - Never returns a pandas DataFrame directly.
-    - market must be "CN" (A-share) or "HK" (Hong Kong).
+    - market must be "CN" (A-share only).
     """
 
     @abstractmethod
@@ -21,8 +21,7 @@ class BaseStockDataProvider(ABC):
         Fetch the latest snapshot quote for a single stock.
 
         Args:
-            market: "CN" or "HK"
-            symbol: Stock code. CN: "600519" | HK: "00700" or "700"
+            market: "CN"
 
         Returns:
             Dict with at minimum:
@@ -54,7 +53,7 @@ class BaseStockDataProvider(ABC):
         Fetch historical OHLCV candlestick data.
 
         Args:
-            market:  "CN" or "HK"
+            market:  "CN"
             symbol:  Stock code.
             period:  "daily" | "weekly" | "monthly"
             adjust:  ""  = unadjusted

@@ -27,7 +27,7 @@ import { computed } from 'vue'
 const props = defineProps({ visuals: { type: Object, default: () => ({}) }, market: { type: String, default: 'CN' } })
 const prices = computed(() => (Array.isArray(props.visuals.prices) ? props.visuals.prices : []).filter(p => p.date && typeof p.close === 'number' && Number.isFinite(p.close) && p.close > 0))
 const growth = computed(() => (Array.isArray(props.visuals.growth) ? props.visuals.growth : []).filter(p => p.as_of && typeof p.value === 'number' && Number.isFinite(p.value)))
-const currency = computed(() => props.market === 'HK' ? '港元' : '元')
+const currency = computed(() => '元')
 const fmt = value => new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(value)
 const pricePoints = computed(() => {
   const values = prices.value.map(p => p.close), low = Math.min(...values), high = Math.max(...values)

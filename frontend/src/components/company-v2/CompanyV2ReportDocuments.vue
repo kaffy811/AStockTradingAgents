@@ -7,8 +7,8 @@
         <span v-if="reportSummary.report_count > 0" class="cv2-rd-summary">
           {{ summaryText }}
         </span>
-        <span v-if="reportSummary.rag_status === 'indexed'" class="cv2-rd-rag-badge">已可分析</span>
-        <span v-if="debugMode && reportSummary.report_count > 0" class="cv2-rd-count">
+        <span v-if="REPORT_QA_UI_ENABLED && reportSummary.rag_status === 'indexed'" class="cv2-rd-rag-badge">已可检索</span>
+        <span v-if="REPORT_QA_UI_ENABLED && debugMode && reportSummary.report_count > 0" class="cv2-rd-count">
           chunks {{ reportSummary.chunk_count }}
         </span>
       </div>
@@ -49,42 +49,42 @@
       <button class="cv2-rd-discover-btn secondary" @click="showManual = !showManual">
         手动录入 URL
       </button>
-      <button class="cv2-rd-discover-btn secondary" data-testid="report-rag-manager-toggle" @click="showIndexManager = !showIndexManager">
+      <button v-if="REPORT_QA_UI_ENABLED" class="cv2-rd-discover-btn secondary" data-testid="report-rag-manager-toggle" @click="showIndexManager = !showIndexManager">
         索引管理
       </button>
-      <button class="cv2-rd-discover-btn secondary" data-testid="report-compare-toggle" @click="showComparison = !showComparison">
+      <button v-if="REPORT_QA_UI_ENABLED" class="cv2-rd-discover-btn secondary" data-testid="report-compare-toggle" @click="showComparison = !showComparison">
         比较报告
       </button>
-      <button class="cv2-rd-discover-btn secondary" data-testid="report-fusion-toggle" @click="showFusion = !showFusion">
+      <button v-if="REPORT_QA_UI_ENABLED" class="cv2-rd-discover-btn secondary" data-testid="report-fusion-toggle" @click="showFusion = !showFusion">
         证据融合
       </button>
     </div>
 
-    <div v-if="showNormalManualEntry" class="cv2-rd-normal-actions">
-      <button class="cv2-rd-discover-btn secondary" @click="triggerDiscover(false)">
+    <div v-if="!debugMode" class="cv2-rd-normal-actions">
+      <button class="cv2-rd-discover-btn secondary" :disabled="discovering" @click="triggerDiscover(true)">
         重新获取
       </button>
-      <button class="cv2-rd-discover-btn secondary" @click="showManual = !showManual">
+      <button v-if="showNormalManualEntry" class="cv2-rd-discover-btn secondary" @click="showManual = !showManual">
         手动添加官方 PDF 链接
       </button>
     </div>
 
     <CompanyV2ReportRagIndexManager
-      v-if="debugMode && showIndexManager"
+      v-if="REPORT_QA_UI_ENABLED && debugMode && showIndexManager"
       :market="market"
       :symbol="symbol"
       @build="actionMessage = '请在对应报告的 Report QA 面板中建立索引。'"
     />
 
     <CompanyV2ReportComparisonPanel
-      v-if="debugMode && showComparison"
+      v-if="REPORT_QA_UI_ENABLED && debugMode && showComparison"
       :market="market"
       :symbol="symbol"
       :reports="reports"
     />
 
     <CompanyV2FinancialEvidenceFusionPanel
-      v-if="debugMode && showFusion"
+      v-if="REPORT_QA_UI_ENABLED && debugMode && showFusion"
       :market="market"
       :symbol="symbol"
       :reports="reports"
@@ -118,7 +118,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { REPORT_QA_UI_ENABLED } from '../../utils/researchCapabilities.js'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import {
   addManualReport,
   aiVerifyCompanyV2Report,
@@ -157,6 +158,7 @@ const manualSuccess = ref('')
 const actionMessage = ref('')
 const autoDiscoverKey = ref('')
 let reportRequestSeq = 0
+let reportRequest
 
 const reportSummary = computed(() => {
   const list = reports.value || []
@@ -172,7 +174,7 @@ const reportSummary = computed(() => {
   }
 })
 const summaryText = computed(() => (
-  `已发现 ${reportSummary.value.report_count} 份官方报告，其中 ${reportSummary.value.ready_count} 份可分析`
+  REPORT_QA_UI_ENABLED ? `已发现 ${reportSummary.value.report_count} 份官方报告，其中 ${reportSummary.value.ready_count} 份可检索` : `已发现 ${reportSummary.value.report_count} 份官方报告`
 ))
 
 const statusBadgeClass = computed(() => {
@@ -183,27 +185,33 @@ const statusBadgeClass = computed(() => {
 })
 const statusBadgeText = computed(() => {
   if (['loading_persisted', 'discovering'].includes(reportState.value)) return '正在获取官方报告'
-  if (reportSummary.value.rag_status === 'indexed') return '报告已可分析'
+  if (REPORT_QA_UI_ENABLED && reportSummary.value.rag_status === 'indexed') return '报告已可检索'
   if (reportSummary.value.report_count > 0) return '已发现官方报告'
   if (reportState.value === 'error') return '报告获取失败'
   return '暂无已发现的官方财务报告'
 })
 const statusHint = computed(() => {
+  if (!REPORT_QA_UI_ENABLED) return '可打开官方披露 PDF 原件核对。'
   if (['loading_persisted', 'discovering'].includes(reportState.value)) return '正在获取官方报告...'
   if (reportState.value === 'error') return '报告获取失败，请稍后重试。'
   if (reportSummary.value.report_count === 0) return '暂无已发现的官方财务报告。'
-  if (reportSummary.value.ready_count === 0) return '已发现官方报告，正在等待解析或索引。'
+  if (reportSummary.value.ready_count === 0) return '已找到官方原文，点击“定位报告原文”准备原文检索。'
   return '报告已解析，可用于报告问答。'
 })
 const showNormalManualEntry = computed(() => !debugMode.value && ['empty', 'error'].includes(reportState.value))
 
 async function loadReports() {
+  reportRequest?.abort()
+  const controller = new AbortController()
+  reportRequest = controller
+  const timeout = setTimeout(() => controller.abort(), 12000)
   const seq = ++reportRequestSeq
   const key = `${props.market}:${props.symbol}`
   reportState.value = 'loading_persisted'
   try {
-    const res = await getCompanyV2Reports(props.market, props.symbol)
+    const res = await getCompanyV2Reports(props.market, props.symbol, { signal: controller.signal })
     if (seq !== reportRequestSeq || key !== `${props.market}:${props.symbol}`) return
+    if (!res.ok || !Array.isArray(res.reports)) throw new Error('报告获取失败')
     if (res.ok && res.reports) {
       reports.value = res.reports
       reportState.value = reports.value.length ? 'persisted_found' : 'empty'
@@ -211,10 +219,12 @@ async function loadReports() {
     }
   } catch (e) {
     if (seq !== reportRequestSeq || key !== `${props.market}:${props.symbol}`) return
-    reports.value = []
     reportState.value = 'error'
     discoverErrors.value = [e.message || '报告获取失败']
     scheduleAutoDiscover()
+  } finally {
+    clearTimeout(timeout)
+    if (reportRequest === controller) reportRequest = null
   }
 }
 
@@ -226,6 +236,10 @@ function scheduleAutoDiscover() {
 }
 
 async function triggerDiscover(forceRefresh = false) {
+  reportRequest?.abort()
+  const controller = new AbortController()
+  reportRequest = controller
+  const timeout = setTimeout(() => controller.abort(), 40000)
   const seq = ++reportRequestSeq
   const key = `${props.market}:${props.symbol}`
   discovering.value = true
@@ -234,18 +248,23 @@ async function triggerDiscover(forceRefresh = false) {
   try {
     const res = await discoverCompanyV2Reports(props.market, props.symbol, {
       force_refresh: forceRefresh,
+      signal: controller.signal,
     })
     if (seq !== reportRequestSeq || key !== `${props.market}:${props.symbol}`) return
+    if (!res.ok) throw new Error('报告获取失败')
     if (res.ok) {
       reports.value = res.reports || []
       discoverErrors.value = res.errors || []
       reportState.value = reports.value.length ? 'discovered' : 'empty'
+      window.dispatchEvent(new CustomEvent('panxiao-reports-updated', { detail: { market: props.market, symbol: props.symbol } }))
     }
   } catch (e) {
     if (seq !== reportRequestSeq || key !== `${props.market}:${props.symbol}`) return
     discoverErrors.value = [e.message || '发现失败']
     reportState.value = 'error'
   } finally {
+    clearTimeout(timeout)
+    if (reportRequest === controller) reportRequest = null
     if (seq === reportRequestSeq) discovering.value = false
   }
 }
@@ -332,7 +351,15 @@ async function aiVerifyReport(item) {
   }
 }
 
-onMounted(() => loadReports())
+function reportsUpdated(event) {
+  if (event.detail?.market === props.market && event.detail?.symbol === props.symbol && !discovering.value) void loadReports()
+}
+onMounted(() => { void loadReports(); window.addEventListener('panxiao-report-prepared', reportsUpdated) })
+onBeforeUnmount(() => {
+  reportRequestSeq++
+  reportRequest?.abort()
+  window.removeEventListener('panxiao-report-prepared', reportsUpdated)
+})
 watch(() => [props.market, props.symbol], () => {
   reports.value = []
   reportState.value = 'idle'

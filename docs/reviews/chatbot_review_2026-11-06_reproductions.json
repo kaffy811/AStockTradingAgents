@@ -1,0 +1,85 @@
+{
+  "numeric_guard": {
+    "summary": "ROE为20%，净利润为600亿元。",
+    "risks": [
+      "净利润下降99%"
+    ]
+  },
+  "tool_status": {
+    "actual_ok": false,
+    "event": {
+      "type": "tool_completed",
+      "tool_name": "failed",
+      "status": "success",
+      "ok": true,
+      "duration_ms": 0,
+      "summary": "数据不可用",
+      "permission_level": "read_only",
+      "source": "tool_registry"
+    }
+  },
+  "security_mapping": {
+    "input": "920002",
+    "tushare_code": "920002.SH",
+    "inferred_exchange": "SSE"
+  },
+  "memory_collision": true,
+  "client_rate_buckets": [
+    "s:attacker1",
+    "s:attacker2"
+  ],
+  "memory_trust_boundary": {
+    "memory_role": "system",
+    "injection_preserved": true
+  },
+  "future_rag_review": {
+    "overall_confidence": "high",
+    "overall_score": 1.0,
+    "source_score": 1.0,
+    "freshness_score": 1.0,
+    "consistency_score": 1.0,
+    "missing_sources": [],
+    "stale_documents": [],
+    "conflicts": [],
+    "warnings": [],
+    "approved_for_answer": true,
+    "doc_count": 1
+  },
+  "eod_persistence": {
+    "mock_mode": false,
+    "orchestrator": "c8_memory_audit"
+  },
+  "wrong_stock_fallback": {
+    "question": "宁德时代为什么涨",
+    "resolved_in_context": "300750",
+    "calls": [
+      {
+        "tool": "resolve_stock_tool",
+        "query": "688146",
+        "symbol": null
+      },
+      {
+        "tool": "get_quote_tool",
+        "query": null,
+        "symbol": "688146"
+      },
+      {
+        "tool": "get_kline_summary_tool",
+        "query": null,
+        "symbol": "688146"
+      },
+      {
+        "tool": "get_latest_news_tool",
+        "query": null,
+        "symbol": "688146"
+      }
+    ],
+    "answer_names_wrong_stock": true
+  },
+  "stream_vs_final": {
+    "delta": [
+      "### 研究摘要\n\n建议买入，ROE为99%。\n\n### 风险提示\n\n净利润下降99%。"
+    ],
+    "final": "## 结论\n_仅供研究参考，不构成投资建议。_\n\n## 关键数据\n- 查询 AAPL 实时行情: AAPL 价格: 180.0 涨跌: +0.84%\n- 获取 AAPL K线数据: AAPL 近期涨跌幅: 3.72%\n\n## 解释\n### 风险提示\n\n净利润下降未提供数字。\n\n_仅供研究参考，不构成投资建议。_\n\n## 风险/限制\n- 部分数字未能追溯到 data_points 或 sources，已降级处理。\n- 净利润下降99%。\n- 数据质量：low；仅获取到行情或新闻数据，缺少财务及深度研究数据。\n\n## 来源\n- 本次工具结果（见关键数据）。\n\n_仅供研究参考，不构成投资建议。_"
+  }
+}

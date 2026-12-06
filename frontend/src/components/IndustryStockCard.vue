@@ -26,10 +26,6 @@
 
     </div>
 
-    <!-- Data source -->
-    <div v-if="item.data_source" class="isc-source">
-      {{ t('ind_card_source') }}{{ item.data_source }}
-    </div>
 
     <!-- Actions -->
     <div class="isc-actions">

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import json
-import time
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
+
+from tests.report_revision_fixtures import load_fixture_revision
 
 from app.services.report_analysis_trace_service import (
     ReportAnalysisTraceRecorder,
@@ -48,21 +50,22 @@ def selection():
         stock_name="贵州茅台", report_year=2024, report_type="annual",
         period_end="2024-12-31", title="贵州茅台2024年年度报告",
         disclosure_date="2025-04-02", selection_reason="explicit_report_id",
+        source_url="https://static.cninfo.com.cn/example.pdf",
         parsed=True, rag_status="indexed",
     )
 
 
-def chunk():
+def chunk(content: str | None = None):
     return {
-        "chunk_id": 3670, "report_type": "annual", "report_year": 2024,
-        "section_title": "主要会计数据", "page_start": 12, "page_end": 12,
-        "content": "2024年营业收入1708.99亿元，同比增长15.38%。", "score": 0.9,
+        "chunk_id": 3670, "report_id": 17, "ts_code": "600519.SH", "period": "2024-12-31",
+        "report_type": "annual", "report_year": 2024, "section_title": "主要会计数据",
+        "page_start": 12, "page_end": 12, "score": 0.9,
+        "content": content or "2024年1—12月合并口径。单位：亿元 币种：人民币。营业收入1708.99亿元。",
     }
 
 
-async def run_pipeline(*, llm_answer="营业收入1708.99亿元，同比增长15.38%。", citations=None,
-                       selected=True, chunks=None, llm_delay=0, repository=None,
-                       structured_result=None, question="贵州茅台财报如何？",
+async def run_pipeline(*, llm_answer=None, fact_ids=None, selected=True, chunks=None,
+                       llm_delay=0, repository=None, question="贵州茅台2024年年报营业收入是多少？",
                        llm_exception: BaseException | None = None):
     from app.agent.report_chat_copilot_agent import ReportChatCopilotAgent
     repo = repository or MemoryTraceRepository()
@@ -72,20 +75,19 @@ async def run_pipeline(*, llm_answer="营业收入1708.99亿元，同比增长15
     await recorder.start("S0", {"question": question})
     await recorder.finish("S0", payload={"request_accepted": True})
     rag_chunks = [chunk()] if chunks is None else chunks
-    payload = json.dumps({
-        "answer": llm_answer, "confidence": "high", "evidence_used": [],
-        "data_limitations": [], "disclaimer": "仅供参考",
-        "citations": citations if citations is not None else [{"evidence_id": "E1", "claim": "营业收入1708.99亿元"}],
-    }, ensure_ascii=False)
 
-    def llm_call(*args, **kwargs):
+    async def llm_call(messages, **kwargs):
         if llm_delay:
-            time.sleep(llm_delay)
+            await asyncio.sleep(llm_delay)
         if llm_exception is not None:
             raise llm_exception
-        return payload
+        if llm_answer is not None:
+            return json.dumps({"answer": llm_answer}, ensure_ascii=False)
+        facts = json.loads(messages[-1]["content"])["facts"]
+        return json.dumps({"fact_ids": fact_ids if fact_ids is not None else [f["fact_id"] for f in facts]})
 
     with (
+        patch("app.agent.report_chat_copilot_agent.load_verified_report", side_effect=load_fixture_revision),
         patch("app.agent.report_chat_cache.read_cache", new_callable=AsyncMock, return_value=None),
         patch("app.agent.report_chat_cache.write_cache", new_callable=AsyncMock),
         patch("app.agent.report_chat_session_memory.load_memory", new_callable=AsyncMock, return_value=[]),
@@ -97,11 +99,9 @@ async def run_pipeline(*, llm_answer="营业收入1708.99亿元，同比增长15
         patch("app.agent.report_chat_copilot_agent._query_indexed_report_db_evidence", new_callable=AsyncMock,
               return_value={"chunks": rag_chunks, "partial": False, "errors": [],
                             "provider": "indexed_report_db", "search_mode": "indexed_db_lexical"}),
-        patch("app.services.report_financial_table_extractor_tool.report_financial_table_extractor_tool.extract_from_chunks",
-              return_value=structured_result or {"fields": {}, "field_count": 0, "cache_key": "report_financial_fields:17:v1"}),
         patch("app.llm.deepseek_client.DeepSeekClient") as client,
     ):
-        client.return_value.chat = MagicMock(side_effect=llm_call)
+        client.return_value.achat_flash = AsyncMock(side_effect=llm_call)
         result = await ReportChatCopilotAgent().chat(
             market="CN", symbol="600519", question=question, db=None,
             report_id=17, years=[2024], force_refresh=True, use_memory=False,
@@ -191,60 +191,34 @@ async def test_legacy_provider_fallback_is_generic_and_does_not_persist_raw_erro
 
 @pytest.mark.asyncio
 async def test_derived_fact_provenance_is_visible_in_s5_and_s7():
-    financial_chunk = {
-        "chunk_id": 3670, "report_type": "annual", "report_year": 2024,
-        "section_title": "主要会计数据", "page_start": 12, "page_end": 12,
-        "content": (
-            "2024年 2023年 营业收入 170,899,152,276.34 147,693,604,994.14；"
-            "归属于上市公司股东的净利润 86,228,146,421.62 74,734,071,550.75。"
-        ), "score": 0.9,
-    }
-    result, _, repo = await run_pipeline(
-        question="2024年贵州茅台净利率如何？",
-        chunks=[financial_chunk],
-        llm_answer="按年报披露数据计算，2024年净利率为50.46%。",
-        citations=[{"derived_fact_id": "C1", "evidence_ids": ["E1"], "claim": "2024年净利率为50.46%"}],
+    financial_chunk = chunk(
+        "2024年1—12月合并口径。单位：元 币种：人民币。营业收入170,899,152,276.34元。"
+        "归属于上市公司股东的净利润86,228,146,421.62元。"
     )
-    s5_facts = repo.stages["S5"]["payload"]["derived_facts"]
-    s7 = repo.stages["S7"]["payload"]
+    result, _, repo = await run_pipeline(
+        question="2024年贵州茅台年报归母净利率是多少？", chunks=[financial_chunk],
+    )
+    fact = repo.stages["S5"]["payload"]["verified_facts"][0]
+    assert fact["operation"] == "ratio" and fact["value"] == "50.46"
+    assert {source["metric"] for source in fact["evidence"]} == {"parent_net_profit", "revenue"}
     assert result["numeric_validation"]["valid"] is True
-    assert s5_facts[0]["operands"]
-    assert s5_facts[0]["canonical_result"]
-    assert s7["derived_fact_used_ids"] == ["C1"]
-    assert s7["derived_fact_citation_ids"] == ["C1"]
-    assert s7["derived_fact_label_leak"] is False
+    assert repo.stages["S7"]["payload"]["claim_ids"] == [fact["fact_id"]]
 
 
 @pytest.mark.asyncio
-async def test_frozen_q3_formula_constants_pass_the_final_report_chat_gate():
-    financial_chunk = {
-        "chunk_id": 4, "report_type": "annual", "report_year": 2024,
-        "section_title": "主要会计数据", "page_start": 12, "page_end": 12,
-        "content": (
-            "2024年 2023年 营业收入 170,899,152,276.34 147,693,604,994.14；"
-            "归属于上市公司股东的净利润 86,228,146,421.62 74,734,071,550.75。"
-        ), "score": 0.9,
-    }
-    frozen_answer = (
-        "2024年营业收入170,899,152,276.34元，归属于上市公司股东的净利润"
-        "86,228,146,421.62元，净利率为50.46%。"
-        "净利率=归属于上市公司股东的净利润÷营业收入×100%。"
-        "按上述数据计算，每实现100元营业收入对应约50.46元归母净利润。"
+async def test_formula_prose_is_not_published_even_when_computed_value_is_valid():
+    financial_chunk = chunk(
+        "2024年1—12月合并口径。单位：元 币种：人民币。营业收入170,899,152,276.34元。"
+        "归属于上市公司股东的净利润86,228,146,421.62元。"
     )
     result, _, repo = await run_pipeline(
-        question="请根据贵州茅台2024年营业收入和归母净利润计算并解释净利率。",
-        chunks=[financial_chunk],
-        llm_answer=frozen_answer,
-        citations=[
-            {"evidence_id": "E1", "claim": "2024年营业收入170,899,152,276.34元。"},
-            {"derived_fact_id": "C1", "evidence_ids": ["E1"], "claim": "2024年净利率为50.46%。"},
-        ],
+        question="请根据贵州茅台2024年年报营业收入和归母净利润计算净利率。",
+        chunks=[financial_chunk], llm_answer="净利率=归母净利润÷营业收入×100%。每实现100元营业收入对应50.46元。",
     )
-    assert repo.stages["S5"]["payload"]["derived_facts"][0]["display_result"] == "50.46%"
-    assert repo.stages["S7"]["status"] == "completed", repo.stages["S7"]["payload"]
-    assert result["numeric_validation"]["valid"] is True
-    assert result["numeric_validation"]["citation_validation"]["valid"] is True
-    assert result["numeric_validation"]["derived_fact_validation"]["formula_policy_ids"] == ["C1"]
+    assert repo.stages["S7"]["status"] == "failed"
+    assert result["numeric_validation"]["valid"] is False
+    assert any(f["metric"] == "net_margin" and f["value"] == "50.46" for f in result["report_facts"])
+    assert "每实现100元" not in result["answer"]
 
 
 @pytest.mark.asyncio
@@ -285,22 +259,23 @@ async def test_llm_timeout_leaves_s6_failed(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_citation_validation_failure_is_persisted_at_s7():
-    result, _, repo = await run_pipeline(citations=[{"evidence_id": "E99", "claim": "营业收入"}])
+async def test_unknown_fact_id_failure_is_persisted_at_s7():
+    result, _, repo = await run_pipeline(fact_ids=["f" * 64])
     assert repo.stages["S7"]["status"] == "failed"
-    assert repo.stages["S7"]["error_code"] == "CITATION_VALIDATION_FAILED"
-    assert "CITATION_VALIDATION_FAILED" in result["errors"]
+    assert repo.stages["S7"]["error_code"] == "REPORT_CLAIMS_UNVERIFIED"
+    assert "REPORT_CLAIMS_UNVERIFIED" in result["errors"]
+    assert "f" * 64 not in repo.stages["S7"]["payload"]["claim_ids"]
 
 
 @pytest.mark.asyncio
-async def test_numeric_failure_saves_token_and_complete_sentence():
+async def test_unbound_draft_records_hash_and_safe_validation_failure():
     answer = "营业收入1708.99亿元。模型另称门店达到99999家，但证据没有该数字。"
     result, _, repo = await run_pipeline(llm_answer=answer)
-    contexts = repo.stages["S7"]["payload"]["token_contexts"]
     assert result["numeric_validation"]["valid"] is False
-    assert any(item["token"] == "99999" for item in contexts)
-    assert any("模型另称门店达到99999家" in item["token_context_sentence"] for item in contexts)
-    assert all(item["first_observed_stage"] == "S6" for item in contexts)
+    assert repo.stages["S6"]["payload"]["output_hash"]
+    assert repo.stages["S7"]["error_code"] == "REPORT_CLAIMS_UNVERIFIED"
+    assert "99999" not in json.dumps(repo.stages["S7"], ensure_ascii=False, default=str)
+    assert "99999" not in result["answer"]
 
 
 @pytest.mark.asyncio
@@ -404,26 +379,16 @@ async def test_stage_input_payload_survives_finish_for_structured_snapshot():
 
 
 @pytest.mark.asyncio
-async def test_structured_financial_fields_snapshot_is_persisted_end_to_end():
-    structured = {
-        "cache_key": "report_financial_fields:17:v1", "extraction_method": "regex_table_text",
-        "field_count": 1,
-        "fields": {"revenue": {
-            "raw_value": "1708.99", "normalized_value": 170899000000.0, "unit": "亿元",
-            "period_end": "2024-12-31", "source_chunk_id": 3670, "source_document_id": 17,
-        }},
-    }
-    result, _, repo = await run_pipeline(structured_result=structured)
-    snapshot = repo.stages["S5"]["payload"]["structured_financial_fields_snapshot"]
-    assert snapshot["structured_fields_present"] is True
-    assert snapshot["report_id"] == 17
-    assert snapshot["report_year"] == 2024
-    assert snapshot["fields"][0] == {
-        "field_path": "revenue", "raw_value": "1708.99", "canonical_value": 170899000000.0,
-        "unit": "亿元", "period": "2024-12-31", "linked_evidence_ids": [3670, 17],
-    }
-    assert repo.stages["S6"]["input_payload"]["structured_financial_fields_snapshot"] == snapshot
-    assert "structured_financial_fields_snapshot" not in result
+async def test_verified_fact_catalog_is_persisted_end_to_end():
+    result, _, repo = await run_pipeline()
+    stage = repo.stages["S5"]["payload"]
+    fact = stage["verified_facts"][0]
+    assert fact["metric"] == "revenue"
+    assert fact["value"] == "170899000000.00"
+    assert fact["period_end"] == "2024-12-31"
+    assert fact["evidence"][0]["chunk_id"] == "pdf-p12"
+    assert repo.stages["S6"]["input_payload"]["fact_catalog_hash"] == stage["fact_catalog_hash"]
+    assert result["report_facts"][0]["fact_id"] == fact["fact_id"]
 
 
 @pytest.mark.asyncio

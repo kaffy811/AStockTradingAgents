@@ -242,7 +242,8 @@ async def test_process_confirm_unknown_type():
     )
 
     assert isinstance(result, ConfirmResult)
-    assert "已完成" in result.answer
+    assert result.ok is False
+    assert result.error == "UNKNOWN_ACTION"
     _no_forbidden(result.answer)
 
 

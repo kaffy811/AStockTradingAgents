@@ -1,0 +1,320 @@
+{
+  "$defs": {
+    "Horizon": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "enum": [
+            "trading_sessions",
+            "calendar_days",
+            "latest_published_close",
+            "explicit_range"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "count": {
+          "anyOf": [
+            {
+              "maximum": 7560,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Count"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End"
+        }
+      },
+      "required": [
+        "basis",
+        "count",
+        "start",
+        "end"
+      ],
+      "title": "Horizon",
+      "type": "object"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "instrument",
+            "industry",
+            "concept",
+            "market",
+            "knowledge"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "label"
+      ],
+      "title": "Target",
+      "type": "object"
+    },
+    "Task": {
+      "additionalProperties": false,
+      "properties": {
+        "task_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "intent": {
+          "enum": [
+            "KNOWLEDGE",
+            "MARKET",
+            "INDUSTRY",
+            "STOCK_DIAGNOSIS",
+            "RANKING_QUERY",
+            "PLAN_SIMULATION"
+          ],
+          "title": "Intent",
+          "type": "string"
+        },
+        "subtype": {
+          "enum": [
+            "definition",
+            "rule",
+            "support",
+            "news",
+            "quote",
+            "overview",
+            "rank",
+            "screen_preview",
+            "simulate"
+          ],
+          "title": "Subtype",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/Target"
+          },
+          "maxItems": 4,
+          "title": "Targets",
+          "type": "array"
+        },
+        "horizon": {
+          "$ref": "#/$defs/Horizon"
+        },
+        "metric_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Metric Id"
+        },
+        "top_k": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Top K"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Direction"
+        },
+        "required_capabilities": {
+          "items": {
+            "enum": [
+              "knowledge",
+              "quotes",
+              "daily_factors",
+              "official_events",
+              "media_mentions",
+              "industry_ranking",
+              "stock_ranking",
+              "screen_preview",
+              "plan_simulation",
+              "financial_factors",
+              "report_qa",
+              "full_report",
+              "backtest_win_rate"
+            ],
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Required Capabilities",
+          "type": "array"
+        }
+      },
+      "required": [
+        "task_id",
+        "intent",
+        "subtype",
+        "targets",
+        "horizon",
+        "metric_id",
+        "top_k",
+        "direction",
+        "required_capabilities"
+      ],
+      "title": "Task",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "intent_plan.v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "execute",
+        "clarification_needed",
+        "safe_response",
+        "out_of_scope"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "tasks": {
+      "items": {
+        "$ref": "#/$defs/Task"
+      },
+      "maxItems": 6,
+      "title": "Tasks",
+      "type": "array"
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/Target"
+      },
+      "maxItems": 8,
+      "title": "Candidates",
+      "type": "array"
+    },
+    "active_symbol": {
+      "anyOf": [
+        {
+          "pattern": "^CN/(SSE|SZSE|BSE)/[0-9]{6}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Active Symbol"
+    },
+    "active_scope": {
+      "enum": [
+        "instrument",
+        "industry",
+        "concept",
+        "market",
+        "knowledge",
+        "none"
+      ],
+      "title": "Active Scope",
+      "type": "string"
+    },
+    "context_revision": {
+      "minimum": 0,
+      "title": "Context Revision",
+      "type": "integer"
+    },
+    "decision_basis": {
+      "enum": [
+        "master_exact",
+        "verified_alias",
+        "explicit_reference",
+        "rule",
+        "classifier",
+        "unresolved"
+      ],
+      "title": "Decision Basis",
+      "type": "string"
+    },
+    "reason_codes": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+        "type": "string"
+      },
+      "maxItems": 12,
+      "title": "Reason Codes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "decision",
+    "tasks",
+    "candidates",
+    "active_symbol",
+    "active_scope",
+    "context_revision",
+    "decision_basis",
+    "reason_codes"
+  ],
+  "title": "RoutePlan",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

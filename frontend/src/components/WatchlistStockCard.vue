@@ -1,123 +1,91 @@
 <template>
-  <div
-    class="wsc-card card"
-    :class="{ 'wsc-card--selected': selected && bulkMode }"
-    @click="bulkMode ? emit('toggle-select') : undefined"
+  <article
+    class="wsc-row" :class="{ 'wsc-row--bulk': bulkMode, 'wsc-row--selected': selected && bulkMode }"
+    @click="bulkMode && emit('toggle-select')"
   >
-
-    <!-- ── Top row: checkbox (bulk) + identity + quote ────────────────────────── -->
-    <div class="wsc-top">
-
-      <!-- Bulk checkbox -->
-      <div v-if="bulkMode" class="wsc-checkbox-wrap">
-        <span :class="['wsc-checkbox', selected ? 'wsc-checkbox--on' : 'wsc-checkbox--off']">
-          {{ selected ? '☑' : '☐' }}
-        </span>
-      </div>
-
-      <!-- Identity -->
+    <div class="wsc-main">
+      <input
+        v-if="bulkMode"
+        type="checkbox" class="wsc-checkbox" :checked="selected"
+        :aria-label="item.name || item.symbol" @click.stop @change="emit('toggle-select')"
+      />
       <div class="wsc-identity">
-        <div class="wsc-name-row">
-          <h3 class="wsc-name">{{ item.name || item.symbol }}</h3>
-          <span class="wsc-market-badge">{{ item.market }}</span>
-          <span class="wsc-symbol">{{ item.symbol }}</span>
-        </div>
+        <h3 class="wsc-name">
+          <button v-if="!bulkMode" type="button" class="wsc-stock-link" @click="emit('detail')">
+            {{ item.name || item.symbol }}
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="m6 4 4 4-4 4" />
+            </svg>
+          </button>
+          <span v-else>{{ item.name || item.symbol }}</span>
+        </h3>
         <div class="wsc-meta">
-          <span v-if="industryLabel" class="wsc-industry">{{ industryLabel }}</span>
+          <span class="wsc-symbol">{{ item.symbol }}</span>
+          <span v-if="item.market !== 'CN'">{{ item.market }}</span>
+          <span v-if="item.industry_name" class="wsc-industry">{{ item.industry_name }}</span>
         </div>
       </div>
 
-      <!-- Quote -->
       <div class="wsc-quote">
         <template v-if="item.quote_status !== 'failed' && item.latest_price != null">
-          <span v-if="item.quote_stale" class="wsc-unavail" :title="item.quote_message">过期缓存 · {{ item.quote_provider }}</span>
-          <span class="wsc-price">{{ fmtPrice(item.latest_price) }}</span>
+          <span class="wsc-price">{{ formatPrice(item.latest_price) }}</span>
           <span v-if="item.change_pct != null" :class="['wsc-chg', changePctClass(item.change_pct)]">
-            {{ fmtChangePct(item.change_pct) }}
+            {{ item.change_pct === 0 ? t('market_home_flat') : formatChangePct(item.change_pct) }}
           </span>
         </template>
-        <span v-else-if="item.quote_status === 'failed'" class="wsc-unavail">{{ t('wl_card_quote_fail') }}</span>
-        <span v-else class="wsc-unavail">—</span>
+        <span v-else class="wsc-unavail">{{ t('wl_card_quote_fail') }}</span>
       </div>
 
-    </div>
-
-    <!-- ── Latest report ──────────────────────────────────────────────────────── -->
-    <div class="wsc-report">
-      <template v-if="item.latest_report">
-        <span class="wsc-report-time">{{ t('wl_card_recent') }}{{ formatTime(item.latest_report.created_at) }}</span>
-        <span v-if="item.latest_report.analysis_scope" class="wsc-report-scope">
-          {{ scopeLabel(item.latest_report.analysis_scope) }}
-        </span>
-        <span v-if="item.latest_report.warnings?.length" class="wsc-warn">
-          ⚠ {{ t('wl_card_warnings', { n: item.latest_report.warnings.length }) }}
-        </span>
-      </template>
-      <span v-else class="wsc-no-report">{{ t('wl_card_no_report') }}</span>
-    </div>
-
-    <!-- ── Note ───────────────────────────────────────────────────────────────── -->
-    <div class="wsc-note-wrap">
-      <template v-if="!isEditingNote">
-        <div
-          class="wsc-note"
-          :class="{ 'wsc-note--clickable': !bulkMode }"
-          @click.stop="!bulkMode && emit('edit-note')"
-        >
-          <span v-if="item.note">{{ item.note }}</span>
-          <span v-else class="wsc-note-placeholder">{{ t('wl_card_note_placeholder') }}</span>
+      <details v-if="!bulkMode" class="wsc-menu" @keydown.esc.stop="$event.currentTarget.open = false; $event.currentTarget.querySelector('summary').focus()">
+        <summary class="wsc-more" :aria-label="t('wl_row_actions', { name: item.name || item.symbol })">
+          <svg viewBox="0 0 20 20" width="19" height="19" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="10" r="1.4" /><circle cx="10" cy="10" r="1.4" /><circle cx="15" cy="10" r="1.4" />
+          </svg>
+        </summary>
+        <div class="wsc-menu-panel">
+          <button type="button" @click="runAction($event, 'analyze')">{{ item.latest_report ? t('wl_card_reanalyze') : t('wl_card_analyze') }}</button>
+          <button type="button" @click="runAction($event, 'history')">{{ t('wl_card_history') }}</button>
+          <button type="button" @click="runAction($event, 'edit-note')">{{ t(item.note ? 'wl_edit_note' : 'wl_card_note_placeholder') }}</button>
+          <button type="button" class="wsc-remove" @click="runAction($event, 'delete')">{{ t('wl_card_delete') }}</button>
         </div>
-      </template>
-      <template v-else>
-        <div class="wsc-note-edit" @click.stop>
-          <textarea
-            ref="textareaRef"
-            :value="editNoteValue"
-            class="wsc-textarea"
-            rows="2"
-            :disabled="isSavingNote"
-            :placeholder="t('wl_card_note_hint')"
-            @input="emit('update:editNoteValue', $event.target.value)"
-            @keydown="onNoteKeydown"
-            @blur="emit('save-note')"
-          />
-          <span v-if="isSavingNote" class="spinner spinner--sm" />
-        </div>
-        <div v-if="noteError" class="wsc-note-error">{{ noteError }}</div>
-      </template>
+      </details>
     </div>
 
-    <!-- ── Actions (hidden in bulk mode) ─────────────────────────────────────── -->
-    <div v-if="!bulkMode" class="wsc-actions" @click.stop>
-      <button class="btn btn-primary btn-sm wsc-btn" @click="emit('detail')">
-        {{ t('wl_card_detail') }}
-      </button>
-      <button class="btn btn-secondary btn-sm wsc-btn" @click="emit('analyze')">
-        {{ item.latest_report ? t('wl_card_reanalyze') : t('wl_card_analyze') }}
-      </button>
-      <button
-        v-if="item.latest_report"
-        class="btn btn-secondary btn-sm wsc-btn"
-        @click="emit('history')"
-      >
-        {{ t('wl_card_recent_rpt') }}
-      </button>
-      <button class="btn btn-secondary btn-sm wsc-btn" @click="emit('history')">
-        {{ t('wl_card_history') }}
-      </button>
-      <button class="btn btn-sm btn-danger wsc-btn" @click="emit('delete')">
-        {{ t('wl_card_delete') }}
-      </button>
+    <div class="wsc-context">
+      <QuoteTiming :quote="item" />
+      <div v-if="item.latest_report" class="wsc-report">
+        <span>{{ t('wl_card_recent') }}{{ formatTime(item.latest_report.created_at) }}</span>
+        <span v-if="item.latest_report.analysis_scope" class="wsc-report-scope">{{ scopeLabel(item.latest_report.analysis_scope) }}</span>
+        <span v-if="item.latest_report.warnings?.length" class="wsc-warn">{{ t('wl_card_warnings', { n: item.latest_report.warnings.length }) }}</span>
+      </div>
+      <div v-if="isEditingNote" class="wsc-note-wrap" @click.stop>
+        <textarea
+          ref="textareaRef"
+          :value="editNoteValue"
+          class="wsc-textarea"
+          rows="2"
+          :disabled="isSavingNote"
+          :placeholder="t('wl_card_note_hint')"
+          :aria-label="t('wl_edit_note')"
+          @input="emit('update:editNoteValue', $event.target.value)"
+          @keydown="onNoteKeydown"
+          @blur="emit('save-note')"
+        />
+        <span v-if="isSavingNote" class="spinner spinner--sm" />
+        <p v-if="noteError" class="wsc-note-error" role="alert">{{ noteError }}</p>
+      </div>
+      <button v-else-if="item.note && !bulkMode" type="button" class="wsc-note" @click="emit('edit-note')">{{ item.note }}</button>
+      <p v-else-if="item.note" class="wsc-note">{{ item.note }}</p>
     </div>
-
-  </div>
+  </article>
 </template>
 
 <script setup>
-import { ref, watch, nextTick, computed } from 'vue'
+import { ref, watch, nextTick } from 'vue'
 import { formatPrice, formatChangePct, changePctClass } from '../utils/marketFormat.js'
 import { formatTime } from '../utils/warningMap.js'
 import { useI18n } from '../utils/i18n.js'
+import QuoteTiming from './QuoteTiming.vue'
 
 const { t } = useI18n()
 
@@ -163,12 +131,10 @@ function scopeLabel(s) {
   return (map[s] || (() => s || ''))()
 }
 
-// ── Industry fallback ─────────────────────────────────────────────────────────
-const industryLabel = computed(() => props.item.industry_name || '')
-
-// ── Formatters ────────────────────────────────────────────────────────────────
-function fmtPrice(v) { return formatPrice(v) }
-function fmtChangePct(v) { return formatChangePct(v) }
+function runAction(event, action) {
+  event.currentTarget.closest('details').open = false
+  emit(action)
+}
 
 // ── Note keydown ──────────────────────────────────────────────────────────────
 function onNoteKeydown(event) {
@@ -182,254 +148,121 @@ function onNoteKeydown(event) {
 </script>
 
 <style scoped>
-.wsc-card {
-  padding: 14px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  cursor: default;
-  transition: box-shadow 0.15s;
-}
-
-.wsc-card--selected {
-  box-shadow: 0 0 0 2px var(--accent);
+.wsc-row { position: relative; min-width: 0; padding: 10px 12px 12px; border-radius: 12px; }
+.wsc-row + .wsc-row::before { content: ''; position: absolute; inset: 0 12px auto; border-top: 1px solid var(--border); }
+.wsc-row:hover, .wsc-row:focus-within { background: color-mix(in srgb, #4689ff 4%, var(--surface)); }
+.wsc-row--bulk { cursor: pointer; }
+.wsc-row--selected { background: var(--status-info-bg); }
+.wsc-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px 13px; }
+.wsc-identity { grid-column: 2; min-width: 0; }
+.wsc-checkbox { grid-column: 1; width: 19px; height: 19px; accent-color: var(--accent); cursor: pointer; }
+.wsc-name { color: var(--text); font-size: 16px; font-weight: 690; line-height: 1.3; overflow-wrap: anywhere; }
+.wsc-stock-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 29px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
-
-/* ── Top row ── */
-.wsc-top {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-/* ── Checkbox ── */
-.wsc-checkbox-wrap {
-  flex-shrink: 0;
-  padding-top: 2px;
-}
-
-.wsc-checkbox {
-  font-size: 18px;
-  cursor: pointer;
-  color: var(--muted);
-}
-
-.wsc-checkbox--on { color: var(--accent); }
-
-/* ── Identity ── */
-.wsc-identity {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.wsc-name-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-
-.wsc-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-  margin: 0;
-  line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 160px;
-}
-
-.wsc-market-badge {
-  background: var(--status-info-bg);
-  color: var(--accent);
-  border-radius: 4px;
-  padding: 1px 6px;
-  font-size: 10px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.wsc-symbol {
-  font-family: monospace;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.wsc-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-
-.wsc-industry {
-  font-size: 11px;
-  color: var(--accent);
-  background: var(--status-info-bg);
-  border-radius: 4px;
-  padding: 1px 6px;
-  white-space: nowrap;
-}
-
-/* ── Quote ── */
-.wsc-quote {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.wsc-price {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text);
-  font-family: monospace;
-}
-
-.wsc-chg {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.wsc-chg.up   { color: var(--danger);  }
-.wsc-chg.down { color: var(--success); }
-
-.wsc-unavail {
-  font-size: 11px;
-  color: var(--muted);
-  font-style: italic;
-}
-
-/* ── Report row ── */
-.wsc-report {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 11px;
-}
-
-.wsc-report-time { color: var(--muted); }
-.wsc-report-scope {
-  color: var(--accent);
-  background: var(--status-info-bg);
-  border-radius: 3px;
-  padding: 1px 5px;
-}
+.wsc-stock-link svg { flex-shrink: 0; color: var(--accent); }
+.wsc-stock-link:hover { color: var(--accent); }
+.wsc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; color: var(--muted); font-size: 12px; }
+.wsc-symbol, .wsc-quote { font-variant-numeric: tabular-nums; }
+.wsc-industry { padding: 1px 7px; border-radius: 999px; background: var(--surface2); }
+.wsc-quote { grid-column: 3; display: flex; align-items: center; justify-content: flex-end; gap: 12px; text-align: right; }
+.wsc-price { font-size: 19px; font-weight: 690; line-height: 1.2; }
+.wsc-chg { min-width: 68px; padding: 4px 8px; border-radius: 999px; background: var(--surface2); font-size: 12px; font-weight: 650; text-align: center; white-space: nowrap; }
+.wsc-chg.up { color: var(--danger); background: var(--status-up-bg); }
+.wsc-chg.down { color: var(--success); background: var(--status-down-bg); }
+.wsc-unavail { color: var(--muted); font-size: 12px; }
+.wsc-context { display: grid; gap: 4px; min-width: 0; padding: 4px 0 0 13px; }
+.wsc-row--selected .wsc-context { padding-left: 32px; }
+.wsc-report { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; color: var(--muted); }
+.wsc-report-scope { color: var(--accent); }
 .wsc-warn { color: var(--warn); }
-.wsc-no-report { color: var(--muted); font-style: italic; }
-
-/* ── Note ── */
 .wsc-note-wrap { min-width: 0; }
-
 .wsc-note {
-  font-size: 12px;
-  color: var(--muted);
+  justify-self: start;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border-radius: 4px;
-  padding: 2px 4px;
-  margin-left: -4px;
-}
-
-.wsc-note--clickable {
-  cursor: text;
-  transition: background 0.15s;
-}
-
-.wsc-note--clickable:hover { background: var(--surface2); }
-
-.wsc-note-placeholder {
-  font-style: italic;
-  opacity: 0.6;
-}
-
-.wsc-note-edit {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-}
-
-.wsc-textarea {
-  flex: 1;
-  min-width: 0;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
   background: var(--surface2);
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  color: var(--text);
+  color: var(--muted);
+  font: inherit;
   font-size: 12px;
-  padding: 4px 8px;
-  resize: none;
-  outline: none;
-  line-height: 1.5;
-  font-family: inherit;
+  text-align: left;
 }
-
-.wsc-textarea:focus { box-shadow: 0 0 0 2px var(--status-info-ring); }
-.wsc-textarea:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.wsc-note-error {
-  font-size: 11px;
-  color: var(--danger);
-  margin-top: 3px;
+button.wsc-note { cursor: pointer; }
+.wsc-textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
 }
-
-/* ── Actions ── */
-.wsc-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 2px;
+.wsc-note-error { color: var(--danger); font-size: 12px; }
+.wsc-menu { grid-column: 4; position: relative; }
+.wsc-more {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
 }
-
-.wsc-btn { white-space: nowrap; }
-
-.btn-primary {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
+.wsc-more::-webkit-details-marker { display: none; }
+.wsc-more:hover, .wsc-menu[open] .wsc-more { background: var(--surface2); color: var(--text); }
+.wsc-menu-panel {
+  position: absolute;
+  z-index: 4;
+  inset: calc(100% + 4px) 0 auto auto;
+  display: grid;
+  min-width: max-content;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 9px 24px #13284b26;
 }
-
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-primary);
+.wsc-menu-panel button {
+  min-height: 40px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-
-.btn-danger {
-  background: var(--status-up-bg);
-  color: var(--danger);
-  border: 1px solid var(--status-up-ring);
+.wsc-menu-panel button:hover { background: var(--surface2); }
+.wsc-menu-panel .wsc-remove { color: var(--danger); }
+.wsc-stock-link:focus-visible, .wsc-more:focus-visible, .wsc-menu-panel button:focus-visible, .wsc-note:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
-
-.btn-danger:hover:not(:disabled) { background: var(--status-up-ring); }
-
-.spinner--sm {
-  width: 12px;
-  height: 12px;
-  border-width: 2px;
-  margin-top: 4px;
-  flex-shrink: 0;
-}
-
-/* ── Mobile ── */
-@media (max-width: 480px) {
-  .wsc-card { padding: 12px 14px; }
-
-  .wsc-name { max-width: 120px; }
-
-  .wsc-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-
-  .wsc-btn {
-    width: 100%;
-    text-align: center;
-    justify-content: center;
-  }
+@media (max-width: 540px) {
+  .wsc-row { padding: 9px 9px 11px; }
+  .wsc-main { gap: 6px; }
+  .wsc-stock-link { min-height: 32px; }
+  .wsc-context { padding-left: 6px; }
+  .wsc-quote { flex-direction: column; align-items: flex-end; gap: 3px; }
+  .wsc-price { font-size: 17px; }
+  .wsc-chg { min-width: 0; padding: 2px 7px; }
 }
 </style>

@@ -26,7 +26,7 @@
 
     <!-- Empty -->
     <EmptyState
-      v-else-if="industries.length === 0"
+      v-else-if="uniqueRows.length === 0"
       icon="📊"
       :title="t('ind_heat_empty')"
       :compact="true"
@@ -35,7 +35,7 @@
     <!-- Grid -->
     <div v-else class="ihoc-grid">
       <button
-        v-for="ind in industries"
+        v-for="ind in uniqueRows"
         :key="ind.industry_code"
         :class="['ihoc-tile', ind.industry_code === selectedCode ? 'ihoc-tile--selected' : '']"
         :style="tileStyle(ind)"
@@ -50,7 +50,7 @@
     </div>
 
     <!-- Data note -->
-    <p v-if="!loading && !error && industries.length > 0" class="ihoc-note">
+    <p v-if="!loading && !error && uniqueRows.length > 0" class="ihoc-note">
       {{ t('ind_heat_note') }}
     </p>
   </div>
@@ -60,6 +60,7 @@
 import { computed } from 'vue'
 import EmptyState from './EmptyState.vue'
 import { useI18n } from '../utils/i18n.js'
+import { uniqueIndustries } from '../utils/industries.js'
 
 const { t } = useI18n()
 
@@ -71,10 +72,11 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['select', 'retry'])
+const uniqueRows = computed(() => uniqueIndustries(props.industries))
 
 // Compute the max hot_score in the list to normalize color intensity
 const maxScore = computed(() => {
-  const scores = props.industries.map(i => Number(i.hot_score)).filter(v => !isNaN(v) && v > 0)
+  const scores = uniqueRows.value.map(i => Number(i.hot_score)).filter(v => !isNaN(v) && v > 0)
   return scores.length ? Math.max(...scores) : 0
 })
 

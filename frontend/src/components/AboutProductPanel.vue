@@ -19,7 +19,7 @@
         <div class="about-section">
           <h4 class="about-sub-heading">核心能力</h4>
           <ul class="about-list">
-            <li>A 股与港股搜索与身份确认</li>
+            <li>A 股搜索与身份确认</li>
             <li>技术图表与均线指标分析</li>
             <li>行业热门股发现（申万一级）</li>
             <li>基本面、同行对比与新闻信息整合</li>
@@ -33,10 +33,8 @@
           <h4 class="about-sub-heading">数据边界</h4>
           <ul class="about-list">
             <li>A 股行业分类基于申万行业体系</li>
-            <li>港股行业与同行覆盖仍在扩展中</li>
             <li>新闻数据受数据源与时间窗口影响</li>
             <li>行情数据有缓存机制，非实时推送</li>
-            <li>港股基本面字段覆盖有限</li>
           </ul>
         </div>
       </div>

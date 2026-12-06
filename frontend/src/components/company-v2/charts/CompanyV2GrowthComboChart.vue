@@ -6,6 +6,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../../utils/englishPresentation.js'
+
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { sortedRows, extractXLabels, classifyRowsPeriod } from '../../../utils/companyV2PeriodClassifier.js'
 
@@ -43,7 +45,7 @@ function render() {
   const netProfit = sorted.map(r => _fmt(r.net_profit ?? r.net_profit_parent))
   const npYoy = sorted.map(r => _pct(r.net_profit_yoy))
   const parentNpYoy = sorted.map(r => _pct(r.net_profit_parent_yoy ?? r.parent_net_profit_yoy))
-  ec.setOption({
+  setLocalizedChartOption(ec, {
     tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
     legend: { data: ['主营收入(亿)', '净利润(亿)', '净利同比%', '归母净利同比%'], top: 0, textStyle: { fontSize: 11 } },
     grid: { left: 55, right: 55, top: 35, bottom: 50 },

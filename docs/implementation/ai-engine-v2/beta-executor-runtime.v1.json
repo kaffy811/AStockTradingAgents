@@ -1,0 +1,18 @@
+{
+  "kind": "beta_executor_runtime.v1",
+  "platform": "linux/amd64",
+  "python_version": "3.12.16",
+  "image_id": "sha256:00880267e6ea54782023eb48c79ce931c85f428d33a472066034c15081a6bf85",
+  "third_party_versions": {
+    "asyncpg": "0.31.0",
+    "httpx": "0.28.1",
+    "SQLAlchemy": "2.0.49",
+    "fastapi": "0.136.1",
+    "pydantic": "2.13.4"
+  },
+  "timezone": "Asia/Shanghai",
+  "application_import_scope": "only frozen package backend/app; no host repository fallback",
+  "supported_budget_path": "finite Beta task: run_id and retry_of are NULL; industry-run path is excluded",
+  "production_image_approved": false,
+  "model_calls_authorized": false
+}

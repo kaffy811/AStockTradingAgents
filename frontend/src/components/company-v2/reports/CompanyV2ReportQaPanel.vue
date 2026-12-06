@@ -1,13 +1,13 @@
 <template>
-  <div class="cv2-report-qa" data-testid="report-qa-panel">
+  <div v-if="REPORT_QA_UI_ENABLED" class="cv2-report-qa" data-testid="report-qa-panel">
     <div class="cv2-report-qa-head">
-      <span class="cv2-report-qa-title">Report QA</span>
+      <span class="cv2-report-qa-title">财报关键词定位</span>
       <CompanyV2ReportRagStatus :status="ragStatus.status" :chunk-count="ragStatus.chunk_count || 0" />
     </div>
 
     <label class="cv2-report-qa-selector">
       <span>报告</span>
-      <select v-model="selectedReportId" data-testid="report-rag-selector" @change="handleReportSwitch">
+      <select v-model="selectedReportId" :disabled="indexing || querying" data-testid="report-rag-selector" @change="handleReportSwitch">
         <option
           v-for="item in selectableReports"
           :key="item.id || item.report_id"
@@ -26,7 +26,7 @@
         data-testid="report-rag-index-btn"
         @click="buildIndex"
       >
-        {{ indexing ? '索引中' : '建立报告问答索引' }}
+        {{ indexing ? '正在准备财报…' : '准备原文检索' }}
       </button>
       <span v-if="statusMessage" class="cv2-report-qa-note">{{ statusMessage }}</span>
     </div>
@@ -54,11 +54,11 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { REPORT_QA_UI_ENABLED } from '../../../utils/researchCapabilities.js'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import {
   getCompanyV2ReportRagStatus,
-  getCompanyV2ReportRagJob,
-  indexCompanyV2ReportRag,
+  prepareCompanyV2Report,
   queryCompanyV2ReportRag,
 } from '../../../api/companyV2.js'
 import CompanyV2ReportCitationList from './CompanyV2ReportCitationList.vue'
@@ -75,10 +75,10 @@ const ragStatus = ref({ status: 'pending', chunk_count: 0 })
 const question = ref('')
 const answer = ref(null)
 const indexing = ref(false)
+let preparationRequest
 const querying = ref(false)
 const errorMessage = ref('')
 const selectedReportId = ref(String(props.report.id || props.report.report_id || ''))
-const activeJobId = ref('')
 
 const selectableReports = computed(() => {
   const rows = props.reports?.length ? props.reports : [props.report]
@@ -88,14 +88,15 @@ const selectedReport = computed(() => selectableReports.value.find(item => Strin
 const reportId = computed(() => selectedReport.value.id || selectedReport.value.report_id)
 const canQuery = computed(() => ['indexed', 'partial'].includes(ragStatus.value.status))
 const statusMessage = computed(() => {
-  if (ragStatus.value.status === 'pending') return '索引不会自动建立。'
-  if (ragStatus.value.status === 'failed') return ragStatus.value.last_error || '索引失败。'
+  if (ragStatus.value.status === 'pending') return '点击后下载官方原文并准备问答。'
+  if (ragStatus.value.status === 'failed') return ragStatus.value.last_error || '原文检索准备失败。'
   if (ragStatus.value.status === 'stale') return ragStatus.value.stale_reason || '索引已过期。'
-  if (ragStatus.value.status === 'indexed') return ragStatus.value.embedding_model || ''
+  if (ragStatus.value.status === 'indexed') return '按关键词返回原文片段；财务数值请在下方“问财报”核验。'
   return ''
 })
 
 async function refreshStatus() {
+  if (!REPORT_QA_UI_ENABLED) return
   if (!reportId.value) return
   try {
     ragStatus.value = await getCompanyV2ReportRagStatus(props.market, props.symbol, reportId.value)
@@ -116,52 +117,45 @@ function reportTypeLabel(type) {
 }
 
 async function handleReportSwitch() {
+  if (!REPORT_QA_UI_ENABLED) return
   answer.value = null
   question.value = ''
   errorMessage.value = ''
-  activeJobId.value = ''
   ragStatus.value = { status: 'pending', chunk_count: 0 }
   await refreshStatus()
 }
 
-async function refreshJobOnce() {
-  if (!activeJobId.value || !reportId.value) return
-  const job = await getCompanyV2ReportRagJob(props.market, props.symbol, reportId.value, activeJobId.value)
-  if (job.status === 'succeeded') {
-    await refreshStatus()
-  } else if (job.status === 'failed') {
-    ragStatus.value = { ...ragStatus.value, status: 'failed', last_error: job.last_error }
-    errorMessage.value = job.last_error || '索引失败'
-  } else {
-    ragStatus.value = { ...ragStatus.value, status: 'indexing' }
-  }
-}
-
 async function buildIndex() {
+  if (!REPORT_QA_UI_ENABLED) return
   if (!reportId.value) return
   indexing.value = true
   errorMessage.value = ''
   answer.value = null
+  const controller = new AbortController()
+  preparationRequest = controller
+  const timeout = setTimeout(() => controller.abort(), 110000)
   try {
-    const result = await indexCompanyV2ReportRag(props.market, props.symbol, reportId.value)
-    activeJobId.value = result.job_id || ''
+    const result = await prepareCompanyV2Report(props.market, props.symbol, reportId.value, { signal: controller.signal })
     ragStatus.value = {
-      status: ['queued', 'running'].includes(result.status) ? 'indexing' : result.status,
+      status: result.status === 'ready' ? 'indexed' : result.status,
       chunk_count: result.chunk_count,
       embedding_model: result.embedding_model,
       last_error: result.message,
     }
-    await refreshJobOnce()
+    await refreshStatus()
   } catch (error) {
     const data = error.data || {}
     ragStatus.value = { ...ragStatus.value, status: 'failed', last_error: data.message || error.message }
     errorMessage.value = data.message || error.message || '索引失败'
   } finally {
+    clearTimeout(timeout)
+    preparationRequest = null
     indexing.value = false
   }
 }
 
 async function submitQuestion() {
+  if (!REPORT_QA_UI_ENABLED) return
   if (!reportId.value || !question.value.trim()) return
   querying.value = true
   errorMessage.value = ''
@@ -180,6 +174,7 @@ async function submitQuestion() {
 }
 
 onMounted(refreshStatus)
+onBeforeUnmount(() => preparationRequest?.abort())
 </script>
 
 <style scoped>

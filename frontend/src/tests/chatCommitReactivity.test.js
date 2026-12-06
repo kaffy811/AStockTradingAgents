@@ -228,7 +228,8 @@ describe('tool trace events', () => {
     commitAssistantMessage(messages, live2)
 
     expect(messages.value[0].toolTrace[0].status).toBe('success')
-    expect(messages.value[0].toolTrace[0].summary).toBe('当前价 1212.1')
+    expect(messages.value[0].toolTrace[0].summary).toBe('完成')
+    expect(JSON.stringify(messages.value[0].toolTrace)).not.toContain('1212.1')
   })
 })
 

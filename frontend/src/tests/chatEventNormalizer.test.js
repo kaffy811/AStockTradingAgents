@@ -52,7 +52,7 @@ describe('tool_call_result', () => {
     expect(result.type).toBe('ui_tool_done')
     expect(result.stepKey).toBe('tool:stock_kline')
     expect(result.status).toBe('success')
-    expect(result.summary).toBe('获取 60 日 K 线数据成功')
+    expect(result.summary).toBe('完成')
   })
 
   it('maps failure result correctly', () => {

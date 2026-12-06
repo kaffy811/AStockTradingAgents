@@ -111,7 +111,6 @@ const scores = computed(() => {
     fund = 0
   } else {
     if (agentStatus('fundamental') === 'warning') fund -= 10
-    if (market === 'HK') fund -= 15
     const allText = fundText + ' ' + report
     if (textHas(allText, '字段缺失', '当前数据源未返回', '估值字段缺失', 'valuation fields are missing')) fund -= 20
     if (textHas(allText, 'PE', 'PB', 'PS', '市值', '股息率') &&
@@ -129,7 +128,6 @@ const scores = computed(() => {
     if (warnHas('peer comparison is unavailable')) {
       peer = 30
     } else {
-      if (market === 'HK') peer = Math.max(40, peer - 20)
       if (textHas(peerText, '样本有限', '不代表完整行业覆盖', '手动映射', '手动配置', 'PEER_MAP')) peer -= 15
       if (textHas(peerText, '暂无同行', '未配置同行', 'peers=[]')) peer = Math.min(peer, 30)
     }
@@ -215,16 +213,14 @@ const descriptions = computed(() => {
   let fundDesc = ''
   if (['failed', 'timeout'].includes(agentStatus('fundamental'))) fundDesc = '基本面分析未完成，原始财务数据是否可用需另行确认。'
   else if (s.fundamental === 0) fundDesc = '本次无可用基本面报告。'
-  else if (s.fundamental < 50)  fundDesc = `多项估值与盈利字段缺失${market === 'HK' ? '（港股基本面覆盖有限）' : ''}，当前基本面分析覆盖有限。`
-  else if (s.fundamental < 70)  fundDesc = `部分字段缺失（如 PE/PB 等估值指标）${market === 'HK' ? '，港股基本面覆盖有限' : ''}，判断时请结合数据局限说明。`
+  else if (s.fundamental < 50)  fundDesc = `多项估值与盈利字段缺失，当前基本面分析覆盖有限。`
+  else if (s.fundamental < 70)  fundDesc = `部分字段缺失（如 PE/PB 等估值指标），判断时请结合数据局限说明。`
   else                           fundDesc = '基本面字段基本可用，可支撑常规分析。'
 
   let peerDesc = ''
   if (['failed', 'timeout'].includes(agentStatus('peer_comparison'))) peerDesc = '同行对比分析未完成，不能据此判断同行数据缺失。'
   else if (s.peer === 0) peerDesc = '本次无可用同行对比报告。'
-  else if (s.peer <= 30)    peerDesc = market === 'HK'
-      ? '港股暂不使用申万行业体系，同行与行业热门股数据可能缺失，行业对比覆盖有限。'
-      : '暂无同行样本，当前不支持横向行业对比。'
+  else if (s.peer <= 30)    peerDesc = '暂无同行样本，当前不支持横向行业对比。'
   else if (s.peer < 60)     peerDesc = '同行样本数量有限，来自手动配置，不代表完整行业覆盖。横向对比仅供参考。'
   else                       peerDesc = '同行样本可用，横向对比结果仅供参考（样本基于热门股或手动配置）。'
 
@@ -232,9 +228,7 @@ const descriptions = computed(() => {
   if (s.news === 0)        newsDesc = ['failed', 'timeout'].includes(agentStatus('news')) ? '新闻分析未完成，不能据此判断没有相关新闻。' : '本次无可用新闻报告。'
   else if (s.news <= 20)   newsDesc = '新闻模块异常，新闻面分析不可用。'
   else if (s.news <= 40)   newsDesc = '近 72 小时暂无相关新闻，无法形成事件驱动判断，不代表该股长期无新闻。'
-  else if (s.news < 70)    newsDesc = market === 'HK'
-      ? '新闻通过关键词搜索获取，相关性需谨慎判断。'
-      : '新闻数据可用，请结合其他维度综合判断。'
+  else if (s.news < 70)    newsDesc = '新闻数据可用，请结合其他维度综合判断。'
   else                      newsDesc = '新闻数据可用，请结合其他维度综合判断。'
 
   return {

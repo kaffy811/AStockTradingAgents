@@ -5,6 +5,7 @@ import math
 import re
 from difflib import SequenceMatcher
 from typing import Any
+from app.agents.bilingual_query import routing_query
 
 from app.services.company_v2_report_embedding_service import (
     cosine_similarity,
@@ -22,6 +23,8 @@ MAX_TOP_K = 12
 
 
 def _keyword_score(query: str, text: str) -> float:
+    normalized = routing_query(query)
+    query = f"{query}\n{normalized}" if normalized != query else query
     q_terms = set(extract_retrieval_terms(query))
     if not q_terms:
         return 0.0
@@ -36,6 +39,7 @@ def _keyword_score(query: str, text: str) -> float:
 
 
 def _metric_page_boost(query: str, text: str, page_start: int) -> float:
+    query = routing_query(query)
     metric_terms = ["营业收入", "归属于上市公司股东的净利润", "经营活动产生的现金流量净额", "现金流量净额"]
     if not any(term in query for term in metric_terms):
         return 0.0
@@ -103,7 +107,8 @@ class CompanyV2ReportRagRetriever:
             return {"report_id": report_id, "query": question, "chunks": [], "retrieval_mode": "blocked", "error_code": "REPORT_YEAR_MISMATCH"}
 
         capped_top_k = max(1, min(int(top_k or DEFAULT_TOP_K), MAX_TOP_K))
-        query_vec = embed_text(question)
+        normalized = routing_query(question)
+        query_vec = embed_text(f"{question}\n{normalized}" if normalized != question else question)
         scored: list[tuple[float, dict[str, Any], str]] = []
 
         for chunk in doc.chunks:

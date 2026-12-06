@@ -14,6 +14,7 @@ from openai import (
     APITimeoutError,
     AuthenticationError,
     OpenAI,
+    AsyncOpenAI,
     RateLimitError,
 )
 
@@ -47,7 +48,7 @@ class NormalizedProviderError(RuntimeError):
     def __init__(self, record: ProviderErrorRecord) -> None:
         self.record = record
         safe_summary = (
-            "DeepSeek returned an empty response or invalid payload"
+            "LLM provider returned an empty response or invalid payload"
             if record.category == "provider_payload"
             else "LLM provider request failed"
         )
@@ -230,8 +231,7 @@ class DeepSeekClient(BaseLLMClient):
             {"type": "answer",   "content": str}   — final answer tokens
             {"type": "done"}                        — stream finished sentinel
 
-        Uses a Queue bridge so the sync OpenAI streaming loop runs in a thread
-        while the caller awaits events asynchronously.
+        The native async stream closes with its caller.
         """
         return self._stream_generator(messages, temperature=temperature, model=model)
 
@@ -259,6 +259,33 @@ class DeepSeekClient(BaseLLMClient):
             model=self._reasoner_model,
         )
 
+    def _new_async_client(self) -> AsyncOpenAI:
+        from app.core.request_deadline import remaining_seconds
+
+        return AsyncOpenAI(
+            api_key=settings.deepseek_api_key,
+            base_url=settings.deepseek_base_url,
+            timeout=remaining_seconds(getattr(settings, "pi_real_provider_timeout_seconds", 30.0)),
+            max_retries=0,
+        )
+
+    async def achat_flash(self, messages: list[dict], *, temperature: float = 0.3, model: str | None = None) -> str:
+        """Cancellable fallback; no executor thread can outlive the request."""
+        async with self._new_async_client() as client:
+            try:
+                response = await client.chat.completions.create(
+                    model=model or self._default_model, messages=messages,
+                    temperature=temperature, max_tokens=settings.deepseek_analysis_max_tokens,
+                    extra_body={"thinking": {"type": "disabled"}},
+                )
+                self._last_usage = ProviderUsageResult.from_openai_usage(response.usage)
+                content = response.choices[0].message.content
+                if not isinstance(content, str) or not content.strip():
+                    raise ProviderPayloadError("empty provider response")
+                return content
+            except Exception as exc:
+                raise _normalized_exception(exc) from exc
+
     async def _stream_generator(
         self,
         messages: list[dict],
@@ -266,54 +293,37 @@ class DeepSeekClient(BaseLLMClient):
         temperature: float | None = 0.3,
         model: str | None = None,
     ) -> AsyncGenerator[dict, None]:
-        target_model = model or self._default_model
-        queue: asyncio.Queue[dict | None] = asyncio.Queue()
-        loop = asyncio.get_running_loop()
-
-        def _run_sync_stream() -> None:
-            try:
-                # C32: reasoner model doesn't support temperature; omit when None
-                create_kwargs: dict = {
-                    "model":    target_model,
-                    "messages": messages,
-                    "stream":   True,
-                }
-                if temperature is not None:
-                    create_kwargs["temperature"] = temperature
-                    create_kwargs["extra_body"] = {"thinking": {"type": "disabled"}}
-                stream = self._client.chat.completions.create(**create_kwargs)
-                for chunk in stream:
-                    if not chunk.choices:
-                        continue
-                    delta = chunk.choices[0].delta
-
-                    # reasoning_content: only available on deepseek-reasoner models
-                    reasoning = getattr(delta, "reasoning_content", None)
-                    if isinstance(reasoning, str) and reasoning:
-                        loop.call_soon_threadsafe(queue.put_nowait, {"type": "thinking", "content": reasoning})
-
-                    content = getattr(delta, "content", None)
-                    if isinstance(content, str) and content:
-                        loop.call_soon_threadsafe(queue.put_nowait, {"type": "answer", "content": content})
-
-            except Exception as exc:
-                normalized = _normalized_exception(exc)
-                loop.call_soon_threadsafe(queue.put_nowait, {
-                    "type": "error",
-                    "content": str(normalized),
-                    "provider_error": normalized.record.to_dict(),
-                })
-            finally:
-                loop.call_soon_threadsafe(queue.put_nowait, None)  # sentinel
-
-        # Run sync stream in thread
-        task = loop.run_in_executor(None, _run_sync_stream)
-
+        """Native async SDK stream, closed on completion, cancellation and error."""
+        stream = None
         try:
-            while True:
-                item = await queue.get()
-                if item is None:
-                    break
-                yield item
-        finally:
-            await task
+            async with self._new_async_client() as client:
+                try:
+                    kwargs: dict = {
+                        "model": model or self._default_model,
+                        "messages": messages, "stream": True,
+                        "max_tokens": settings.deepseek_analysis_max_tokens,
+                    }
+                    if temperature is not None:
+                        kwargs["temperature"] = temperature
+                        kwargs["extra_body"] = {"thinking": {"type": "disabled"}}
+                    stream = await client.chat.completions.create(**kwargs)
+                    async for chunk in stream:
+                        if not chunk.choices:
+                            continue
+                        delta = chunk.choices[0].delta
+                        reasoning = getattr(delta, "reasoning_content", None)
+                        if isinstance(reasoning, str) and reasoning:
+                            yield {"type": "thinking", "content": reasoning}
+                        content = getattr(delta, "content", None)
+                        if isinstance(content, str) and content:
+                            yield {"type": "answer", "content": content}
+                finally:
+                    if stream is not None:
+                        # Closing the response releases the HTTP connection;
+                        # do not wait for a synchronous worker on cancellation.
+                        await asyncio.wait_for(stream.close(), timeout=1.0)
+        except (asyncio.CancelledError, GeneratorExit):
+            raise
+        except Exception as exc:
+            normalized = _normalized_exception(exc)
+            yield {"type": "error", "content": str(normalized), "provider_error": normalized.record.to_dict()}

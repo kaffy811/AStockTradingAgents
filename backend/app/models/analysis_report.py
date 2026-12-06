@@ -74,8 +74,8 @@ class ReportCreateRequest(BaseModel):
     @classmethod
     def validate_market(cls, v: str) -> str:
         v = v.upper()
-        if v not in {"CN", "HK"}:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{v}'")
+        if v not in {"CN"}:
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{v}'")
         return v
 
     @field_validator("symbol")

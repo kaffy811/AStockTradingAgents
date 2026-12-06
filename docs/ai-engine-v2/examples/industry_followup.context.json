@@ -1,0 +1,618 @@
+{
+  "schema_version": "evidence_context.v2",
+  "context_id": "industry_fixture",
+  "user_query": "行业呢（承接已确认的最近二十交易日表现排名）",
+  "fixture_only": true,
+  "owner_scope_hash": "synthetic_owner",
+  "request_hash": "synthetic_request",
+  "as_of": "2026-11-24T08:10:00Z",
+  "plan": {
+    "schema_version": "intent_plan.v2",
+    "decision": "execute",
+    "tasks": [
+      {
+        "task_id": "task_main",
+        "intent": "RANKING_QUERY",
+        "subtype": "rank",
+        "targets": [
+          {
+            "kind": "industry",
+            "id": "CN/SW_FIXTURE/L1/COVERED",
+            "label": "已覆盖申万一级行业样本"
+          }
+        ],
+        "horizon": {
+          "basis": "trading_sessions",
+          "count": 20,
+          "start": "2026-10-27",
+          "end": "2026-11-24"
+        },
+        "metric_id": "return_20d",
+        "top_k": 3,
+        "direction": "desc",
+        "required_capabilities": [
+          "industry_ranking"
+        ]
+      }
+    ],
+    "candidates": [],
+    "active_symbol": null,
+    "active_scope": "industry",
+    "context_revision": 2,
+    "decision_basis": "explicit_reference",
+    "reason_codes": []
+  },
+  "coverage": {
+    "eligible": 900,
+    "valid": 900,
+    "industry_target": 31,
+    "industry_valid": 9,
+    "classification_version": "fixture_sw_level_one",
+    "universe_version": "fixture_universe",
+    "calculation_method": "equal_weight_constituent_returns"
+  },
+  "enabled_capabilities": [
+    "industry_ranking"
+  ],
+  "evidence": [
+    {
+      "evidence_id": "covered",
+      "kind": "coverage",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "2d3c822d9399e7ac0eac840fa8567eb0d7a376e8235d38c96529f1c40e647697",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "close_fixture",
+      "metric_id": "industry_valid",
+      "value": "9",
+      "unit": "count",
+      "format_id": "integer",
+      "text_value": null,
+      "reason_code": null,
+      "required_capability": "industry_ranking",
+      "permitted_predicates": [
+        "coverage_limit"
+      ],
+      "display_name": "covered",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": "industry_valid",
+        "source_field": "industry_valid",
+        "source_unit": "count",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "target",
+      "kind": "coverage",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "34a04005bcaf206eec990bd9637d9fdb6725e0a0c0d4aebf003f17f4c956eb5c",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "close_fixture",
+      "metric_id": "industry_target",
+      "value": "31",
+      "unit": "count",
+      "format_id": "integer",
+      "text_value": null,
+      "reason_code": null,
+      "required_capability": "industry_ranking",
+      "permitted_predicates": [
+        "coverage_limit"
+      ],
+      "display_name": "target",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": "industry_target",
+        "source_field": "industry_target",
+        "source_unit": "count",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "method",
+      "kind": "coverage",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "5b7e6bf2dc4a32a6aa4770cd5639c2c7af890fc86c273b5c8567fe5382086bf3",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "close_fixture",
+      "metric_id": null,
+      "value": null,
+      "unit": "text",
+      "format_id": "plain_text",
+      "text_value": "同窗口等权样本表现",
+      "reason_code": null,
+      "required_capability": "industry_ranking",
+      "permitted_predicates": [
+        "ranking_method_limit"
+      ],
+      "display_name": "method",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": null,
+        "source_field": null,
+        "source_unit": "text",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "industry_a",
+      "kind": "quant_fact",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "6158ca80a4e73e6f56219edeef99f4659add6c44d6f7743ca8e64391ba8cc88b",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "close_fixture",
+      "metric_id": null,
+      "value": null,
+      "unit": "text",
+      "format_id": "plain_text",
+      "text_value": "电子",
+      "reason_code": null,
+      "required_capability": "industry_ranking",
+      "permitted_predicates": [
+        "covered_rank"
+      ],
+      "display_name": "industry_a",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": null,
+        "source_field": null,
+        "source_unit": "text",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "return_a",
+      "kind": "quant_fact",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "bd2346bc482416cfb5eeb277241b0627e4049f32290f7f8e5e31c9f71d507fe0",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "twenty_sessions_fixture",
+      "metric_id": "return_20d",
+      "value": "0.081",
+      "unit": "ratio",
+      "format_id": "percent_2",
+      "text_value": null,
+      "reason_code": null,
+      "required_capability": "industry_ranking",
+      "permitted_predicates": [
+        "covered_rank"
+      ],
+      "display_name": "return_a",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": "return_20d",
+        "source_field": "return_20d",
+        "source_unit": "ratio",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "industry_b",
+      "kind": "quant_fact",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "0fcf6cf29debe49ef8942c280d0583ed82c19b6e35d8503772d71dd3a05a8770",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "close_fixture",
+      "metric_id": null,
+      "value": null,
+      "unit": "text",
+      "format_id": "plain_text",
+      "text_value": "机械设备",
+      "reason_code": null,
+      "required_capability": "industry_ranking",
+      "permitted_predicates": [
+        "covered_rank"
+      ],
+      "display_name": "industry_b",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": null,
+        "source_field": null,
+        "source_unit": "text",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "return_b",
+      "kind": "quant_fact",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "79387eaf8e84427f6d8d78d8943febf35f902a46180824557a301df6bfdfa7f4",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "twenty_sessions_fixture",
+      "metric_id": "return_20d",
+      "value": "0.057",
+      "unit": "ratio",
+      "format_id": "percent_2",
+      "text_value": null,
+      "reason_code": null,
+      "required_capability": "industry_ranking",
+      "permitted_predicates": [
+        "covered_rank"
+      ],
+      "display_name": "return_b",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": "return_20d",
+        "source_field": "return_20d",
+        "source_unit": "ratio",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "industry_c",
+      "kind": "quant_fact",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "25714dba5a44df3024ed4599120192268b770ec76f558c1a3fec7641d9c0261a",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "close_fixture",
+      "metric_id": null,
+      "value": null,
+      "unit": "text",
+      "format_id": "plain_text",
+      "text_value": "基础化工",
+      "reason_code": null,
+      "required_capability": "industry_ranking",
+      "permitted_predicates": [
+        "covered_rank"
+      ],
+      "display_name": "industry_c",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": null,
+        "source_field": null,
+        "source_unit": "text",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    },
+    {
+      "evidence_id": "return_c",
+      "kind": "quant_fact",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "snapshot_id": "fixture_snapshot",
+      "source_id": "synthetic_not_market_data",
+      "source_entitlement": "admitted",
+      "revision": 1,
+      "source_digest": "ba52ae1df521b6992bc02d0ab8bc7f1a7c4c35101662ef1d8a8e33f57cd6df41",
+      "time": {
+        "trade_date": "2026-11-24",
+        "market_timezone": "Asia/Shanghai",
+        "event_time": "2026-11-24T07:00:00Z",
+        "source_published_at": "2026-11-24T07:30:00Z",
+        "fetched_at": "2026-11-24T07:40:00Z",
+        "available_at": "2026-11-24T07:40:00Z",
+        "published_at": "2026-11-24T08:00:00Z",
+        "validated_at": "2026-11-24T07:50:00Z"
+      },
+      "window_id": "twenty_sessions_fixture",
+      "metric_id": "return_20d",
+      "value": "0.042",
+      "unit": "ratio",
+      "format_id": "percent_2",
+      "text_value": null,
+      "reason_code": null,
+      "required_capability": "industry_ranking",
+      "permitted_predicates": [
+        "covered_rank"
+      ],
+      "display_name": "return_c",
+      "methodology": {
+        "factor_version": "fixture_quant_v1",
+        "formula_id": "return_20d",
+        "source_field": "return_20d",
+        "source_unit": "ratio",
+        "input_snapshot_ids": [
+          "fixture_raw_snapshot"
+        ],
+        "window_start": null,
+        "window_end": "2026-11-24",
+        "calendar_version": "fixture_calendar",
+        "adjustment_basis": "not_applicable",
+        "adjustment_anchor": null,
+        "sample_count": null
+      }
+    }
+  ],
+  "conflict_flag": false,
+  "counter_evidence": [],
+  "claim_contracts": [
+    {
+      "contract_id": "scope_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "kind": "limitation",
+      "predicate": "coverage_limit",
+      "allowed_evidence_refs": [
+        "covered",
+        "target"
+      ],
+      "required_evidence_refs": [
+        "covered",
+        "target"
+      ],
+      "required_placeholder_refs": [
+        "covered",
+        "target"
+      ],
+      "allowed_template_ids": [
+        "scope"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "industry_ranking"
+      ]
+    },
+    {
+      "contract_id": "rank_a_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "kind": "observation",
+      "predicate": "covered_rank",
+      "allowed_evidence_refs": [
+        "industry_a",
+        "return_a"
+      ],
+      "required_evidence_refs": [
+        "industry_a",
+        "return_a"
+      ],
+      "required_placeholder_refs": [
+        "industry_a",
+        "return_a"
+      ],
+      "allowed_template_ids": [
+        "rank_a"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "industry_ranking"
+      ]
+    },
+    {
+      "contract_id": "rank_b_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "kind": "observation",
+      "predicate": "covered_rank",
+      "allowed_evidence_refs": [
+        "industry_b",
+        "return_b"
+      ],
+      "required_evidence_refs": [
+        "industry_b",
+        "return_b"
+      ],
+      "required_placeholder_refs": [
+        "industry_b",
+        "return_b"
+      ],
+      "allowed_template_ids": [
+        "rank_b"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "industry_ranking"
+      ]
+    },
+    {
+      "contract_id": "rank_c_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "kind": "observation",
+      "predicate": "covered_rank",
+      "allowed_evidence_refs": [
+        "industry_c",
+        "return_c"
+      ],
+      "required_evidence_refs": [
+        "industry_c",
+        "return_c"
+      ],
+      "required_placeholder_refs": [
+        "industry_c",
+        "return_c"
+      ],
+      "allowed_template_ids": [
+        "rank_c"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "industry_ranking"
+      ]
+    },
+    {
+      "contract_id": "method_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SW_FIXTURE/L1/COVERED",
+      "kind": "limitation",
+      "predicate": "ranking_method_limit",
+      "allowed_evidence_refs": [
+        "method"
+      ],
+      "required_evidence_refs": [
+        "method"
+      ],
+      "required_placeholder_refs": [],
+      "allowed_template_ids": [
+        "rank_limitation"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "industry_ranking"
+      ]
+    }
+  ],
+  "allowed_action_ids": [
+    "view_evidence"
+  ],
+  "missing_reason_codes": [
+    "partial_industry_scope"
+  ],
+  "counter_search_status": "searched_no_qualified_counter"
+}

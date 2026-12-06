@@ -109,8 +109,8 @@ const sourceNote = computed(() => {
   if (isBaostockKlineFallback.value) {
     // Phase 6N-7B: kline fallback 现可携带 PE(TTM)/PB；市值仍不可用
     return snapData.value.pe_ttm != null || snapData.value.pb != null
-      ? '行情与估值来自 BaoStock K线（日频），总市值暂不可用'
-      : '价格来自 BaoStock K线，PE/PB/市值暂不可用'
+      ? '行情与估值为日频数据，总市值暂不可用'
+      : '仅有日频价格，PE/PB/市值暂不可用'
   }
   const s = props.snapshot?.stale || props.financial?.stale
   return s ? '数据来自缓存' : ''

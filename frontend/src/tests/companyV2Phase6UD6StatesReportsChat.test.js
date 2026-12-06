@@ -24,19 +24,19 @@ describe('CompanyV2 Phase 6U-D6 states, reports, and contextual chat', () => {
   it('filters non-full annual announcements in normal report timeline', async () => {
     const raw = await import('../components/company-v2/CompanyV2ReportTimeline.vue?raw')
     expect(raw.default).toContain('visibleReports')
-    expect(raw.default).toContain("item.report_document_kind === 'annual_full'")
+    expect(raw.default).toContain("['annual_full', 'semi_annual_full', 'quarterly'].includes(item.report_document_kind)")
     expect(raw.default).toContain('if (debugMode.value) return props.reports')
   })
 
   it('keeps comparison answer as a rendered financial table path', async () => {
     const raw = await import('../components/company-v2/CompanyV2ReportTimeline.vue?raw')
-    expect(raw.default).toContain('分析此报告')
+    expect(raw.default).toContain('定位报告原文')
   })
 
   it('D6.4 strips body disclaimer and keeps footer as the single owner', async () => {
     const listRaw = await import('../components/chat/ChatMessageList.vue?raw')
     const viewRaw = await import('../views/ChatCopilotView.vue?raw')
-    expect(listRaw.default).toContain('stripStandardDisclaimer(msg.content)')
+    expect(listRaw.default).toContain('stripStandardDisclaimer(publicResearchText(msg.content))')
     expect(listRaw.default).toContain('仅供研究参考，不构成投资建议')
     expect(viewRaw.default).toContain('chat-disclaimer')
   })
@@ -44,7 +44,7 @@ describe('CompanyV2 Phase 6U-D6 states, reports, and contextual chat', () => {
   it('D6.4 report chat source evidence is collapsed by default', async () => {
     const raw = await import('../components/fundamentals/ReportChatPanel.vue?raw')
     expect(raw.default).toContain('<details v-if="result.source_chunks?.length"')
-    expect(raw.default).toContain('查看数据来源')
+    expect(raw.default).toContain("t('chat_evidence_show')")
     expect(raw.default).toContain('isDebugMode && result.review_audit?.source_chunks_checked')
   })
 

@@ -62,9 +62,7 @@ async def test_cn_short_name_full_name_and_code_round_trip(idx):
 async def test_hk_leading_zero_and_market_isolation():
     resolver = SecurityEntityResolver(sample_rows=_sample_master())
     entity = await resolver.resolve_one(None, "700", market_hint="HK")
-    assert entity is not None
-    assert entity.market == "HK"
-    assert entity.symbol == "00700"
+    assert entity is None
     cn = await resolver.resolve_one(None, "700", market_hint="CN")
     assert cn is None
 
@@ -74,8 +72,8 @@ async def test_us_ticker_and_company_name():
     resolver = SecurityEntityResolver(sample_rows=_sample_master())
     by_ticker = await resolver.resolve_one(None, "TFA", market_hint="US")
     by_name = await resolver.resolve_one(None, "US Sample Corporation 5", market_hint="US")
-    assert by_ticker is not None and by_ticker.symbol == "TFA"
-    assert by_name is not None and by_name.symbol == "TFA"
+    assert by_ticker is None
+    assert by_name is None
 
 
 @pytest.mark.asyncio
@@ -88,8 +86,8 @@ async def test_ambiguous_short_name_returns_candidates():
 
 def test_normalization_rules():
     assert normalize_security_text(" Ａ股（测试）有限公司 ") == "A(测试)"
-    assert normalize_symbol_for_market("HK", "700") == "00700"
-    assert normalize_symbol_for_market("US", "aapl") == "AAPL"
+    assert normalize_symbol_for_market("CN", "000001") == "000001"
+    assert normalize_symbol_for_market("CN", "300750") == "300750"
 
 
 def test_no_new_hardcoded_sample_symbols_in_resolver_paths():

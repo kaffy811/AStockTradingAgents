@@ -40,7 +40,7 @@ log = logging.getLogger(__name__)
 # ── System Prompt ─────────────────────────────────────────────────────────────
 
 _SYSTEM_PROMPT = """\
-你是一位专业的技术面分析师，专注于 A 股和港股市场的量化技术分析。
+你是一位专业的技术面分析师，专注于 A 股市场的量化技术分析。
 
 【严格禁止事项】
 以下内容一律禁止，违反即为无效输出：
@@ -123,7 +123,7 @@ class TechnicalAnalystAgent:
         生成 Markdown 技术面分析报告。
 
         Args:
-            market:          "CN" 或 "HK"
+            market:          "CN"
             symbol:          股票代码，例如 "600519" / "700"
             output_language: 报告输出语言代码（默认 zh-CN）。
                              支持 zh-CN / en-US / zh-TW / ja-JP / ko-KR / es-ES。
@@ -196,14 +196,14 @@ class TechnicalAnalystAgent:
             ref_price        = bars[-1].get("close") if bars else None
             ref_price_source = "K线最新收盘价（实时报价不可用）"
 
-        market_cn  = "A股" if market == "CN" else "港股"
+        market_cn  = "A股"
         first_date = bars[0].get("date", "未知") if bars else "未知"
         last_date  = bars[-1].get("date", "未知") if bars else "未知"
         vol_unit   = "手" if market == "CN" else "股"
 
         # ── 实时报价区块 ──────────────────────────────────────────────────────
         if quote:
-            currency = "港元" if market == "HK" else "元"
+            currency = "元"
             q_lines = []
             for label, key in [("名称", "name"), ("今开", "open"), ("今高", "high"),
                                 ("今低", "low"), ("昨收", "prev_close")]:

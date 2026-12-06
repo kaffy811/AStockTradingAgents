@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
@@ -43,6 +43,10 @@ def client_raising(exc: BaseException) -> DeepSeekClient:
     client._last_usage = MagicMock()
     client._client = MagicMock()
     client._client.chat.completions.create.side_effect = exc
+    async_client = MagicMock()
+    async_client.__aenter__.return_value = async_client
+    async_client.chat.completions.create = AsyncMock(side_effect=exc)
+    client._new_async_client = MagicMock(return_value=async_client)
     return client
 
 

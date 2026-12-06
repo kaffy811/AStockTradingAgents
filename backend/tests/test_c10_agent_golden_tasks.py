@@ -240,7 +240,7 @@ class TestGT_B_Skills:
 
         with patch("app.agents.chat_orchestrator._skill_registry") as mock_sreg:
             mock_sreg.run = AsyncMock(return_value=mock_sr)
-            result = await _process("688146最近有什么重大新闻")
+            result = await _process("688146的新闻催化剂有哪些")
 
         assert result.metadata.get("skill_name") == "news_catalyst"
 

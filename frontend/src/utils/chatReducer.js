@@ -262,6 +262,7 @@ export function applyChatUiEvent(message, uiEvent) {
     }
 
     case 'ui_answer_delta':
+      if (message.finalAnswer?.full_text) break
       message.answerContent = (message.answerContent ?? '') + (uiEvent.content ?? '')
       message.content       = message.answerContent
       break

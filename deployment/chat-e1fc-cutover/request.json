@@ -1,0 +1,30 @@
+{
+  "commit": "e1fc419df794f4333aa3797e70214b360b22bb6e",
+  "job_update_sha256": {
+    "manifest.json": "d9da4fcfff15c24657ccbfa29589b0bd80d0e80d45c01bef5d0ff54f600ab43f",
+    "run.py": "3b0a98e20f2b53a72d020db16053d9b7c0e58a8caa5291c6ab2734edd4ffec0a"
+  },
+  "previous_job_manifest_sha256": "33e9364f890c526a00b64800791aa9f0164bce330a1c69062c993bf57ece905c",
+  "runtime_files": {
+    "app/agents/chat_context_delta.py": "429d708915d9da3862182c6c871397c984d27ace9c6b8c58974c7dc456b5465b",
+    "app/agents/chat_memory.py": "aa651b9dd348cd2b2def107866b8dd74ffe6ba69c065824dc3ef52bffb5e17fc",
+    "app/agents/chat_orchestrator.py": "570c4d6e53ec192c38842c473b5e733458210a9c22d490ea8a8a26430db67b03",
+    "app/agents/chat_request_router.py": "936f650b273cb3002e30b9a61d71373ee33c87429adcc34b142d3da518b844c9",
+    "app/agents/chat_request_runtime.py": "b1543375a375ae35fc41add53d018357a31c2ccfb3cbea38defac0979f20bef2",
+    "app/agents/chat_task_contract.py": "ffab248c9a7b8eebfddecd187721fa3ed632726e48ba7007944d21aa31d90866",
+    "app/agents/chat_tools/arguments.py": "e121fcd7f925aa70966c7f046c4a3f2baba87c54ab5dfdb9b97318fd06c661cc",
+    "app/agents/chat_tools/industry_tools.py": "301266abe3caf3fc6bfa1f0a22af9af523e0fbad329542cf867f60c6cb70b315",
+    "app/agents/chat_tools/stock_tools.py": "17bb71a1aa5e0606a1434a674c485d2e86ac78abc560198784380c9f8f73155c",
+    "app/core/report_qa_access.py": "3b8556bffa72a494a33db23cd378baf85e274dffdc6df54aebe6c3c33beadac2",
+    "app/routers/chat.py": "800d3b0c7fb80ee1c032aa1f2bfda4b359fbe4b6d5a8b59aa95a656712487e21",
+    "app/services/chat_data_readiness.py": "fb1c0013dd96c9b3d76ade0dde3d9776c123b24a94efe59e3f2fdbacaba6b87f",
+    "app/services/chat_evidence.py": "30a9f875a87afa397fbfa6a393c37858d1282fe73f22e4a4a84ad2c21ae5d743",
+    "app/services/chat_market_evidence.py": "3525e58447b585ad4486c0ec060a1cdfdc4fcd0866065fdd533f2660fef6c041",
+    "app/services/chat_service.py": "e541f6f19ca440e67adbc545d42b32afd343baed0a586deb36d69a2827a13008",
+    "app/services/conversation_memory_service.py": "9d3c069ea033dae4c00ddd9c8ca51f19f225da14235a6c8a146bb14f5a8f28d3",
+    "app/services/industry_market_brief.py": "e7edd0f8b8c505965616a4aa23dd4dfc67f5262f589048b200a954f07663f86a",
+    "scripts/chat_candidate_acceptance.py": "ac1cb59ea6b4ea56b382007d6a5e960bb80be7f0b51ab616718c7d8510191b0e",
+    "scripts/chat_private_candidate.py": "83e4d03d867edd03b442a2c46ee74345860b3a8e1acd9f0ae7d9a90861587059",
+    "scripts/chat_source_sample.py": "40e6dc9158e82e6a3d0f5b0c009a556fde02398a4a93544a02c56453124bc60e"
+  }
+}

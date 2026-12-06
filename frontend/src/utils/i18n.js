@@ -47,6 +47,22 @@ export const LOCALES = [
 
 // Singleton reactive locale ref — shared across all components.
 const _locale = ref('zh-CN')
+let titleKey = 'market_home_page_title'
+let titleText = ''
+
+function refreshPageTitle() {
+  if (typeof document === 'undefined') return
+  const brand = t('panxiao_brand')
+  document.title = !titleText && titleKey === 'market_home_page_title'
+    ? `${brand}｜${t(titleKey)}`
+    : `${titleText || t(titleKey)}｜${brand}`
+}
+
+export function setPageTitle(key, text = '') {
+  titleKey = key
+  titleText = text
+  refreshPageTitle()
+}
 
 /**
  * Get the currently active locale value string.
@@ -62,6 +78,10 @@ export function getLocale() {
 export function setLocale(locale) {
   if (MESSAGES[locale]) {
     _locale.value = locale
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale
+      refreshPageTitle()
+    }
   }
 }
 
@@ -79,7 +99,7 @@ export function t(key, params = {}) {
   let str = msgs[key]
   if (str === undefined) {
     // Fallback: zh-CN
-    str = MESSAGES['zh-CN'][key]
+    str = (_locale.value === 'en-US' ? MESSAGES['en-US'] : MESSAGES['zh-CN'])[key]
   }
   if (str === undefined) {
     // Last resort: return key itself

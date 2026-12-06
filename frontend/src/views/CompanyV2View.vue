@@ -18,10 +18,15 @@
             上市: {{ stockBasic.list_date }}
           </span>
         </div>
-        <p v-if="priceLabel" class="cv2-price-label">
+        <template v-if="marketQuote">
+          <p class="cv2-price-label"><span class="cv2-price-value">{{ formatPrice(marketQuote.latest_price) }}</span>
+            <span :class="changePctClass(marketQuote.change_pct)">{{ marketQuote.change_pct === 0 ? t('market_home_flat') : formatChangePct(marketQuote.change_pct) }}</span>
+          </p>
+          <QuoteTiming :quote="marketQuote" />
+        </template>
+        <p v-else-if="priceLabel" class="cv2-price-label">
           <span class="cv2-price-value">{{ latestPrice }}</span>
           <span v-if="!priceIsRealtime" class="cv2-non-realtime">（非实时）</span>
-          <span class="cv2-price-source">{{ priceLabel }}</span>
         </p>
         <!-- Phase 6T-E: 真实历史范围语义（不夸大为"上市以来"） -->
         <p v-if="historyRangeLabel" class="cv2-history-range" data-testid="history-range-label">
@@ -32,6 +37,7 @@
         </p>
       </div>
       <div class="cv2-hero-right">
+        <button class="cv2-retry" :disabled="loading" @click="load(true)">刷新财务数据</button>
         <!-- Phase 6T-E1: 默认年度（上市以来）；季度懒加载（默认最近5年），已缓存不重复请求 -->
         <label class="cv2-history-window">历史范围
           <select v-model="historyWindow" @change="load(false)">
@@ -92,7 +98,7 @@
           <div v-for="fact in eodFacts" :key="fact.key" class="cv2-eod-item">
             <span>{{ fact.label }}</span>
             <strong>{{ fact.value }}<small v-if="fact.unit"> {{ fact.unit }}</small></strong>
-            <small>截至 {{ fact.asOf }} · Tushare</small>
+            <small>截至 {{ fact.asOf }}</small>
           </div>
         </div>
         <p v-else-if="!loading" class="cv2-module-notice" data-testid="eod-unavailable">
@@ -153,20 +159,41 @@
           :columns="['key', 'reason']"
         />
       </section>
-
-      <!-- 数据准确性提示 -->
-      <footer class="cv2-disclaimer">
-        数据来源：公开数据源聚合、CNINFO 公告文件及系统计算。行情可能存在延迟，财务数据最终以交易所及巨潮资讯披露文件为准。本页面不构成投资建议。
-      </footer>
-
-      <div data-testid="company-v2-bottom-sentinel" class="cv2-bottom-sentinel" />
     </template>
+
+    <CompanyV2Section
+      v-if="market === 'CN' && symbol"
+      id="company-v2-report-documents"
+      :title="titles.report_documents"
+      module-key="report_documents"
+      :envelope="reportDocuments?.envelope ?? {}"
+      :history-data="displayHistoryModules.report_documents"
+      :market="market"
+      :symbol="symbol"
+      :debug-mode="debugMode"
+    />
+
+    <section v-if="REPORT_QA_UI_ENABLED && market && symbol" class="cv2-report-chat" aria-labelledby="company-v2-report-chat-title">
+      <h2 id="company-v2-report-chat-title">问财报</h2>
+      <ReportChatPanel
+        :key="`${market}:${symbol}`"
+        :market="market"
+        :stock-code="symbol"
+        @action="handleReportChatAction"
+      />
+    </section>
+
+    <footer class="cv2-disclaimer">
+      行情可能存在延迟，财务数据以正式披露文件为准。本页面不构成投资建议。
+    </footer>
+    <div data-testid="company-v2-bottom-sentinel" class="cv2-bottom-sentinel" />
   </main>
 </template>
 
 <script setup>
+import { REPORT_QA_UI_ENABLED } from '../utils/researchCapabilities.js'
 import { formatCompanyFact, historyEnvelope } from '../utils/companyPagePresentation.js'
-import { computed, onActivated, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCompanyV2Eod, getCompanyV2FullDebug, refreshCompanyV2Debug, getCompanyV2History, getCompanyV2Profile } from '../api/companyV2.js'
 import CompanyV2DebugPanel from '../components/company-v2/CompanyV2DebugPanel.vue'
@@ -174,12 +201,18 @@ import CompanyV2Section from '../components/company-v2/CompanyV2Section.vue'
 import CompanyV2FallbackTable from '../components/company-v2/CompanyV2FallbackTable.vue'
 import CompanyV2CompanyProfileCard from '../components/company-v2/CompanyV2CompanyProfileCard.vue'
 import CompanyV2StockBasicCard from '../components/company-v2/CompanyV2StockBasicCard.vue'
+import ReportChatPanel from '../components/fundamentals/ReportChatPanel.vue'
+import QuoteTiming from '../components/QuoteTiming.vue'
+import { formatPrice, formatChangePct, changePctClass } from '../utils/marketFormat.js'
+import { useI18n } from '../utils/i18n.js'
 
 const route = useRoute()
 const router = useRouter()
 const emit = defineEmits(['load-error'])
+const { t } = useI18n()
 defineProps({
   embedded: { type: Boolean, default: false },
+  marketQuote: { type: Object, default: null },
 })
 const loading = ref(false)
 const error = ref('')
@@ -351,9 +384,10 @@ const moduleEntries = computed(() => {
 })
 
 const statusPanelModules = new Set(['report_documents', 'ai_analysis_status'])
+const reportDocuments = computed(() => moduleEntries.value.find(item => item.key === 'report_documents'))
 const visibleModules = computed(() => moduleEntries.value.filter(item => (
-  item.key !== 'ai_analysis_status' && (
-    !debugMode.value || item.envelope?.render?.has_displayable_data || item.envelope?.ok || statusPanelModules.has(item.key)
+  !statusPanelModules.has(item.key) && (
+    !debugMode.value || item.envelope?.render?.has_displayable_data || item.envelope?.ok
   )
 )))
 const unavailableModules = computed(() => moduleEntries.value
@@ -512,6 +546,12 @@ async function refresh() {
   await load(true)
 }
 
+async function handleReportChatAction(action) {
+  if (action !== 'discover_reports' && action !== 'build_index') return
+  await nextTick()
+  document.getElementById('company-v2-report-documents')?.scrollIntoView({ block: 'start' })
+}
+
 onMounted(() => load(false))
 onActivated(() => {
   if (!hasDisplayData.value) load(false)
@@ -563,7 +603,6 @@ onUnmounted(() => {
 }
 .cv2-price-value { font-size: 22px; font-weight: 700; color: #111827; }
 .cv2-non-realtime { font-size: 11px; color: #f59e0b; background: #fef3c7; padding: 1px 5px; border-radius: 3px; }
-.cv2-price-source { font-size: 11px; color: #9ca3af; }
 .cv2-history-window { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #6b7280; }
 .cv2-history-window select { padding: 5px; border: 1px solid #e5e7eb; border-radius: 6px; background: white; color: #374151; }
 .cv2-hero-right { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; max-width: 100%; }
@@ -631,6 +670,14 @@ onUnmounted(() => {
 .cv2-debug-summary::-webkit-details-marker { display: none; }
 .cv2-debug-summary::before { content: '▶ '; font-size: 10px; }
 .cv2-debug-details[open] .cv2-debug-summary::before { content: '▼ '; }
+.cv2-report-chat {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+}
+.cv2-report-chat h2 { margin: 0 0 12px; font-size: 18px; }
 .cv2-disclaimer {
   margin-top: 32px; padding: 12px 16px;
   font-size: 11px; color: #9ca3af;

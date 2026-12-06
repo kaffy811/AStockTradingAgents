@@ -3,7 +3,7 @@ export function formatCompanyFact(value, unit) {
   if (value == null || value === '' || !Number.isFinite(Number(value))) return { value: '—', unit: '' }
   return {
     value: new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(Number(value)),
-    unit: ({ CNY: '元', HKD: '港元', multiple: '倍', percent: '%' })[unit] || unit || '',
+    unit: ({ CNY: '元', multiple: '倍', percent: '%' })[unit] || unit || '',
   }
 }
 

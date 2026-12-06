@@ -8,7 +8,6 @@ stock_master 导入脚本
    从 stock_industry_map 回填 CN 股票主数据。
 
 2. CSV 导入模式：
-   uv run python scripts/import_stock_master.py --csv data/stock_master/hk_stocks.csv --market HK [--dry-run]
    从 CSV 文件导入任意市场的股票主数据。
    CSV 必需列：market,symbol,name,exchange,asset_type,status,source
 
@@ -62,9 +61,6 @@ def infer_exchange(symbol: str) -> str:
     return ""
 
 
-def normalize_hk_symbol(symbol: str) -> str:
-    """Normalize HK symbol to 5-digit zero-padded format: 700 → 00700."""
-    return symbol.strip().lstrip("0").zfill(5)
 
 
 # ── Build upsert rows from CSV ────────────────────────────────────────────────
@@ -85,13 +81,10 @@ def build_rows_from_csv(csv_path: Path, market_override: str) -> tuple[list[dict
             symbol = (row.get("symbol") or "").strip()
             name   = (row.get("name")   or "").strip()
 
-            if not symbol or not name:
+            if market != "CN" or len(symbol) != 6 or not symbol.isdigit() or not name:
                 skipped += 1
                 continue
 
-            # Normalize HK symbol to 5-digit format
-            if market == "HK":
-                symbol = normalize_hk_symbol(symbol)
 
             upsert_rows.append({
                 "id":         uuid.uuid4(),
@@ -221,7 +214,7 @@ async def run(market: str, csv_path: Path | None, dry_run: bool) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Import stock_master data")
-    parser.add_argument("--market",  default="CN", help="Market code (default: CN)")
+    parser.add_argument("--market",  default="CN", choices=["CN"], help="A-share market only")
     parser.add_argument("--csv",     default=None, help="Path to CSV file (enables CSV mode)")
     parser.add_argument("--dry-run", action="store_true", help="Preview only, no DB writes")
     args = parser.parse_args()

@@ -45,7 +45,7 @@ class FakeClient:
 
     async def get_fina_indicator(self, ts_code):
         return await self._result("fina_indicator", pd.DataFrame([{
-            "end_date": "20260630", "roe": 4.5, "grossprofit_margin": 18.2,
+            "end_date": "20260630", "ann_date": "20260820", "roe": 4.5, "grossprofit_margin": 18.2,
         }]))
 
     async def get_index_daily(self, ts_code):
@@ -67,6 +67,7 @@ async def test_all_approved_eod_endpoints_normalize_grounded_facts():
     assert "index_daily" not in client.calls
     assert result["modules"]["quote"]["fields"]["close"] == {
         "value": 4.21, "unit": "CNY", "as_of": "2026-08-31", "source": "tushare",
+        "available_at": "2026-08-31T15:59:59.999999+00:00",
         "source_status": "verified", "freshness": "latest_available_eod",
         "field_availability": "available", "reason_code": None,
     }
@@ -167,8 +168,7 @@ async def test_stock_eod_research_resolves_600519_and_never_claims_realtime(monk
 
     entity = SimpleNamespace(market="CN", symbol="600519", short_name="贵州茅台", full_name="贵州茅台股份有限公司")
     monkeypatch.setattr(orchestrator.security_entity_resolver, "resolve", AsyncMock(return_value={"entities": [entity], "ambiguity": False}))
-    snapshot = await TushareEodGateway(FakeClient()).get_company_snapshot("CN", "000725", use_cache=False)
-    snapshot["symbol"] = "600519"
+    snapshot = await TushareEodGateway(FakeClient()).get_company_snapshot("CN", "600519", use_cache=False)
     monkeypatch.setattr(orchestrator.tushare_eod_gateway, "get_company_snapshot", AsyncMock(return_value=snapshot))
     monkeypatch.setattr(orchestrator.official_company_event_service, "list_persisted_events", AsyncMock(return_value={
         "fulfillment": "unavailable", "reason_code": "NO_PERSISTED_CNINFO_EVENTS", "events": [], "as_of": None,

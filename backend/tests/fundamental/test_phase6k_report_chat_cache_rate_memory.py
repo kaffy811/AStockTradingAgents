@@ -275,7 +275,7 @@ def test_rate_limit_blocked_per_minute():
 # T10 — rate limit: fail-open when Redis unavailable
 # ─────────────────────────────────────────────────────────────────────────────
 
-def test_rate_limit_fail_open():
+def test_rate_limit_fails_closed_when_redis_unavailable():
     from app.services.rate_limit_service import check_rate_limit
 
     async def fake_get_redis():
@@ -284,7 +284,8 @@ def test_rate_limit_fail_open():
     with patch("app.services.rate_limit_service._get_redis", side_effect=fake_get_redis):
         result = run(check_rate_limit(session_id="abc"))
 
-    assert result.allowed is True
+    assert result.allowed is False
+    assert result.retry_after_seconds is not None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -318,7 +319,7 @@ def test_load_memory_no_redis():
         return None
 
     with patch("app.agent.report_chat_session_memory._get_redis", side_effect=fake_get_redis):
-        turns = run(load_memory("sess123", "600519.SH"))
+        turns = run(load_memory("sess123", "600519.SH", 101))
     assert turns == []
 
 
@@ -327,49 +328,25 @@ def test_load_memory_no_redis():
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_append_and_load_memory():
-    from app.agent.report_chat_session_memory import append_turn, load_memory
+    from app.agent.report_chat_session_memory import append_turn, load_latest_report_id, load_memory
 
-    store: list[str] = []
+    store: dict[str, list[str]] = {}
+    pointers: dict[str, int] = {}
+    pipeline = MagicMock()
+    pipeline.rpush.side_effect = lambda key, value: store.setdefault(key, []).append(value)
+    pipeline.set.side_effect = lambda key, value, **_: pointers.update({key: value})
+    pipeline.execute = AsyncMock()
+    redis = MagicMock()
+    redis.pipeline.return_value = pipeline
+    redis.lrange = AsyncMock(side_effect=lambda key, *_: store.get(key, []))
+    redis.get = AsyncMock(side_effect=pointers.get)
 
-    mock_redis = AsyncMock()
-    mock_pipeline = MagicMock()
-
-    async def fake_pipe_execute():
-        # Simulate rpush + ltrim + expire (all no-ops in this mock)
-        pass
-
-    mock_pipeline.rpush  = MagicMock()
-    mock_pipeline.ltrim  = MagicMock()
-    mock_pipeline.expire = MagicMock()
-    mock_pipeline.execute = AsyncMock(side_effect=lambda: None)
-
-    # Simulate rpush storing JSON in list
-    async def fake_rpush(key, value):
-        store.append(value)
-
-    mock_redis.pipeline = MagicMock(return_value=mock_pipeline)
-
-    # Override pipeline.execute to use fake rpush
-    async def fake_execute():
-        if store or True:
-            pass
-
-    mock_pipeline.execute = AsyncMock(return_value=None)
-
-    async def fake_lrange(key, start, end):
-        import json as _json
-        turn = _json.dumps({"q": "主营业务", "a": "白酒", "ts": 1000})
-        return [turn]
-
-    mock_redis.lrange = fake_lrange
-    mock_redis.expire = AsyncMock()
-
-    async def fake_get_redis():
-        return mock_redis
-
-    with patch("app.agent.report_chat_session_memory._get_redis", side_effect=fake_get_redis):
-        run(append_turn("sess123", "600519.SH", "主营业务是什么？", "主营白酒"))
-        turns = run(load_memory("sess123", "600519.SH"))
+    with patch("app.agent.report_chat_session_memory._get_redis", AsyncMock(return_value=redis)):
+        assert run(append_turn("sess123", "600519.SH", 101, "主营业务", "白酒"))
+        turns = run(load_memory("sess123", "600519.SH", 101))
+        assert run(load_memory("sess123", "600519.SH", 102)) == []
+        assert run(load_memory("another-session", "600519.SH", 101)) == []
+        assert run(load_latest_report_id("sess123", "600519.SH")) == 101
 
     assert len(turns) == 1
     assert turns[0]["q"] == "主营业务"
@@ -553,13 +530,9 @@ def test_agent_timeout_returns_failed_non_empty_answer():
         await asyncio.sleep(0.05)
         return {"answer": ""}
 
-    async def raise_timeout(coro, timeout):
-        coro.close()
-        raise asyncio.TimeoutError()
-
     agent = ReportChatCopilotAgent()
     with patch.object(agent, "_do_chat", new=slow_do_chat), \
-        patch("app.agent.report_chat_copilot_agent.asyncio.wait_for", new=raise_timeout):
+        patch("app.agent.report_chat_copilot_agent._REPORT_CHAT_OVERALL_TIMEOUT_SECONDS", 0.001):
         result = run(agent.chat(
             market="CN",
             symbol="600519",

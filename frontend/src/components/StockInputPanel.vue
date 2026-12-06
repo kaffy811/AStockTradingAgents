@@ -7,7 +7,6 @@
         <label>{{ t('input_market_label') }}</label>
         <select v-model="form.market" :disabled="loading">
           <option value="CN">{{ t('input_market_cn') }}</option>
-          <option value="HK">{{ t('input_market_hk') }}</option>
         </select>
       </div>
 
@@ -26,18 +25,19 @@
         <button
           class="btn btn-primary"
           @click="submit"
-          :disabled="loading || !form.symbol.trim()"
+          :disabled="loading || analysisDisabled || !form.symbol.trim()"
         >
           <span v-if="loading"><span class="spinner"></span>{{ t('input_submit_loading') }}</span>
+          <span v-else-if="analysisDisabled">{{ t('analysis_paused_button') }}</span>
           <span v-else>{{ t('input_submit_idle') }}</span>
         </button>
       </div>
     </div>
 
-    <p class="news-hint">{{ t('input_news_hint') }}</p>
+    <p v-if="!analysisDisabled" class="news-hint">{{ t('input_news_hint') }}</p>
 
     <!-- First-time guide hint -->
-    <p v-if="showGuide" class="guide-hint">
+    <p v-if="showGuide && !analysisDisabled" class="guide-hint">
       {{ t('input_guide_hint') }}
     </p>
 
@@ -56,6 +56,7 @@
 
 <script setup>
 import { reactive, watch } from 'vue'
+import { researchSelection } from '../utils/researchMarket.js'
 import { EXAMPLES } from '../utils/warningMap.js'
 import StockSearchBox from './StockSearchBox.vue'
 import { useI18n } from '../utils/i18n.js'
@@ -64,6 +65,7 @@ const { t } = useI18n()
 
 const props = defineProps({
   loading:       { type: Boolean, default: false },
+  analysisDisabled: { type: Boolean, default: false },
   initialMarket: { type: String,  default: 'CN' },
   initialSymbol: { type: String,  default: '' },
   showGuide:     { type: Boolean, default: false },
@@ -71,14 +73,12 @@ const props = defineProps({
 
 const emit = defineEmits(['analyze', 'change', 'focus-input'])
 
-const form = reactive({
-  market: props.initialMarket,
-  symbol: props.initialSymbol,
-})
+const form = reactive(researchSelection(props.initialMarket, props.initialSymbol))
 
 // Sync form when parent updates initial values (e.g. navigating from Watchlist)
-watch(() => props.initialMarket, (v) => { form.market = v })
-watch(() => props.initialSymbol, (v) => { form.symbol = v })
+watch([() => props.initialMarket, () => props.initialSymbol], ([market, symbol]) => {
+  Object.assign(form, researchSelection(market, symbol))
+})
 
 // Notify parent whenever market or symbol changes (for StockIdentityCard)
 watch([() => form.market, () => form.symbol], ([market, symbol]) => {
@@ -91,13 +91,12 @@ function onSearchSelect(item) {
 }
 
 function fillExample(ex) {
-  form.market = ex.market
-  form.symbol = ex.symbol
+  fill(ex.market, ex.symbol)
 }
 
 function submit() {
   const sym = form.symbol.trim()
-  if (!sym || props.loading) return
+  if (!sym || props.loading || props.analysisDisabled) return
   emit('analyze', { market: form.market, symbol: sym })
 }
 
@@ -107,8 +106,7 @@ function onFocusIn() {
 
 // Exposed to parent via template ref: fill form without submitting
 function fill(market, symbol) {
-  form.market = market
-  form.symbol = symbol
+  Object.assign(form, researchSelection(market, symbol))
 }
 
 defineExpose({ fill })

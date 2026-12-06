@@ -42,6 +42,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../utils/englishPresentation.js'
+
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import FundamentalMetricTabs from './FundamentalMetricTabs.vue'
 
@@ -113,7 +115,7 @@ function renderChart() {
   if (!chartInstance) return
   const rows = activeRows.value
   if (!rows.length) {
-    chartInstance.setOption({ series: [] }, true)
+    setLocalizedChartOption(chartInstance, { series: [] }, true)
     return
   }
 
@@ -121,7 +123,7 @@ function renderChart() {
     .filter(r => r.revenue_ratio_pct != null)
     .map(r => ({ name: r.item, value: Number(r.revenue_ratio_pct) }))
 
-  chartInstance.setOption({
+  setLocalizedChartOption(chartInstance, {
     tooltip: { trigger: 'item', formatter: '{b}: {d}%' },
     legend: { orient: 'vertical', right: 10, top: 'center', textStyle: { fontSize: 11 } },
     series: [{

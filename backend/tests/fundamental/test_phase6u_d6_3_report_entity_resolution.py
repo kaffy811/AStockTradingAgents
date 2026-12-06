@@ -100,7 +100,12 @@ async def test_d6_3_report_skill_uses_payload_primary_entity_without_report_id(m
                 "confidence": "high",
             }
 
-    monkeypatch.setattr("app.agents.chat_skills.report_explanation_skill.ReportChatCopilotAgent", _FakeAgent)
+    from app.services.rate_limit_service import RateLimitResult
+
+    async def fake_generate(actor, **kwargs):
+        return RateLimitResult(True, 10, 100, 9, 99, None), await _FakeAgent().chat(**kwargs)
+
+    monkeypatch.setattr("app.services.report_generation_budget.generate_report_answer", fake_generate)
     context = SkillContext(
         db=None,
         user_id="u",

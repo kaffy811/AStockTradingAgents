@@ -1,9 +1,24 @@
 <template>
   <div class="app-shell">
     <AppHeader />
+    <nav class="research-links" :aria-label="t('market_home_research')">
+      <RouterLink to="/chat">{{ t('nav_chat') }}</RouterLink>
+      <RouterLink to="/history">{{ t('nav_history') }}</RouterLink>
+      <RouterLink v-if="FULL_REPORT_UI_ENABLED" to="/research/full-report-beta">财报 AI 解读</RouterLink>
+      <RouterLink v-if="FULL_REPORT_UI_ENABLED" to="/research/my-reports">我的财报</RouterLink>
+      <RouterLink to="/compare">{{ t('market_home_compare') }}</RouterLink>
+    </nav>
 
     <!-- Hero panel: product orientation; hidden once analysis starts or result exists -->
-    <HomeHeroPanel v-if="!result && !loading" />
+    <HomeHeroPanel v-if="analysisAvailable && !result && !loading" />
+
+    <section v-if="!analysisAvailable" class="card analysis-paused" role="status" data-testid="analysis-paused">
+      <h2>{{ t(availabilityVerified ? 'analysis_paused_title' : 'analysis_status_unknown_title') }}</h2>
+      <p>{{ t(availabilityVerified ? 'analysis_paused_description' : 'analysis_status_unknown_description') }}</p>
+      <RouterLink v-if="currentSymbol.trim()" :to="{ name: 'StockDetail', params: { market: 'CN', symbol: currentSymbol.trim() } }">{{ t('analysis_view_stock') }}</RouterLink>
+      <RouterLink to="/chat">{{ t('nav_chat') }}</RouterLink>
+      <RouterLink to="/history">{{ t('nav_history') }}</RouterLink>
+    </section>
 
     <!-- Dashboard: shown when idle and no result -->
     <HomeDashboardPanel
@@ -37,6 +52,7 @@
     <StockInputPanel
       ref="stockInputRef"
       :loading="loading"
+      :analysis-disabled="!analysisAvailable"
       :initial-market="initMarket"
       :initial-symbol="initSymbol"
       :show-guide="showFirstGuide"
@@ -46,14 +62,14 @@
     />
 
     <!-- Analysis mode selector: below StockInputPanel, before identity card -->
-    <AnalysisModeSelector v-model="analysisScope" />
+    <AnalysisModeSelector v-if="analysisAvailable" v-model="analysisScope" />
 
     <!-- Engine selector: dev mode only (import.meta.env.DEV or localStorage dev_mode) -->
-    <EngineSelector v-if="showEngineSelector" v-model="analysisEngine" />
+    <EngineSelector v-if="analysisAvailable && showEngineSelector" v-model="analysisEngine" />
 
     <!-- Stock identity confirmation card -->
     <StockIdentityCard
-      v-if="currentSymbol.trim() && !loading"
+      v-if="analysisAvailable && currentSymbol.trim() && !loading"
       :market="currentMarket"
       :symbol="currentSymbol.trim()"
       @identity="handleIdentity"
@@ -71,7 +87,7 @@
     />
 
     <!-- About panel: product info; hidden once analysis starts or result exists -->
-    <AboutProductPanel v-if="!result && !loading" />
+    <AboutProductPanel v-if="analysisAvailable && !result && !loading" />
 
     <AnalysisProgressPanel
       v-if="loading"
@@ -94,7 +110,7 @@
       @clear="realtimeEvents = []"
     />
     <ErrorBox :message="errorMsg" />
-    <p v-if="errorMsg" class="error-retry-hint">
+    <p v-if="errorMsg && analysisAvailable" class="error-retry-hint">
       {{ t('analysis_error_incomplete') }}
     </p>
 
@@ -136,10 +152,11 @@
 </template>
 
 <script setup>
+import { REPORT_QA_UI_ENABLED, FULL_REPORT_UI_ENABLED } from '../utils/researchCapabilities.js'
+import { readAnalysisAvailability } from '../utils/analysisAvailability.js'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
-  runComprehensiveAnalysisV2,
   createAnalysisRun,
   getAnalysisRun,
   subscribeAnalysisEvents,
@@ -167,6 +184,7 @@ import ErrorBox               from '../components/ErrorBox.vue'
 import DownloadMenu           from '../components/DownloadMenu.vue'
 import AnalysisResultLayout   from '../components/AnalysisResultLayout.vue'
 import RecentSearchList       from '../components/RecentSearchList.vue'
+import { isAshareMarket, onlyAshares, researchSelection } from '../utils/researchMarket.js'
 import AnalysisModeSelector   from '../components/AnalysisModeSelector.vue'
 import EngineSelector             from '../components/EngineSelector.vue'
 import AnalysisEventTimeline     from '../components/AnalysisEventTimeline.vue'
@@ -176,6 +194,15 @@ defineOptions({ name: 'ComprehensiveAnalysisView' })
 
 // ── Router ────────────────────────────────────────────────────────────────────
 const router = useRouter()
+const analysisAvailable = ref(false)
+const availabilityVerified = ref(false)
+const availabilityController = new AbortController()
+onMounted(async () => {
+  const enabled = await readAnalysisAvailability({ signal: availabilityController.signal })
+  availabilityVerified.value = enabled !== null
+  analysisAvailable.value = enabled === true
+})
+onUnmounted(() => availabilityController.abort())
 
 // ── User settings ─────────────────────────────────────────────────────────────
 // Read once at startup; re-read when ProfileView saves changes.
@@ -185,32 +212,36 @@ const _settings = getSettings()
 // Must use watch (not onMounted) because keep-alive caches this component;
 // setup() won't re-run on re-activation, but route.query changes will fire the watcher.
 const route       = useRoute()
-const initMarket  = ref(route.query.market || _settings.default_market || 'CN')
-const initSymbol  = ref(route.query.symbol || '')
+const initialSelection = researchSelection(route.query.market, route.query.symbol)
+const initMarket  = ref('CN')
+const initSymbol  = ref(initialSelection.symbol)
 
 watch(
   () => route.query,
   (q) => {
-    initMarket.value   = q.market || 'CN'
-    initSymbol.value   = q.symbol || ''
-    // Keep identity card in sync when navigating via URL
-    currentMarket.value = q.market || 'CN'
-    currentSymbol.value = q.symbol || ''
+    const selection = researchSelection(q.market, q.symbol)
+    initMarket.value = selection.market
+    initSymbol.value = selection.symbol
+    // Never relabel a legacy non-A-share ticker as an A-share security.
+    currentMarket.value = selection.market
+    currentSymbol.value = selection.symbol
     // Fill scope from query when provided (e.g. reanalyze from HistoryDetailView)
-    if (_VALID_SCOPES.has(q.scope)) {
-      analysisScope.value = q.scope
+    const scope = normalizeScope(q.scope)
+    if (_VALID_SCOPES.has(scope)) {
+      analysisScope.value = scope
     }
   },
 )
 
 // ── Current form state (for StockIdentityCard + AnalysisProgressPanel) ─────────
-const currentMarket    = ref(route.query.market || _settings.default_market || 'CN')
-const currentSymbol    = ref(route.query.symbol || '')
+const currentMarket    = ref('CN')
+const currentSymbol    = ref(initialSelection.symbol)
 const currentStockName = ref('')   // filled by StockIdentityCard via @identity event
 
 function handleFormChange({ market, symbol }) {
-  currentMarket.value = market
-  currentSymbol.value = symbol
+  const selection = researchSelection(market, symbol)
+  currentMarket.value = selection.market
+  currentSymbol.value = selection.symbol
   currentStockName.value = ''  // reset name on form change; card will re-resolve
 }
 
@@ -255,18 +286,18 @@ function onRecentSearchPick({ market, symbol }) {
 const dashboardLoading    = ref(false)
 const dashRecentReports   = ref([])
 const dashWatchlistItems  = ref([])
-const dashRecentSearches  = ref(getRecentSearches())
+const dashRecentSearches  = ref(onlyAshares(getRecentSearches()))
 const dashHotItems        = ref([])
 const dashIndustryName    = ref('')
 const dashIndustryList      = ref([])
 const dashIndustryListError = ref('')
-const dashCompareList       = ref(getCompareList())
+const dashCompareList       = ref(onlyAshares(getCompareList()))
 
 async function loadDashboardData() {
   dashboardLoading.value = true
   // Recent searches and compare list are synchronous localStorage reads
-  dashRecentSearches.value = getRecentSearches()
-  dashCompareList.value    = getCompareList()
+  dashRecentSearches.value = onlyAshares(getRecentSearches())
+  dashCompareList.value    = onlyAshares(getCompareList())
 
   const authStore = useAuthStore()
   const isLoggedIn = !!authStore.token
@@ -279,10 +310,10 @@ async function loadDashboardData() {
   ])
 
   if (reportsRes.status === 'fulfilled') {
-    dashRecentReports.value = (reportsRes.value?.items || reportsRes.value || []).slice(0, 5)
+    dashRecentReports.value = onlyAshares(reportsRes.value?.items || reportsRes.value || []).slice(0, 5)
   }
   if (watchlistRes.status === 'fulfilled') {
-    dashWatchlistItems.value = (watchlistRes.value?.items || watchlistRes.value || []).slice(0, 4)
+    dashWatchlistItems.value = onlyAshares(watchlistRes.value?.items || watchlistRes.value || []).slice(0, 4)
   }
 
   // Load industry list sorted by hot_score desc; pick the first for hot stocks
@@ -314,11 +345,13 @@ function onDashPickStock({ market, symbol }) {
 }
 
 function onDashGoReport(rep) {
+  if (!isAshareMarket(rep.market)) return
   router.push(`/history/${rep.id}`)
 }
 
 function onDashGoStock({ market, symbol }) {
-  router.push(`/stocks/${market}/${symbol}`)
+  if (!isAshareMarket(market)) return
+  router.push(`/stocks/CN/${symbol}`)
 }
 
 function onDashGoHistory() {
@@ -343,7 +376,7 @@ function onDashGoIndustryBlock(ind) {
 }
 
 function onDashGoCompare() {
-  const list = getCompareList()
+  const list = onlyAshares(getCompareList())
   if (list.length > 0) {
     router.push({ path: '/compare', query: { stocks: buildCompareQuery(list) } })
   } else {
@@ -357,8 +390,10 @@ const _VALID_SCOPES = new Set([
   'peer_only', 'news_only', 'technical_fundamental',
 ])
 
-const _initScope = _VALID_SCOPES.has(route.query.scope)
-  ? route.query.scope
+const normalizeScope = scope => scope === 'technical' ? 'technical_only' : scope
+const _routeScope = normalizeScope(route.query.scope)
+const _initScope = _VALID_SCOPES.has(_routeScope)
+  ? _routeScope
   : (_settings.default_analysis_scope || 'comprehensive')
 const analysisScope = ref(_initScope)
 
@@ -402,7 +437,6 @@ const _progressMode    = ref('time') // 'time' | 'realtime'
 
 // ── M25-b reliability guards ──────────────────────────────────────────────────
 const reportReadyHandled = ref(false)  // prevent double result processing
-const fallbackStarted    = ref(false)  // prevent double fallback
 const cancelRequested    = ref(false)  // distinguish cancel from network error
 const _isMounted         = ref(false)  // guard post-unmount state updates
 
@@ -453,8 +487,8 @@ function _onSettingsUpdate(e) {
   // Only update if user hasn't manually changed scope this session
   if (!result.value && !loading.value) {
     analysisScope.value = s.default_analysis_scope || 'comprehensive'
-    initMarket.value    = s.default_market || 'CN'
-    currentMarket.value = s.default_market || 'CN'
+    initMarket.value    = 'CN'
+    currentMarket.value = 'CN'
   }
   reportLanguage.value = s.report_language || 'zh-CN'
 }
@@ -495,7 +529,6 @@ function _resetSseState() {
   realtimeEvents.value     = []
   _progressMode.value      = 'time'
   reportReadyHandled.value = false
-  fallbackStarted.value    = false
   cancelRequested.value    = false
 }
 
@@ -540,6 +573,14 @@ async function _pollRunOnce(runId) {
 // ── Main analyze flow ─────────────────────────────────────────────────────────
 async function handleAnalyze({ market, symbol }) {
   if (loading.value) return
+  if (!analysisAvailable.value) {
+    errorMsg.value = t('analysis_paused_description')
+    return
+  }
+  if (!isAshareMarket(market)) {
+    errorMsg.value = '当前仅支持 A 股研究，请选择 A 股股票。'
+    return
+  }
 
   dismissGuide()
 
@@ -558,7 +599,7 @@ async function handleAnalyze({ market, symbol }) {
   const engineParam = showEngineSelector.value ? analysisEngine.value : undefined
 
   // ── SSE path (custom_coordinator and langgraph) ──────────────────────────
-  // engine=langgraph also uses SSE (M25-c); direct API is the fallback on failure
+  // Both engines use SSE; a lost response must never start another paid run.
   try {
     _progressMode.value = 'realtime'
 
@@ -577,7 +618,7 @@ async function handleAnalyze({ market, symbol }) {
 
     // 2. Subscribe to events
     let reportData    = null
-    let sseNetError   = null   // network/reconnect failure (→ fallback to legacy)
+    let sseNetError   = null   // network/reconnect failure; recover the existing run only
     let analysisError = null   // backend analysis_failed event
 
     await subscribeAnalysisEvents(
@@ -617,13 +658,7 @@ async function handleAnalyze({ market, symbol }) {
         if (runState?.result) {
           reportData = runState.result
         } else {
-          // Fall back to legacy blocking API
-          if (!fallbackStarted.value) {
-            fallbackStarted.value = true
-            _resetSseState()
-            await _runLegacyApi(market, symbol, undefined, controller)
-          }
-          return
+          throw new Error('尚未取得最终报告，请先查看历史报告或刷新进度；本次不会自动重新生成。')
         }
       }
     }
@@ -633,7 +668,7 @@ async function handleAnalyze({ market, symbol }) {
       if (runState?.result) {
         reportData = runState.result
       } else {
-        throw new Error('分析完成但未收到报告数据，请刷新重试。')
+        throw new Error('尚未取得最终报告，请先查看历史报告或刷新进度；本次不会自动重新生成。')
       }
     }
 
@@ -643,42 +678,11 @@ async function handleAnalyze({ market, symbol }) {
     if (!_isMounted.value) return
     if (e.name === 'AbortError' || controller.signal.aborted || cancelRequested.value) {
       errorMsg.value = t('analysis_stopped')
-    } else if (!fallbackStarted.value) {
-      // Unexpected SSE failure → fallback to legacy blocking API (preserves engine)
-      fallbackStarted.value = true
-      _resetSseState()
-      await _runLegacyApi(market, symbol, engineParam, controller)
-      return
-    } else {
-      errorMsg.value = e.message || t('analysis_request_failed')
-    }
-  } finally {
-    _stopTimer()
-    loading.value         = false
-    abortController.value = null
-  }
-}
-
-// ── Legacy blocking API (fallback / langgraph) ────────────────────────────────
-async function _runLegacyApi(market, symbol, engine, controller) {
-  _progressMode.value = 'time'
-  try {
-    const data = await runComprehensiveAnalysisV2(
-      {
-        market,
-        symbol,
-        analysis_scope:  analysisScope.value,
-        output_language: reportLanguage.value,
-        engine,
-      },
-      { signal: controller.signal },
-    )
-    if (!_isMounted.value) return
-    await _onAnalysisSuccess(data, market, symbol)
-  } catch (e) {
-    if (!_isMounted.value) return
-    if (e.name === 'AbortError' || cancelRequested.value) {
-      errorMsg.value = t('analysis_stopped')
+    } else if (e.retryable === false) {
+      // A definitive server refusal must not create a second legacy request.
+      analysisAvailable.value = false
+      availabilityVerified.value = true
+      errorMsg.value = e.message || t('analysis_paused_description')
     } else {
       errorMsg.value = e.message || t('analysis_request_failed')
     }
@@ -746,6 +750,10 @@ async function handleSave() {
 </script>
 
 <style scoped>
+.analysis-paused a { display: inline-block; margin: 8px 16px 0 0; }
+
+.research-links { display: flex; flex-wrap: wrap; gap: 16px; margin: 0 0 16px; }
+.research-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
 /* Save status shown in AnalysisResultLayout #actions slot */
 .save-status {
   font-size: 12px;

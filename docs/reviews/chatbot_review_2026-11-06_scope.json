@@ -1,0 +1,604 @@
+{
+  "review_date": "2026-11-06",
+  "timezone": "America/New_York",
+  "repository": "https://github.com/kaffy811/AStockTradingAgents",
+  "branch": "release/demo-staging",
+  "head": "e457475a99acd7c6d475d27abb379854fc741206",
+  "basis": "working tree including pre-existing uncommitted edits",
+  "scope_note": "Relevant functions/sections inspected; listing a file is not a claim that every line was audited. Downstream services not listed are not audited.",
+  "files": [
+    {
+      "path": "backend/Dockerfile",
+      "sha256": "40aff42aaf653798a5c9d69fd7b21cc05df1b7079dddfdfcec69ba67f18575e6",
+      "lines": 62
+    },
+    {
+      "path": "backend/app/agent/report_chat_cache.py",
+      "sha256": "1c7c7486329d49fb76d7b5c07f64e8d2c6e2accab7bed1385180847d13fcb384",
+      "lines": 186
+    },
+    {
+      "path": "backend/app/agent/report_chat_copilot_agent.py",
+      "sha256": "e0653108fb53ab229483d2d4a584f1bfb6e7eaef7d3c16c9145b912b8ee1be73",
+      "lines": 2262
+    },
+    {
+      "path": "backend/app/agent/report_chat_session_memory.py",
+      "sha256": "b030928f9248b4743a66e105f64ff85d94c4970ed7caa48bfe695e16c7036198",
+      "lines": 178
+    },
+    {
+      "path": "backend/app/agents/chat_llm_answerer.py",
+      "sha256": "cd06aeecbb3bc396b3feb18f1d19dfbf58477a15f3e5693ad946feaa9007795b",
+      "lines": 273
+    },
+    {
+      "path": "backend/app/agents/chat_memory.py",
+      "sha256": "71c3c25e9f98443b7954a147ff38d33fb6805130001f555b8e12eb0ebb54e234",
+      "lines": 485
+    },
+    {
+      "path": "backend/app/agents/chat_orchestrator.py",
+      "sha256": "033ed493031626ff8371c64c352768401079fb8f90c2ea66a38354c0bfbbc79a",
+      "lines": 2551
+    },
+    {
+      "path": "backend/app/agents/chat_planner/executor.py",
+      "sha256": "c801fb321a3c3246f78beaf0f54fdb9cea8db42d6b52e89e9a81bd76a672a6cb",
+      "lines": 290
+    },
+    {
+      "path": "backend/app/agents/chat_planner/rule_based_planner.py",
+      "sha256": "d34848926e44892b8e86939a3618129acc4a8cfe3241c2809ca7aa24ff82f0f7",
+      "lines": 283
+    },
+    {
+      "path": "backend/app/agents/chat_rag/base.py",
+      "sha256": "45274a8709ad4c096caf2c014863e845cd25806b3e873e061769eb21d654efc7",
+      "lines": 78
+    },
+    {
+      "path": "backend/app/agents/chat_rag/retriever.py",
+      "sha256": "557a662455172df85d51d8f1f68b0f34e4d87dfc75d83792399fdc95b8e9fb58",
+      "lines": 195
+    },
+    {
+      "path": "backend/app/agents/chat_rag/review_agents.py",
+      "sha256": "de9f7ecdec5ff21013ad97a3822e1d85ad242eeef6c1cf66a226106985715ee1",
+      "lines": 258
+    },
+    {
+      "path": "backend/app/agents/chat_safety.py",
+      "sha256": "7ef3633418e00358633cb17f2432b02a3bcdc69b8adea9479ffc2262cbc12573",
+      "lines": 210
+    },
+    {
+      "path": "backend/app/agents/chat_skills/base.py",
+      "sha256": "25d7ca52b3d10ce43d3793bb9176917aaa562541c408ad5f603c09582565b619",
+      "lines": 105
+    },
+    {
+      "path": "backend/app/agents/chat_skills/general_financial_answer_skill.py",
+      "sha256": "588dbef439f7c98d3e21fd8c08955f527a61f6f2d3e6834819a08d53bdbaf17b",
+      "lines": 348
+    },
+    {
+      "path": "backend/app/agents/chat_skills/registry.py",
+      "sha256": "b1b389cee3173d734f8d6a6175622aca6ea716ae29f06ba4384ee6317de60085",
+      "lines": 304
+    },
+    {
+      "path": "backend/app/agents/chat_skills/report_comparison_skill.py",
+      "sha256": "fda371844834e57151f9a4f2892b3c01f0125d68643f6cabad3ad446e4f32623",
+      "lines": 702
+    },
+    {
+      "path": "backend/app/agents/chat_skills/report_explanation_skill.py",
+      "sha256": "47cb95350b28c4dba217e3a4eeea290ee0189d19a9b4008ca8d019f560f55443",
+      "lines": 721
+    },
+    {
+      "path": "backend/app/agents/chat_skills/risk_first_skill.py",
+      "sha256": "4db1fc3bc7cc86a2753428da786b84db1fae4da098efc7ba376fed007f9ff936",
+      "lines": 191
+    },
+    {
+      "path": "backend/app/agents/chat_skills/stock_anomaly_skill.py",
+      "sha256": "e625bdf6a8eab064db2dae5ae182aa4bba59e0adb8b2be6a251d3738a8a8a1a0",
+      "lines": 199
+    },
+    {
+      "path": "backend/app/agents/chat_streaming.py",
+      "sha256": "05839254c18128415f21a1c5e80c9f77d6257e4cf4edb931800271b0de70c373",
+      "lines": 836
+    },
+    {
+      "path": "backend/app/agents/chat_tools/action_tools.py",
+      "sha256": "810336727d0d057e62684330485f1bbbd5cf8673f2e7b33b4e7d69fe29f1c57b",
+      "lines": 296
+    },
+    {
+      "path": "backend/app/agents/chat_tools/registry.py",
+      "sha256": "0f2a03b46d1b3159c235ae86bc61d7dc8870c94262f8a63184a95974987195ff",
+      "lines": 102
+    },
+    {
+      "path": "backend/app/agents/chat_tools/stock_tools.py",
+      "sha256": "a226889fdcc06c720947c76a262a23bf76ec90c7a21a7532b7911976e0fc1f5f",
+      "lines": 256
+    },
+    {
+      "path": "backend/app/agents/comprehensive_analysis_coordinator.py",
+      "sha256": "619379e6bb64170d55571916bc4420115062efa99e11673c09fd59fd9fe1a98e",
+      "lines": 1897
+    },
+    {
+      "path": "backend/app/agents/financial_agent.py",
+      "sha256": "28af8f2a12d598b2b17d316790ac5b97cb184228f5b6dbf462a10a9fdc20968c",
+      "lines": 1595
+    },
+    {
+      "path": "backend/app/agents/financial_runtime/compliance.py",
+      "sha256": "3589995c5fa8d8f6aabec46a3167c4bd39d7497bc7054bf92270e2d98b8588b0",
+      "lines": 53
+    },
+    {
+      "path": "backend/app/agents/financial_runtime/contracts.py",
+      "sha256": "f7af9560a434fc0342a83147b9fe98f14612e7a73939f89d5fbe1e81b1655963",
+      "lines": 255
+    },
+    {
+      "path": "backend/app/agents/financial_runtime/domain_agents.py",
+      "sha256": "5e67c70d004e7f1beb54c3187f026cac9f4a01bbef90519fa7601f5b8a8adf6a",
+      "lines": 120
+    },
+    {
+      "path": "backend/app/agents/financial_runtime/runtime.py",
+      "sha256": "4db8c480a6e27efddac7dc0f5e77695b6127ac79883c4c3d7cf5f6b64ff0a8bc",
+      "lines": 299
+    },
+    {
+      "path": "backend/app/agents/financial_runtime/tool_runtime.py",
+      "sha256": "ffa588a5b4a3d46ef273fa3d2840f7b2577956e4543402e09f7ad94da403ed72",
+      "lines": 471
+    },
+    {
+      "path": "backend/app/agents/financial_safety_postprocessor.py",
+      "sha256": "11ff114a08d198725063a29ccc521b428cbe2f7ab0a1cd9fe064bb427b26b0e6",
+      "lines": 785
+    },
+    {
+      "path": "backend/app/agents/langgraph_analysis_graph.py",
+      "sha256": "b92d0e11d1a99de2ce02aed926d3cf7392481df034294687287bde8678cd0819",
+      "lines": 562
+    },
+    {
+      "path": "backend/app/agents/orchestrator/financial_orchestrator.py",
+      "sha256": "4f149b240ced5b0086894954001f49d91adc34e68183a8993472a8f40483ad3d",
+      "lines": 457
+    },
+    {
+      "path": "backend/app/agents/realtime_analysis_runner.py",
+      "sha256": "deb122c4ec6f84bce3e65a6eaa44b18537126878b533b5e41a7a82b0cc6dfb95",
+      "lines": 419
+    },
+    {
+      "path": "backend/app/agents/schemas.py",
+      "sha256": "e8f1b3d8606a03d9377c80a40fbeb1e5db9d8efb877c1da7b1862d54a392ddcb",
+      "lines": 100
+    },
+    {
+      "path": "backend/app/agents/thinking_sanitizer.py",
+      "sha256": "d19ada235e1ca5a8c07b469f2deb5e9c00f7cf97453b4a198b80bed0b96a775b",
+      "lines": 366
+    },
+    {
+      "path": "backend/app/core/config.py",
+      "sha256": "8ef528938d2c86f448ed2c74966d31a805575cfe6f119a131cae32a9e6ce707b",
+      "lines": 392
+    },
+    {
+      "path": "backend/app/datasource/tushare_client.py",
+      "sha256": "891353fcae05bf00e71020747b79c9941413c70badb7dd88d5af2efa69571923",
+      "lines": 605
+    },
+    {
+      "path": "backend/app/llm/deepseek_client.py",
+      "sha256": "42f4a7bc88825e01160dfa07ea12ef6bd0ffeedf61ad13f972635c3d291d5006",
+      "lines": 319
+    },
+    {
+      "path": "backend/app/llm/factory.py",
+      "sha256": "1ab096cbf2fece78148073fa7a7ed5df39ad4a577a8279572ba77812a202be0f",
+      "lines": 99
+    },
+    {
+      "path": "backend/app/main.py",
+      "sha256": "148d5cc2fb1e73cc1e13a47369612b819b377238d33489c0358cfa5e4e310b98",
+      "lines": 160
+    },
+    {
+      "path": "backend/app/routers/__init__.py",
+      "sha256": "8fcf563054ce487db2e9dadcc239864e7a49a1cc3db6ffddb31fa42d2b36fc6b",
+      "lines": 14
+    },
+    {
+      "path": "backend/app/routers/chat.py",
+      "sha256": "ee87b61688c9a50e2b74294cdbd2570ee32d59f6c4d15ad1c3c9384af1bb809a",
+      "lines": 548
+    },
+    {
+      "path": "backend/app/routers/report_chat.py",
+      "sha256": "e851669e68dffb9277446a7b99b33a1903bc1f2e2148ff07d571c6f87212f572",
+      "lines": 416
+    },
+    {
+      "path": "backend/app/services/chat_service.py",
+      "sha256": "a347ac7e6a99b7abf2b2eb06057056ef1e5b563c9239225ac7ad27c2c566f27c",
+      "lines": 650
+    },
+    {
+      "path": "backend/app/services/company_chat_data_service.py",
+      "sha256": "41a5587d2833e8a03cc231ac289d8b08aee9bf67aaedbc100379dd694a556062",
+      "lines": 461
+    },
+    {
+      "path": "backend/app/services/conversation_memory_service.py",
+      "sha256": "ab4ca88394f956dea3e195a50eb0c2f3e21281aeed81aa58bdc80a7a47723172",
+      "lines": 665
+    },
+    {
+      "path": "backend/app/services/financial_metric_comparability.py",
+      "sha256": "eab13a87483d5ab02d01e464480b38d0a1d46173e6e65d9f2bd8b47b5ec7630f",
+      "lines": 256
+    },
+    {
+      "path": "backend/app/services/rate_limit_service.py",
+      "sha256": "498b90895d81dbe310fb15f2ab0e767db7be53b8ad9137ac03249ce6c31d4b9e",
+      "lines": 172
+    },
+    {
+      "path": "backend/app/services/security_entity_resolver.py",
+      "sha256": "394b5da006bed65a4c30a54bd5d3e2bc1a5af60dbf16d087356755db831c3de3",
+      "lines": 851
+    },
+    {
+      "path": "backend/app/services/stock_data_service.py",
+      "sha256": "e74d7db23d9bebd5a529fdcc3bc9649e17e54f7becdd54b6645a02c45ae5d6ab",
+      "lines": 519
+    },
+    {
+      "path": "backend/app/services/stock_eod_display.py",
+      "sha256": "8891035a146c2c1ed883d9ba11a07d17eb0ecd38f9cd76bd9bb99397ee21f929",
+      "lines": 80
+    },
+    {
+      "path": "backend/app/services/stock_eod_numeric_validation.py",
+      "sha256": "4d6602d04eac1d1d8e71ee1752f479c9252bdd3311f8cb66d817e998d5406af4",
+      "lines": 176
+    },
+    {
+      "path": "backend/app/services/tushare_eod_gateway.py",
+      "sha256": "7a944ea72938fa27ee0dce01c0c392f1981cbd16453e3c9278ffa8cd1a337e3c",
+      "lines": 259
+    },
+    {
+      "path": "backend/pyproject.toml",
+      "sha256": "feb14c5e4bbe0516b3af771eb221b6582553481e97c4d4f681a2c239c94f2160",
+      "lines": 58
+    },
+    {
+      "path": "docs/chat_agent_architecture.md",
+      "sha256": "2ebaf5050f7409850f103d03c4e92885d7bfdeb3dbd595d7f4d4a684600608d4",
+      "lines": 532
+    },
+    {
+      "path": "docs/chat_agent_capability_manifest.md",
+      "sha256": "adbccd5d84b5af6af991315671d81caf17e1f1642787b3e7db46194810e7c6a2",
+      "lines": 230
+    },
+    {
+      "path": "frontend/Dockerfile",
+      "sha256": "63d8e613212ba29e19ea64ea53090ce1b79582f0db88e8d13ceb7a847e953393",
+      "lines": 46
+    },
+    {
+      "path": "frontend/package.json",
+      "sha256": "44de16e97782794bac6e2e64f520c52128d0a620eb0d938ddbd0ff0b1fe7b563",
+      "lines": 28
+    },
+    {
+      "path": "frontend/src/components/chat/ChatMessageList.vue",
+      "sha256": "f899e01271db42ed05e5a9bbcc070abf76794c8418a7533a65e6e6881b2f8f4a",
+      "lines": 671
+    },
+    {
+      "path": "frontend/src/utils/chatReducer.js",
+      "sha256": "6fbf7b909bc6a7224c645e98399758e8159141824e6d56bd17de55e6a06f706c",
+      "lines": 493
+    },
+    {
+      "path": "frontend/src/utils/markdown.js",
+      "sha256": "97f7f58b8ca2fe734aec63bd28b425940d6af6c6d7eda459aa9a9cb14b47996f",
+      "lines": 12
+    },
+    {
+      "path": "frontend/src/views/ChatCopilotView.vue",
+      "sha256": "7d24cc5c2a67c9465c9b40cfce3a4e1b92335dadb1561959e1d337e60587b89e",
+      "lines": 1522
+    }
+  ],
+  "evidence_locations": {
+    "E01": [
+      [
+        "backend/app/agents/chat_skills/stock_anomaly_skill.py",
+        "StockAnomalySkill.run",
+        71,
+        75
+      ],
+      [
+        "backend/app/agents/chat_skills/stock_anomaly_skill.py",
+        "StockAnomalySkill.run",
+        80,
+        84
+      ]
+    ],
+    "E02": [
+      [
+        "backend/app/agents/financial_agent.py",
+        "_token_in_evidence",
+        1433,
+        1437
+      ],
+      [
+        "backend/app/agents/financial_agent.py",
+        "_remove_unsupported_numbers",
+        1450,
+        1454
+      ],
+      [
+        "backend/app/agents/chat_llm_answerer.py",
+        "_BANNED_PHRASES",
+        34,
+        38
+      ]
+    ],
+    "E03": [
+      [
+        "backend/app/agents/financial_agent.py",
+        "FinancialAgent.run / _consume_stream",
+        1166,
+        1168
+      ],
+      [
+        "backend/app/agents/chat_streaming.py",
+        "stream_chat_message / _emit",
+        373,
+        377
+      ],
+      [
+        "frontend/src/utils/chatReducer.js",
+        "ui_answer_delta handler",
+        264,
+        267
+      ]
+    ],
+    "E04": [
+      [
+        "backend/app/services/tushare_eod_gateway.py",
+        "TushareEodGateway.get_company_snapshot",
+        202,
+        206
+      ],
+      [
+        "backend/app/agents/chat_rag/review_agents.py",
+        "FreshnessReviewAgent.review",
+        86,
+        90
+      ],
+      [
+        "backend/app/services/stock_data_service.py",
+        "StockDataService.get_kline_for_agent",
+        483,
+        487
+      ]
+    ],
+    "E05": [
+      [
+        "backend/app/datasource/tushare_client.py",
+        "_to_ts_code",
+        105,
+        109
+      ],
+      [
+        "backend/app/services/security_entity_resolver.py",
+        "infer_exchange",
+        149,
+        153
+      ]
+    ],
+    "E06": [
+      [
+        "backend/app/routers/report_chat.py",
+        "report_chat",
+        286,
+        290
+      ],
+      [
+        "backend/app/agent/report_chat_session_memory.py",
+        "_mem_key",
+        29,
+        32
+      ],
+      [
+        "backend/app/main.py",
+        "router registration",
+        151,
+        154
+      ]
+    ],
+    "E07": [
+      [
+        "backend/app/agent/report_chat_cache.py",
+        "make_cache_key",
+        66,
+        70
+      ],
+      [
+        "backend/app/agent/report_chat_copilot_agent.py",
+        "ReportChatCopilotAgent._do_chat / prompt construction",
+        1745,
+        1749
+      ]
+    ],
+    "E08": [
+      [
+        "backend/app/services/rate_limit_service.py",
+        "_make_bucket_key",
+        43,
+        47
+      ],
+      [
+        "backend/app/services/rate_limit_service.py",
+        "check_rate_limit",
+        97,
+        101
+      ]
+    ],
+    "E09": [
+      [
+        "backend/app/agents/chat_streaming.py",
+        "stream_chat_message / _orchestrate",
+        400,
+        404
+      ],
+      [
+        "backend/app/agents/chat_memory.py",
+        "apply_memory_updates",
+        176,
+        180
+      ],
+      [
+        "backend/app/agents/chat_streaming.py",
+        "stream_chat_message / assistant persistence",
+        543,
+        547
+      ]
+    ],
+    "E10": [
+      [
+        "backend/app/services/chat_service.py",
+        "compact_chat_message_metadata",
+        418,
+        422
+      ],
+      [
+        "backend/app/services/chat_service.py",
+        "save_assistant_message",
+        544,
+        547
+      ]
+    ],
+    "E11": [
+      [
+        "backend/app/agents/chat_tools/registry.py",
+        "ToolRegistry.call",
+        73,
+        77
+      ]
+    ],
+    "E12": [
+      [
+        "backend/app/services/conversation_memory_service.py",
+        "build_llm_messages_with_memory",
+        626,
+        630
+      ],
+      [
+        "backend/app/services/conversation_memory_service.py",
+        "_sanitize_for_summary",
+        100,
+        104
+      ]
+    ],
+    "E13": [
+      [
+        "backend/app/agents/orchestrator/financial_orchestrator.py",
+        "FinancialOrchestrator.run_stream",
+        248,
+        252
+      ]
+    ],
+    "E14": [
+      [
+        "backend/app/routers/chat.py",
+        "confirm_chat_action",
+        427,
+        431
+      ],
+      [
+        "backend/app/agents/chat_orchestrator.py",
+        "process_confirm",
+        2547,
+        2551
+      ]
+    ],
+    "E15": [
+      [
+        "backend/app/llm/deepseek_client.py",
+        "DeepSeekClient._stream_generator",
+        276,
+        280
+      ],
+      [
+        "backend/app/agents/financial_agent.py",
+        "FinancialAgent.run signature",
+        491,
+        495
+      ],
+      [
+        "backend/app/agents/financial_agent.py",
+        "FinancialAgent.run generation timeout",
+        1171,
+        1172
+      ]
+    ],
+    "E16": [
+      [
+        "docs/chat_agent_capability_manifest.md",
+        "Known Limitations",
+        193,
+        197
+      ],
+      [
+        "backend/app/agents/chat_llm_answerer.py",
+        "generate_answer",
+        257,
+        261
+      ]
+    ]
+  },
+  "selected_test_files": [
+    "backend/tests/test_c16_financial_agent_phase1.py",
+    "backend/tests/test_c260_financial_safety_postprocessor.py",
+    "backend/tests/test_c8_memory_safety.py",
+    "backend/tests/test_phase7e_p1_6_explicit_symbol_routing.py",
+    "backend/tests/fundamental/test_phase7d_p0_6_stock_eod_numeric_validation.py",
+    "backend/tests/test_phase7e_p1_9_eod_display_normalization.py",
+    "backend/tests/fundamental/test_phase6u_e1_3_2_metric_comparability.py",
+    "backend/tests/test_c8_memory_service.py",
+    "backend/tests/test_c303_transaction_safety.py",
+    "backend/tests/test_c14_llm_answer_generation.py",
+    "backend/tests/fundamental/test_phase6j_report_chat_copilot.py",
+    "frontend/src/tests/chatReducer.test.js",
+    "frontend/src/tests/chatStreamingFix.test.js",
+    "frontend/src/tests/chatEventNormalizer.test.js",
+    "frontend/src/tests/chatP168Clarification.test.js"
+  ],
+  "test_results": {
+    "backend": 277,
+    "frontend": 91,
+    "failures": 0,
+    "full_suite": false
+  }
+}

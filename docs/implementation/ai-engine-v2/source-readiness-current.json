@@ -1,0 +1,15 @@
+{
+  "date": "2026-11-29",
+  "artifacts": "HKNA/update_report/assets/ai-engine-v2-source-joint-review-20261129",
+  "joint_review": "docs/implementation/ai-engine-v2/source-budget-joint-review.md",
+  "joint_review_state": "blocked",
+  "preparation_requests_planned": 4,
+  "formal_requests_planned": null,
+  "source_access": "available",
+  "shared_budget_state": "expired",
+  "master_export": "fixed_unapproved_candidate",
+  "source_profile_admitted": false,
+  "real_supplier_acceptance": false,
+  "budget_draft_activated": false,
+  "production_release_passed": false
+}

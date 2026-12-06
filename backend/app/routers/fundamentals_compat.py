@@ -19,8 +19,6 @@ app/routers/fundamentals_compat.py — 兼容路由（Phase 1.5）
   000001.SZ     → CN, 000001
   688981.SH     → CN, 688981
   838030.BJ     → CN, 838030
-  00700.HK      → HK, 00700
-  700.HK        → HK, 00700
   AAPL          → US, AAPL
 
 module_id 别名映射：
@@ -172,43 +170,11 @@ def _disclaimer_response(data: Any, status_code: int = 200) -> JSONResponse:
 
 
 def _parse_code(code: str) -> tuple[str, str]:
-    """
-    解析股票代码字符串，返回 (market, symbol)。
-
-    支持：
-      "600519"      → ("CN", "600519")
-      "600519.SH"   → ("CN", "600519")
-      "000001.SZ"   → ("CN", "000001")
-      "838030.BJ"   → ("CN", "838030")
-      "00700.HK"    → ("HK", "00700")
-      "700.HK"      → ("HK", "00700")
-      "AAPL"        → ("US", "AAPL")
-    """
-    code = code.strip()
-
-    if "." in code:
-        parts = code.rsplit(".", 1)
-        symbol_part = parts[0]
-        suffix = parts[1].upper()
-
-        if suffix in ("SH", "SZ", "BJ"):
-            return "CN", symbol_part
-        elif suffix == "HK":
-            # 港股：确保 5 位数字补零
-            digits = symbol_part.lstrip("0") or "0"
-            return "HK", digits.zfill(5)
-        else:
-            return "US", symbol_part
-    else:
-        # 无后缀 — 按长度和内容猜测
-        if code.isdigit():
-            if len(code) == 6:
-                return "CN", code
-            elif len(code) <= 5:
-                # 港股（短数字代码）
-                return "HK", code.zfill(5)
-        # 字母 ticker → 美股
-        return "US", code
+    from app.services.a_share_scope import parse_a_share_code
+    try:
+        return parse_a_share_code(code)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 def _resolve_module_id(module_id: str) -> str:
@@ -250,7 +216,7 @@ async def get_global_module_catalog() -> JSONResponse:
     response_description="snapshot + financial_summary 两模块的 DataEnvelope，含 group/group_seq/meta 渲染字段",
 )
 async def get_stock_overview(
-    code: str = Path(..., description="股票代码，支持 600519 / 600519.SH / 000001.SZ / 00700.HK / AAPL"),
+    code: str = Path(..., description="股票代码，支持 600519 / 600519.SH / 000001.SZ"),
 ) -> JSONResponse:
     """
     首屏快照的短路径版本，内部等同于：
@@ -259,8 +225,6 @@ async def get_stock_overview(
     支持代码格式：
     - `600519` （A 股，自动判断交易所）
     - `600519.SH` / `000001.SZ`（带后缀）
-    - `00700.HK` / `700.HK`（港股，自动补零）
-    - `AAPL` （美股 ticker）
 
     返回的每个模块 envelope 包含 Phase 2D 新增字段：
     group, group_seq, meta（含 render_type / field_labels / unit_hints）

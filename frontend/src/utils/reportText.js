@@ -1,3 +1,6 @@
+import { getLocale } from './i18n.js'
+import { englishTextForExport } from './englishPresentation.js'
+
 /**
  * reportText.js — shared text extraction / copy utilities for report export.
  * Used by DownloadMenu, ResearchActionPanel, and any future export surface.
@@ -147,11 +150,11 @@ export function buildShareText(result) {
     .slice(0, 600)
 
   return [
-    `【股票研究摘要】${identity}`,
+    `${getLocale() === 'en-US' ? 'Stock research summary: ' : '【股票研究摘要】'}${identity}`,
     '',
     plain,
     '',
-    '仅供研究参考，不构成投资建议。',
+    getLocale() === 'en-US' ? 'For research purposes only. Not investment advice.' : '仅供研究参考，不构成投资建议。',
   ].join('\n')
 }
 
@@ -164,6 +167,7 @@ export function buildShareText(result) {
  */
 export async function copyText(text) {
   try {
+    text = await englishTextForExport(text)
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text)
       return true

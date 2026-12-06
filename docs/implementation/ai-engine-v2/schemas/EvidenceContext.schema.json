@@ -1,0 +1,1128 @@
+{
+  "$defs": {
+    "ClaimContract": {
+      "additionalProperties": false,
+      "description": "Server-produced semantic permit, not model authority or truth inferred by a regex.",
+      "properties": {
+        "contract_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Contract Id",
+          "type": "string"
+        },
+        "task_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "subject_id": {
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "observation",
+            "interpretation",
+            "counter",
+            "limitation"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "predicate": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Predicate",
+          "type": "string"
+        },
+        "allowed_evidence_refs": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Allowed Evidence Refs",
+          "type": "array"
+        },
+        "required_evidence_refs": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Required Evidence Refs",
+          "type": "array"
+        },
+        "required_placeholder_refs": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "title": "Required Placeholder Refs",
+          "type": "array"
+        },
+        "allowed_template_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Allowed Template Ids",
+          "type": "array"
+        },
+        "conflict_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Conflict Id"
+        },
+        "required_capabilities": {
+          "items": {
+            "enum": [
+              "knowledge",
+              "quotes",
+              "daily_factors",
+              "official_events",
+              "media_mentions",
+              "industry_ranking",
+              "stock_ranking",
+              "screen_preview",
+              "plan_simulation",
+              "financial_factors",
+              "report_qa",
+              "full_report",
+              "backtest_win_rate"
+            ],
+            "type": "string"
+          },
+          "title": "Required Capabilities",
+          "type": "array"
+        }
+      },
+      "required": [
+        "contract_id",
+        "task_id",
+        "subject_id",
+        "kind",
+        "predicate",
+        "allowed_evidence_refs",
+        "required_evidence_refs",
+        "required_placeholder_refs",
+        "allowed_template_ids",
+        "conflict_id",
+        "required_capabilities"
+      ],
+      "title": "ClaimContract",
+      "type": "object"
+    },
+    "Conflict": {
+      "additionalProperties": false,
+      "properties": {
+        "conflict_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Conflict Id",
+          "type": "string"
+        },
+        "rule_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "relation": {
+          "enum": [
+            "cross_dimension_tension",
+            "same_metric_contradiction",
+            "price_momentum_divergence"
+          ],
+          "title": "Relation",
+          "type": "string"
+        },
+        "subject_id": {
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "support_refs": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Support Refs",
+          "type": "array"
+        },
+        "counter_refs": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Counter Refs",
+          "type": "array"
+        },
+        "confirmed_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+          "title": "Confirmed At",
+          "type": "string"
+        },
+        "limitation_code": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Limitation Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "conflict_id",
+        "rule_id",
+        "relation",
+        "subject_id",
+        "support_refs",
+        "counter_refs",
+        "confirmed_at",
+        "limitation_code"
+      ],
+      "title": "Conflict",
+      "type": "object"
+    },
+    "Coverage": {
+      "additionalProperties": false,
+      "properties": {
+        "eligible": {
+          "minimum": 0,
+          "title": "Eligible",
+          "type": "integer"
+        },
+        "valid": {
+          "minimum": 0,
+          "title": "Valid",
+          "type": "integer"
+        },
+        "industry_target": {
+          "minimum": 0,
+          "title": "Industry Target",
+          "type": "integer"
+        },
+        "industry_valid": {
+          "minimum": 0,
+          "title": "Industry Valid",
+          "type": "integer"
+        },
+        "classification_version": {
+          "title": "Classification Version",
+          "type": "string"
+        },
+        "universe_version": {
+          "title": "Universe Version",
+          "type": "string"
+        },
+        "calculation_method": {
+          "title": "Calculation Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "eligible",
+        "valid",
+        "industry_target",
+        "industry_valid",
+        "classification_version",
+        "universe_version",
+        "calculation_method"
+      ],
+      "title": "Coverage",
+      "type": "object"
+    },
+    "EvidenceItem": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "quant_fact",
+            "official_event",
+            "research_opinion",
+            "media_mention",
+            "coverage",
+            "missing",
+            "policy"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "subject_id": {
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "snapshot_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Snapshot Id",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_entitlement": {
+          "const": "admitted",
+          "title": "Source Entitlement",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "source_digest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Source Digest",
+          "type": "string"
+        },
+        "time": {
+          "$ref": "#/$defs/TimeBasis"
+        },
+        "window_id": {
+          "title": "Window Id",
+          "type": "string"
+        },
+        "metric_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Metric Id"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "unit": {
+          "enum": [
+            "CNY",
+            "ratio",
+            "count",
+            "multiple",
+            "text",
+            "not_applicable"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "format_id": {
+          "enum": [
+            "cny_yuan_2",
+            "percent_2",
+            "integer",
+            "multiple_2",
+            "plain_text",
+            "na"
+          ],
+          "title": "Format Id",
+          "type": "string"
+        },
+        "text_value": {
+          "anyOf": [
+            {
+              "maxLength": 1200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Text Value"
+        },
+        "reason_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason Code"
+        },
+        "required_capability": {
+          "enum": [
+            "knowledge",
+            "quotes",
+            "daily_factors",
+            "official_events",
+            "media_mentions",
+            "industry_ranking",
+            "stock_ranking",
+            "screen_preview",
+            "plan_simulation",
+            "financial_factors",
+            "report_qa",
+            "full_report",
+            "backtest_win_rate"
+          ],
+          "title": "Required Capability",
+          "type": "string"
+        },
+        "permitted_predicates": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 12,
+          "minItems": 1,
+          "title": "Permitted Predicates",
+          "type": "array"
+        },
+        "display_name": {
+          "maxLength": 100,
+          "title": "Display Name",
+          "type": "string"
+        },
+        "methodology": {
+          "$ref": "#/$defs/MetricContext"
+        },
+        "planned_event_date": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Planned Event Date"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "kind",
+        "subject_id",
+        "snapshot_id",
+        "source_id",
+        "source_entitlement",
+        "revision",
+        "source_digest",
+        "time",
+        "window_id",
+        "metric_id",
+        "value",
+        "unit",
+        "format_id",
+        "text_value",
+        "reason_code",
+        "required_capability",
+        "permitted_predicates",
+        "display_name",
+        "methodology"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "Horizon": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "enum": [
+            "trading_sessions",
+            "calendar_days",
+            "latest_published_close",
+            "explicit_range"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "count": {
+          "anyOf": [
+            {
+              "maximum": 7560,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Count"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End"
+        }
+      },
+      "required": [
+        "basis",
+        "count",
+        "start",
+        "end"
+      ],
+      "title": "Horizon",
+      "type": "object"
+    },
+    "InputSnapshotTime": {
+      "additionalProperties": false,
+      "properties": {
+        "snapshot_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Snapshot Id",
+          "type": "string"
+        },
+        "available_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+          "title": "Available At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "snapshot_id",
+        "available_at"
+      ],
+      "title": "InputSnapshotTime",
+      "type": "object"
+    },
+    "MetricContext": {
+      "additionalProperties": false,
+      "properties": {
+        "factor_version": {
+          "title": "Factor Version",
+          "type": "string"
+        },
+        "formula_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Formula Id"
+        },
+        "source_field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Field"
+        },
+        "source_unit": {
+          "title": "Source Unit",
+          "type": "string"
+        },
+        "input_snapshot_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "title": "Input Snapshot Ids",
+          "type": "array"
+        },
+        "window_start": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Window Start"
+        },
+        "window_end": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Window End"
+        },
+        "calendar_version": {
+          "title": "Calendar Version",
+          "type": "string"
+        },
+        "adjustment_basis": {
+          "enum": [
+            "nominal",
+            "qfq",
+            "hfq",
+            "not_applicable"
+          ],
+          "title": "Adjustment Basis",
+          "type": "string"
+        },
+        "adjustment_anchor": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Adjustment Anchor"
+        },
+        "sample_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sample Count"
+        }
+      },
+      "required": [
+        "factor_version",
+        "formula_id",
+        "source_field",
+        "source_unit",
+        "input_snapshot_ids",
+        "window_start",
+        "window_end",
+        "calendar_version",
+        "adjustment_basis",
+        "adjustment_anchor",
+        "sample_count"
+      ],
+      "title": "MetricContext",
+      "type": "object"
+    },
+    "RoutePlan": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "intent_plan.v2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "execute",
+            "clarification_needed",
+            "safe_response",
+            "out_of_scope"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "tasks": {
+          "items": {
+            "$ref": "#/$defs/Task"
+          },
+          "maxItems": 6,
+          "title": "Tasks",
+          "type": "array"
+        },
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/Target"
+          },
+          "maxItems": 8,
+          "title": "Candidates",
+          "type": "array"
+        },
+        "active_symbol": {
+          "anyOf": [
+            {
+              "pattern": "^CN/(SSE|SZSE|BSE)/[0-9]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Active Symbol"
+        },
+        "active_scope": {
+          "enum": [
+            "instrument",
+            "industry",
+            "concept",
+            "market",
+            "knowledge",
+            "none"
+          ],
+          "title": "Active Scope",
+          "type": "string"
+        },
+        "context_revision": {
+          "minimum": 0,
+          "title": "Context Revision",
+          "type": "integer"
+        },
+        "decision_basis": {
+          "enum": [
+            "master_exact",
+            "verified_alias",
+            "explicit_reference",
+            "rule",
+            "classifier",
+            "unresolved"
+          ],
+          "title": "Decision Basis",
+          "type": "string"
+        },
+        "reason_codes": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Reason Codes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "decision",
+        "tasks",
+        "candidates",
+        "active_symbol",
+        "active_scope",
+        "context_revision",
+        "decision_basis",
+        "reason_codes"
+      ],
+      "title": "RoutePlan",
+      "type": "object"
+    },
+    "Target": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "instrument",
+            "industry",
+            "concept",
+            "market",
+            "knowledge"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "label"
+      ],
+      "title": "Target",
+      "type": "object"
+    },
+    "Task": {
+      "additionalProperties": false,
+      "properties": {
+        "task_id": {
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "title": "Task Id",
+          "type": "string"
+        },
+        "intent": {
+          "enum": [
+            "KNOWLEDGE",
+            "MARKET",
+            "INDUSTRY",
+            "STOCK_DIAGNOSIS",
+            "RANKING_QUERY",
+            "PLAN_SIMULATION"
+          ],
+          "title": "Intent",
+          "type": "string"
+        },
+        "subtype": {
+          "enum": [
+            "definition",
+            "rule",
+            "support",
+            "news",
+            "quote",
+            "overview",
+            "rank",
+            "screen_preview",
+            "simulate"
+          ],
+          "title": "Subtype",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/Target"
+          },
+          "maxItems": 4,
+          "title": "Targets",
+          "type": "array"
+        },
+        "horizon": {
+          "$ref": "#/$defs/Horizon"
+        },
+        "metric_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Metric Id"
+        },
+        "top_k": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Top K"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Direction"
+        },
+        "required_capabilities": {
+          "items": {
+            "enum": [
+              "knowledge",
+              "quotes",
+              "daily_factors",
+              "official_events",
+              "media_mentions",
+              "industry_ranking",
+              "stock_ranking",
+              "screen_preview",
+              "plan_simulation",
+              "financial_factors",
+              "report_qa",
+              "full_report",
+              "backtest_win_rate"
+            ],
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Required Capabilities",
+          "type": "array"
+        }
+      },
+      "required": [
+        "task_id",
+        "intent",
+        "subtype",
+        "targets",
+        "horizon",
+        "metric_id",
+        "top_k",
+        "direction",
+        "required_capabilities"
+      ],
+      "title": "Task",
+      "type": "object"
+    },
+    "TimeBasis": {
+      "additionalProperties": false,
+      "properties": {
+        "trade_date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "title": "Trade Date",
+          "type": "string"
+        },
+        "market_timezone": {
+          "const": "Asia/Shanghai",
+          "title": "Market Timezone",
+          "type": "string"
+        },
+        "event_time": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Event Time"
+        },
+        "source_published_at": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source Published At"
+        },
+        "recording_basis": {
+          "default": "source_published",
+          "enum": [
+            "source_published",
+            "observed_close"
+          ],
+          "title": "Recording Basis",
+          "type": "string"
+        },
+        "fetched_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+          "title": "Fetched At",
+          "type": "string"
+        },
+        "available_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+          "title": "Available At",
+          "type": "string"
+        },
+        "published_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+          "title": "Published At",
+          "type": "string"
+        },
+        "validated_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+          "title": "Validated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trade_date",
+        "market_timezone",
+        "event_time",
+        "source_published_at",
+        "fetched_at",
+        "available_at",
+        "published_at",
+        "validated_at"
+      ],
+      "title": "TimeBasis",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "evidence_context.v2",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "context_id": {
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "title": "Context Id",
+      "type": "string"
+    },
+    "user_query": {
+      "maxLength": 10000,
+      "minLength": 1,
+      "title": "User Query",
+      "type": "string"
+    },
+    "fixture_only": {
+      "title": "Fixture Only",
+      "type": "boolean"
+    },
+    "owner_scope_hash": {
+      "title": "Owner Scope Hash",
+      "type": "string"
+    },
+    "request_hash": {
+      "title": "Request Hash",
+      "type": "string"
+    },
+    "as_of": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+      "title": "As Of",
+      "type": "string"
+    },
+    "plan": {
+      "$ref": "#/$defs/RoutePlan"
+    },
+    "coverage": {
+      "$ref": "#/$defs/Coverage"
+    },
+    "enabled_capabilities": {
+      "items": {
+        "enum": [
+          "knowledge",
+          "quotes",
+          "daily_factors",
+          "official_events",
+          "media_mentions",
+          "industry_ranking",
+          "stock_ranking",
+          "screen_preview",
+          "plan_simulation",
+          "financial_factors",
+          "report_qa",
+          "full_report",
+          "backtest_win_rate"
+        ],
+        "type": "string"
+      },
+      "title": "Enabled Capabilities",
+      "type": "array"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/EvidenceItem"
+      },
+      "maxItems": 100,
+      "title": "Evidence",
+      "type": "array"
+    },
+    "conflict_flag": {
+      "title": "Conflict Flag",
+      "type": "boolean"
+    },
+    "counter_evidence": {
+      "items": {
+        "$ref": "#/$defs/Conflict"
+      },
+      "maxItems": 12,
+      "title": "Counter Evidence",
+      "type": "array"
+    },
+    "input_snapshots": {
+      "items": {
+        "$ref": "#/$defs/InputSnapshotTime"
+      },
+      "maxItems": 200,
+      "title": "Input Snapshots",
+      "type": "array"
+    },
+    "claim_contracts": {
+      "items": {
+        "$ref": "#/$defs/ClaimContract"
+      },
+      "maxItems": 24,
+      "title": "Claim Contracts",
+      "type": "array"
+    },
+    "allowed_action_ids": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+        "type": "string"
+      },
+      "maxItems": 3,
+      "title": "Allowed Action Ids",
+      "type": "array"
+    },
+    "missing_reason_codes": {
+      "items": {
+        "pattern": "^[a-z][a-z0-9_]{0,63}$",
+        "type": "string"
+      },
+      "title": "Missing Reason Codes",
+      "type": "array"
+    },
+    "counter_search_status": {
+      "enum": [
+        "qualified_counter_found",
+        "searched_no_qualified_counter",
+        "search_unavailable",
+        "not_applicable"
+      ],
+      "title": "Counter Search Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "context_id",
+    "user_query",
+    "fixture_only",
+    "owner_scope_hash",
+    "request_hash",
+    "as_of",
+    "plan",
+    "coverage",
+    "enabled_capabilities",
+    "evidence",
+    "conflict_flag",
+    "counter_evidence",
+    "claim_contracts",
+    "allowed_action_ids",
+    "missing_reason_codes",
+    "counter_search_status"
+  ],
+  "title": "EvidenceContext",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

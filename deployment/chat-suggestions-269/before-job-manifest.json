@@ -1,0 +1,19 @@
+{
+  "approved_market_date": "2026-11-17",
+  "baseline_policy": "exact_paired_7ce9_e1fc_dfaf_for_authorized_repair_cutover_and_rollback",
+  "commit": "dfaf160b132e25a6c416d1d98b14d781499823a2",
+  "files": {
+    "panxiao-shared-daily-e1fc.service": "0d040ab326d47aefd915d8dd69642285dd04a16554019c9c58acb1a41c73d270",
+    "panxiao-shared-daily-e1fc.timer": "aad405816a0e0de4621122137b8b0ba2a9173ae683a43134427d846b13e06b4b",
+    "run.py": "a717f7e8cddf97cc4256a20d3d262a8f1f5c2d632e3799fa3824967e3e8795cc",
+    "worker.py": "56f89de8a725b55ab24ef6f45fb36aa34e0d428ee87e93c00382dc8eeecacd03"
+  },
+  "full_release_accepted": false,
+  "image": "sha256:180bd3756456e049daf0d6f5126227cffa7caab997250a6f8883f0f7bdb83b52",
+  "scheduled_times": [
+    "16:10",
+    "16:20",
+    "16:30"
+  ],
+  "timezone": "Asia/Shanghai"
+}

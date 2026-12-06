@@ -1,9 +1,14 @@
 import { baseFetch } from './http.js'
+import { getLocale } from '../utils/i18n.js'
+
+export function getMarketSnapshot() {
+  return baseFetch('/stocks/market-snapshot')
+}
 
 /**
  * 获取股票最新行情快照（价格、涨跌幅）。
  *
- * @param {string} market - 'CN' | 'HK'
+ * @param {string} market - 'CN'
  * @param {string} symbol - 股票代码
  * @returns {Promise<QuoteResponse>}
  */
@@ -14,7 +19,7 @@ export function getStockQuote(market, symbol) {
 /**
  * 获取股票相关新闻。
  *
- * @param {string} market    - 'CN' | 'HK'
+ * @param {string} market    - 'CN'
  * @param {string} symbol    - 股票代码
  * @param {object} [options]
  * @param {number} [options.hours_back=72] - 时间窗口（小时）
@@ -24,14 +29,15 @@ export function getStockQuote(market, symbol) {
 export function getStockNews(market, symbol, options = {}) {
   const { hours_back = 72, limit = 20 } = options
   const params = new URLSearchParams({ hours_back: String(hours_back), limit: String(limit) })
+  if (getLocale() === 'en-US') params.set('language', 'en-US')
   return baseFetch(`/stocks/${market}/${symbol.trim()}/news?${params}`)
 }
 
 /**
  * 股票搜索 / 代码联想。
- * CN 支持 symbol 前缀 + name 关键词；HK 返回 items=[]。
+ * A 股支持代码前缀与名称关键词。
  *
- * @param {string} market  - 'CN' | 'HK'
+ * @param {string} market  - 'CN'
  * @param {string} q       - 搜索词（原样传入，不 trim，后端处理）
  * @param {number} [limit=10] - 1–20
  * @returns {Promise<StockSearchResponse>}
@@ -44,7 +50,7 @@ export function searchStocks(market, q, limit = 10) {
 /**
  * 获取 K 线 OHLCV 数据。
  *
- * @param {string} market   - 'CN' | 'HK'（原样传入，不转换）
+ * @param {string} market   - 'CN'（原样传入，不转换）
  * @param {string} symbol   - 股票代码（保留前导零，只做 trim）
  * @param {object} options
  * @param {string} [options.period='daily']  - 'daily' | 'weekly' | 'monthly'
@@ -66,7 +72,7 @@ export function getKline(market, symbol, options = {}) {
  * 股票详情页首屏聚合接口：行情、行业、自选状态、最近报告摘要一次返回。
  * 任一子数据失败不阻塞整体，降级返回 null/failed 状态。
  *
- * @param {string} market - 'CN' | 'HK'
+ * @param {string} market - 'CN'
  * @param {string} symbol - 股票代码
  * @returns {Promise<StockProfileResponse>}
  */

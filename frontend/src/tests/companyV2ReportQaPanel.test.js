@@ -4,9 +4,9 @@ describe('CompanyV2ReportQaPanel', () => {
   it('has unindexed and indexing states', async () => {
     const raw = await import('../components/company-v2/reports/CompanyV2ReportQaPanel.vue?raw')
     const status = await import('../components/company-v2/reports/CompanyV2ReportRagStatus.vue?raw')
-    expect(status.default).toContain('未索引')
-    expect(raw.default).toContain('索引中')
-    expect(raw.default).toContain('建立报告问答索引')
+    expect(status.default).toContain('未准备原文')
+    expect(raw.default).toContain('正在准备财报…')
+    expect(raw.default).toContain('准备原文检索')
   })
 
   it('does not auto index on mount', async () => {
@@ -41,7 +41,7 @@ describe('CompanyV2ReportQaPanel', () => {
 
   it('timeline has explicit report analysis toggle and is not default expanded', async () => {
     const raw = await import('../components/company-v2/CompanyV2ReportTimeline.vue?raw')
-    expect(raw.default).toContain('分析此报告')
+    expect(raw.default).toContain('定位报告原文')
     expect(raw.default).toContain('report-qa-toggle-btn')
     expect(raw.default).toContain('qaOpenId === reportId(item)')
     expect(raw.default).not.toContain('qaOpenId = reportId')

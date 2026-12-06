@@ -12,11 +12,22 @@
 
       <!-- Buttons (only when still pending) -->
       <div v-if="!isResolved" class="confirm-actions">
-        <button class="confirm-btn confirm-btn--ok" @click="onConfirm">
+        <button class="confirm-btn confirm-btn--ok" :disabled="disabled" @click="$emit('confirm', confirmation)">
           {{ t('chat_confirm') }}
         </button>
-        <button class="confirm-btn confirm-btn--cancel" @click="onCancel">
+        <button class="confirm-btn confirm-btn--cancel" :disabled="disabled" @click="$emit('cancel', confirmation)">
           {{ t('chat_cancel') }}
+        </button>
+      </div>
+
+      <div v-else-if="pending" class="confirm-resolved" role="status">
+        {{ t('chat_confirmation_updating') }}
+      </div>
+
+      <div v-else-if="uncertain" class="confirm-resolved">
+        <p role="status">{{ t('chat_confirmation_unknown') }}</p>
+        <button class="confirm-btn confirm-btn--cancel" :disabled="disabled" @click="$emit('refresh', confirmation)">
+          {{ t('chat_confirmation_refresh') }}
         </button>
       </div>
 
@@ -36,42 +47,36 @@
       </div>
 
       <!-- Confirmed / executed state -->
-      <div v-else-if="resolvedAction === 'confirmed' || apiStatus === 'executed'" class="confirm-resolved">
+      <div v-else-if="apiStatus === 'confirmed' || apiStatus === 'executed'" class="confirm-resolved">
         <span class="is-confirmed">✓ {{ t('chat_confirmed') }}</span>
       </div>
 
       <!-- Cancelled state -->
-      <div v-else class="confirm-resolved">
+      <div v-else-if="apiStatus === 'cancelled'" class="confirm-resolved">
         <span class="is-cancelled">✗ {{ t('chat_cancelled') }}</span>
       </div>
+      <div v-else class="confirm-resolved">{{ t('chat_confirmation_unknown') }}</div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from '../../utils/i18n.js'
 
 const props = defineProps({
   confirmation: { type: Object, required: true },
+  disabled: { type: Boolean, default: false },
+  pending: { type: Boolean, default: false },
+  uncertain: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['confirm', 'cancel'])
+defineEmits(['confirm', 'cancel', 'refresh'])
 
 const { t } = useI18n()
 
-// Local click state — prevents duplicate clicks before API responds
-const resolved       = ref(false)
-const resolvedAction = ref('')
-
-// Status from the API (written back to confirmation.status by parent)
-const apiStatus = computed(() => props.confirmation?.status ?? 'pending')
-
-// Card is resolved if the user already clicked OR if the API updated status
-const isResolved = computed(() =>
-  resolved.value ||
-  ['executing', 'executed', 'confirmed', 'cancelled', 'failed', 'expired'].includes(apiStatus.value)
-)
+const apiStatus = computed(() => props.confirmation?.status ?? 'unknown')
+const isResolved = computed(() => props.pending || props.uncertain || apiStatus.value !== 'pending')
 
 function renderText(text) {
   if (!text) return ''
@@ -82,19 +87,6 @@ function renderText(text) {
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
 }
 
-function onConfirm() {
-  if (isResolved.value) return
-  resolved.value       = true
-  resolvedAction.value = 'confirmed'
-  emit('confirm', props.confirmation)
-}
-
-function onCancel() {
-  if (isResolved.value) return
-  resolved.value       = true
-  resolvedAction.value = 'cancelled'
-  emit('cancel', props.confirmation)
-}
 </script>
 
 <style scoped>
@@ -142,6 +134,7 @@ function onCancel() {
   transition: opacity 0.15s, transform 0.1s;
 }
 .confirm-btn:active { transform: scale(0.97); }
+.confirm-btn:disabled { opacity: 0.55; cursor: default; }
 
 .confirm-btn--ok {
   background: var(--accent-gradient, var(--accent));

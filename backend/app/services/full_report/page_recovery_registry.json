@@ -1,0 +1,1223 @@
+{
+  "version": "full-page-source-validation-v1",
+  "scope": "fixed original page recovery assets; not a financial approval or general OCR waiver",
+  "pages": [
+    {
+      "pdf_sha256": "cec88d9c6ded328ac9b467ba55254ab831b906dfc613982f6ac0504fc2055a12",
+      "physical_page": 1,
+      "sample_id": "000333.SZ-2025-semi_annual",
+      "source_role": "cover_identity",
+      "native_blocks_sha256": "7225061dfc30894c556960be1350f095eca689f1c0b12f8a2ab0448e96f2ac17",
+      "render": {
+        "engine": "pdftoppm version 25.05.0",
+        "dpi": 200,
+        "png_sha256": "6fa1f74d4b077c5313e7acad7bdd86cc62fbc4de62ba332a13fa916bba4d2449"
+      },
+      "ocr_receipt": {
+        "engine": "AppleVision",
+        "revision": 3,
+        "input": "midea-1.png",
+        "os": "Version 26.3 (Build 25D125)",
+        "lines": [
+          {
+            "confidence": 1,
+            "bbox": [
+              0.7166324415708137,
+              0.03924418562633114,
+              0.9281314170363045,
+              0.08589743597011035
+            ],
+            "text": "Midea"
+          },
+          {
+            "confidence": 0.3,
+            "bbox": [
+              0.11909650530126918,
+              0.18162393027200108,
+              0.8706365544009896,
+              0.3313953483951648
+            ],
+            "text": "风和中出发"
+          },
+          {
+            "confidence": 0.3,
+            "bbox": [
+              0.11704311378234146,
+              0.34572649766551244,
+              0.8603696168856139,
+              0.5116279034564446
+            ],
+            "text": "者写新故事"
+          },
+          {
+            "confidence": 0.3,
+            "bbox": [
+              0.2648870650337409,
+              0.5448717937528486,
+              0.7885010282243017,
+              0.6104651154634189
+            ],
+            "text": "2025类年烹报点"
+          },
+          {
+            "confidence": 0.5,
+            "bbox": [
+              0.5174537978530087,
+              0.5871794869288209,
+              0.7823408591969571,
+              0.6104651155165925
+            ],
+            "text": "美的集团股份有限公司"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.85626283184382,
+              0.8401162796145327,
+              0.9363449698868926,
+              0.8561046507218462
+            ],
+            "text": "股票代码"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.7125256734540675,
+              0.8589743588497744,
+              0.9383983544133423,
+              0.8910256409010564
+            ],
+            "text": "000333.SZ"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.755566755047354,
+              0.8893154748016195,
+              0.9384784168804103,
+              0.9231845253084722
+            ],
+            "text": "0300.HK"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.8561906582736009,
+              0.9256714025345193,
+              0.9364171459372665,
+              0.9406076670942732
+            ],
+            "text": "2025.08"
+          }
+        ]
+      },
+      "ocr_receipt_sha256": "3c0f905b3a4e627ed97f1d85c22c9775317ce9d5a9674f177637dd15c958702c",
+      "ocr_engine_binary_sha256": "ea0f41d6e5641dfaaee7c4a4a0b8cbd65973dd18674b5f3c9d001bc223d67fb5",
+      "ocr_engine_source_sha256": "371d9cbde355d2251c73ff31ee48a85b3eaccc7d08d6e18e6ba7919720d56b0a",
+      "recognition_languages": [
+        "zh-Hans",
+        "en-US"
+      ],
+      "verified_image_text": [
+        {
+          "block_id": "p1-ocr-1",
+          "text": "Midea",
+          "bbox": [
+            0.7166324415708137,
+            0.03924418562633114,
+            0.9281314170363045,
+            0.08589743597011035
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p1-ocr-2",
+          "text": "风雨中出发",
+          "bbox": [
+            0.11909650530126918,
+            0.18162393027200108,
+            0.8706365544009896,
+            0.3313953483951648
+          ],
+          "source_method": "development_ai_visual_transcription_correction_not_professional_approval"
+        },
+        {
+          "block_id": "p1-ocr-3",
+          "text": "书写新故事",
+          "bbox": [
+            0.11704311378234146,
+            0.34572649766551244,
+            0.8603696168856139,
+            0.5116279034564446
+          ],
+          "source_method": "development_ai_visual_transcription_correction_not_professional_approval"
+        },
+        {
+          "block_id": "p1-ocr-4",
+          "text": "2025 半年度报告",
+          "bbox": [
+            0.2648870650337409,
+            0.5448717937528486,
+            0.7885010282243017,
+            0.6104651154634189
+          ],
+          "source_method": "development_ai_visual_transcription_correction_not_professional_approval"
+        },
+        {
+          "block_id": "p1-ocr-5",
+          "text": "美的集团股份有限公司",
+          "bbox": [
+            0.5174537978530087,
+            0.5871794869288209,
+            0.7823408591969571,
+            0.6104651155165925
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p1-ocr-6",
+          "text": "股票代码",
+          "bbox": [
+            0.85626283184382,
+            0.8401162796145327,
+            0.9363449698868926,
+            0.8561046507218462
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p1-ocr-7",
+          "text": "000333.SZ",
+          "bbox": [
+            0.7125256734540675,
+            0.8589743588497744,
+            0.9383983544133423,
+            0.8910256409010564
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p1-ocr-8",
+          "text": "0300.HK",
+          "bbox": [
+            0.755566755047354,
+            0.8893154748016195,
+            0.9384784168804103,
+            0.9231845253084722
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p1-ocr-9",
+          "text": "2025.08",
+          "bbox": [
+            0.8561906582736009,
+            0.9256714025345193,
+            0.9364171459372665,
+            0.9406076670942732
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p1-ocr-english-1",
+          "text": "RIDING THE",
+          "bbox": [
+            0.322580645657258,
+            0.2909660871729838,
+            0.42177419404435484,
+            0.30179538326873756
+          ],
+          "source_method": "cropped_original_english_ocr_crosschecked_with_render"
+        },
+        {
+          "block_id": "p1-ocr-english-2",
+          "text": "STORM OPENING",
+          "bbox": [
+            0.3217741943682796,
+            0.30806497574807634,
+            0.46935483952956986,
+            0.3188942718438301
+          ],
+          "source_method": "cropped_original_english_ocr_crosschecked_with_render"
+        },
+        {
+          "block_id": "p1-ocr-english-3",
+          "text": "NEW CHAPTERS",
+          "bbox": [
+            0.3225806459318996,
+            0.32516386432031913,
+            0.4612903233512545,
+            0.335993160416073
+          ],
+          "source_method": "cropped_original_english_ocr_crosschecked_with_render"
+        }
+      ],
+      "visual_corrections": [
+        {
+          "observed_ocr": "风和中出发",
+          "verified_visible_text": "风雨中出发",
+          "bbox": [
+            0.11909650530126918,
+            0.18162393027200108,
+            0.8706365544009896,
+            0.3313953483951648
+          ],
+          "method": "development_ai_visual_transcription_correction_not_professional_approval"
+        },
+        {
+          "observed_ocr": "者写新故事",
+          "verified_visible_text": "书写新故事",
+          "bbox": [
+            0.11704311378234146,
+            0.34572649766551244,
+            0.8603696168856139,
+            0.5116279034564446
+          ],
+          "method": "development_ai_visual_transcription_correction_not_professional_approval"
+        },
+        {
+          "observed_ocr": "2025类年烹报点",
+          "verified_visible_text": "2025 半年度报告",
+          "bbox": [
+            0.2648870650337409,
+            0.5448717937528486,
+            0.7885010282243017,
+            0.6104651154634189
+          ],
+          "method": "development_ai_visual_transcription_correction_not_professional_approval"
+        }
+      ],
+      "additional_ocr": [
+        {
+          "receipt": {
+            "lines": [
+              {
+                "bbox": [
+                  0.0909090931454545,
+                  0.13939393906060604,
+                  0.5381818204181817,
+                  0.25454545421212127
+                ],
+                "text": "RIDING THE",
+                "confidence": 1
+              },
+              {
+                "bbox": [
+                  0.08727273096969694,
+                  0.3212121209090909,
+                  0.7527272764242424,
+                  0.436363636060606
+                ],
+                "text": "STORM OPENING",
+                "confidence": 1
+              },
+              {
+                "bbox": [
+                  0.09090909438383836,
+                  0.5030303027272728,
+                  0.7163636398383838,
+                  0.618181817878788
+                ],
+                "text": "NEW CHAPTERS",
+                "confidence": 1
+              }
+            ],
+            "engine": "AppleVision",
+            "input": "midea-english-crop.png",
+            "revision": 3,
+            "os": "Version 26.3 (Build 25D125)"
+          },
+          "receipt_sha256": "e2e31f5fc372469d46af33981691e12c4ef695909982213222d63d615a737278",
+          "render": {
+            "dpi": 300,
+            "crop_pixels": [
+              750,
+              975,
+              550,
+              330
+            ],
+            "png_sha256": "7b61dffc06869bd3443a9166b74c4bedc9d5dcda97c38a8b441fb3112f81e1c6"
+          },
+          "recognition_languages": [
+            "en-US"
+          ],
+          "engine_binary_sha256": "c2b39df83e620d860d750ab6bc964172587d3ab09694905b60bdb8e1791528f4"
+        }
+      ],
+      "coverage_validation": "all_visible_text_checked_against_render_by_development_ai_not_professional_signoff",
+      "financial_fact_admission": false,
+      "human_review_status": "not_performed",
+      "image_content_policy": "retain printed text; do not identify a person from a face or treat marketing text as verified operating quality",
+      "native_and_visible_dates_are_separate": true,
+      "expected_content_sha256": "c9a5d76a325ed35e4db8d730755cc09c31632f3a56e40f69de322ce183b9b99a"
+    },
+    {
+      "pdf_sha256": "44a8759c94e1ba92f1d96897ca3778592d9a7eb33b53420c19268f0b140d81c3",
+      "physical_page": 6,
+      "sample_id": "600036.SH-2024-annual",
+      "source_role": "portrait_caption",
+      "native_blocks_sha256": "e43271a856847de60f1cb6dd825344f6d0fbc62164419794d3e6457db21c0a32",
+      "render": {
+        "engine": "pdftoppm version 25.05.0",
+        "dpi": 200,
+        "png_sha256": "8aa2f6ba72d32d57e8e695b26ddb36a00c72300f7a5ca8ded9d96f952c96b52b"
+      },
+      "ocr_receipt": {
+        "revision": 3,
+        "input": "cmb-annual-6.png",
+        "lines": [
+          {
+            "text": "招商银行股份有限公司",
+            "confidence": 1,
+            "bbox": [
+              0.09467455679279672,
+              0.04051647391395374,
+              0.2287968402486235,
+              0.050872092969140414
+            ]
+          },
+          {
+            "text": "2024年度报告（A股）",
+            "confidence": 0.5,
+            "bbox": [
+              0.09467455764667959,
+              0.053779069803388646,
+              0.2189349122941488,
+              0.06411398019869752
+            ]
+          },
+          {
+            "text": "董事长致辞",
+            "confidence": 1,
+            "bbox": [
+              0.28402366975081483,
+              0.03918076586157315,
+              0.35305719908547706,
+              0.05253784511357673
+            ]
+          },
+          {
+            "text": "5",
+            "confidence": 1,
+            "bbox": [
+              0.954635108742787,
+              0.03924418602795254,
+              0.9644970410106645,
+              0.04941860441536139
+            ]
+          },
+          {
+            "text": "缪建民",
+            "confidence": 1,
+            "bbox": [
+              0.16568047251635404,
+              0.8502906977759266,
+              0.2386587770645138,
+              0.8691860465736373
+            ]
+          },
+          {
+            "text": "董事长",
+            "confidence": 1,
+            "bbox": [
+              0.16370808726949876,
+              0.8764534887508818,
+              0.2130177497620594,
+              0.8882457701827915
+            ]
+          }
+        ],
+        "engine": "AppleVision",
+        "os": "Version 26.3 (Build 25D125)"
+      },
+      "ocr_receipt_sha256": "797d31f00f392bf0430c3730b4dddc7cd170454d31faec2b0a62a31059433b6f",
+      "ocr_engine_binary_sha256": "ea0f41d6e5641dfaaee7c4a4a0b8cbd65973dd18674b5f3c9d001bc223d67fb5",
+      "ocr_engine_source_sha256": "371d9cbde355d2251c73ff31ee48a85b3eaccc7d08d6e18e6ba7919720d56b0a",
+      "recognition_languages": [
+        "zh-Hans",
+        "en-US"
+      ],
+      "verified_image_text": [
+        {
+          "block_id": "p6-ocr-1",
+          "text": "招商银行股份有限公司",
+          "bbox": [
+            0.09467455679279672,
+            0.04051647391395374,
+            0.2287968402486235,
+            0.050872092969140414
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p6-ocr-2",
+          "text": "2024年度报告（A股）",
+          "bbox": [
+            0.09467455764667959,
+            0.053779069803388646,
+            0.2189349122941488,
+            0.06411398019869752
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p6-ocr-3",
+          "text": "董事长致辞",
+          "bbox": [
+            0.28402366975081483,
+            0.03918076586157315,
+            0.35305719908547706,
+            0.05253784511357673
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p6-ocr-4",
+          "text": "5",
+          "bbox": [
+            0.954635108742787,
+            0.03924418602795254,
+            0.9644970410106645,
+            0.04941860441536139
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p6-ocr-5",
+          "text": "缪建民",
+          "bbox": [
+            0.16568047251635404,
+            0.8502906977759266,
+            0.2386587770645138,
+            0.8691860465736373
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p6-ocr-6",
+          "text": "董事长",
+          "bbox": [
+            0.16370808726949876,
+            0.8764534887508818,
+            0.2130177497620594,
+            0.8882457701827915
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        }
+      ],
+      "visual_corrections": [],
+      "additional_ocr": [],
+      "coverage_validation": "all_visible_text_checked_against_render_by_development_ai_not_professional_signoff",
+      "financial_fact_admission": false,
+      "human_review_status": "not_performed",
+      "image_content_policy": "retain printed text; do not identify a person from a face or treat marketing text as verified operating quality",
+      "native_and_visible_dates_are_separate": false,
+      "expected_content_sha256": "ad913c7baedb267b064b0f41a537bd3db0df30a264b2f0f464c2d597eeb2f185"
+    },
+    {
+      "pdf_sha256": "44a8759c94e1ba92f1d96897ca3778592d9a7eb33b53420c19268f0b140d81c3",
+      "physical_page": 9,
+      "sample_id": "600036.SH-2024-annual",
+      "source_role": "portrait_caption",
+      "native_blocks_sha256": "69cff50a8c795333b20b0ec09cdfed559331d607a9a76d1e5b89150713c48a5e",
+      "render": {
+        "engine": "pdftoppm version 25.05.0",
+        "dpi": 200,
+        "png_sha256": "9f1caf8ab3fdc94a74b2a8a8e9a6d2068ae985d33653b4b6307daec8f6eaac2b"
+      },
+      "ocr_receipt": {
+        "revision": 3,
+        "os": "Version 26.3 (Build 25D125)",
+        "input": "cmb-annual-9.png",
+        "lines": [
+          {
+            "confidence": 1,
+            "bbox": [
+              0.03155818570830705,
+              0.03924418602795254,
+              0.04339250442976001,
+              0.04941860441536139
+            ],
+            "text": "8"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.09467455679279672,
+              0.04051647391395374,
+              0.2287968402486235,
+              0.050872092969140414
+            ],
+            "text": "招商银行股份有限公司"
+          },
+          {
+            "confidence": 0.5,
+            "bbox": [
+              0.09467455764667959,
+              0.053779069803388646,
+              0.2189349122941488,
+              0.06411398019869752
+            ],
+            "text": "2024年度报告（A股）"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.2838884725413803,
+              0.038916590850997745,
+              0.34135807692286313,
+              0.05265317600778585
+            ],
+            "text": "行长致辞"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.1755424080797765,
+              0.8502906975052144,
+              0.22287968296558835,
+              0.8691860463029251
+            ],
+            "text": "王良"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.17357001887942122,
+              0.8764534885116523,
+              0.2978303735268904,
+              0.8895814782933725
+            ],
+            "text": "行长兼首席执行官"
+          }
+        ],
+        "engine": "AppleVision"
+      },
+      "ocr_receipt_sha256": "919e9ea1396b5e138c4cb4269c63936ce68692d9f4e4ee9a4d877c95ed03e631",
+      "ocr_engine_binary_sha256": "ea0f41d6e5641dfaaee7c4a4a0b8cbd65973dd18674b5f3c9d001bc223d67fb5",
+      "ocr_engine_source_sha256": "371d9cbde355d2251c73ff31ee48a85b3eaccc7d08d6e18e6ba7919720d56b0a",
+      "recognition_languages": [
+        "zh-Hans",
+        "en-US"
+      ],
+      "verified_image_text": [
+        {
+          "block_id": "p9-ocr-1",
+          "text": "8",
+          "bbox": [
+            0.03155818570830705,
+            0.03924418602795254,
+            0.04339250442976001,
+            0.04941860441536139
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p9-ocr-2",
+          "text": "招商银行股份有限公司",
+          "bbox": [
+            0.09467455679279672,
+            0.04051647391395374,
+            0.2287968402486235,
+            0.050872092969140414
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p9-ocr-3",
+          "text": "2024年度报告（A股）",
+          "bbox": [
+            0.09467455764667959,
+            0.053779069803388646,
+            0.2189349122941488,
+            0.06411398019869752
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p9-ocr-4",
+          "text": "行长致辞",
+          "bbox": [
+            0.2838884725413803,
+            0.038916590850997745,
+            0.34135807692286313,
+            0.05265317600778585
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p9-ocr-5",
+          "text": "王良",
+          "bbox": [
+            0.1755424080797765,
+            0.8502906975052144,
+            0.22287968296558835,
+            0.8691860463029251
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p9-ocr-6",
+          "text": "行长兼首席执行官",
+          "bbox": [
+            0.17357001887942122,
+            0.8764534885116523,
+            0.2978303735268904,
+            0.8895814782933725
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        }
+      ],
+      "visual_corrections": [],
+      "additional_ocr": [],
+      "coverage_validation": "all_visible_text_checked_against_render_by_development_ai_not_professional_signoff",
+      "financial_fact_admission": false,
+      "human_review_status": "not_performed",
+      "image_content_policy": "retain printed text; do not identify a person from a face or treat marketing text as verified operating quality",
+      "native_and_visible_dates_are_separate": false,
+      "expected_content_sha256": "23eecaadabe2027a5ab879a780f4092684c00172cdd2f9d710ff6c2fe3ff3b82"
+    },
+    {
+      "pdf_sha256": "44a8759c94e1ba92f1d96897ca3778592d9a7eb33b53420c19268f0b140d81c3",
+      "physical_page": 18,
+      "sample_id": "600036.SH-2024-annual",
+      "source_role": "issuer_values_divider",
+      "native_blocks_sha256": "947b84cecd3cf0d85c0c80ac652378fd2f8b58afd946aebbe1740fc9e2ac22cf",
+      "render": {
+        "engine": "pdftoppm version 25.05.0",
+        "dpi": 200,
+        "png_sha256": "a672bf6b253d4028ceb089b1dbc57d7095762f610a621304cced4168aa72853e"
+      },
+      "ocr_receipt": {
+        "os": "Version 26.3 (Build 25D125)",
+        "lines": [
+          {
+            "confidence": 1,
+            "bbox": [
+              0.08053803574789742,
+              0.05870008018155415,
+              0.39677952034725883,
+              0.12443945112377608
+            ],
+            "text": "客户价值"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.07818149680234411,
+              0.12535291490476863,
+              0.48592106458782625,
+              0.19441452369909218
+            ],
+            "text": "是价值之源"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.08875738994831037,
+              0.2063953487724195,
+              0.8224852106434055,
+              0.24131789846090645
+            ],
+            "text": "坚持“以客户为中心，为客户创造价值”的核心价值观，"
+          },
+          {
+            "confidence": 1,
+            "bbox": [
+              0.08875740176849403,
+              0.23686553920446252,
+              0.4319526608350561,
+              0.26758682148407065
+            ],
+            "text": "打造“最佳客户服务银行”"
+          }
+        ],
+        "input": "cmb-annual-18.png",
+        "revision": 3,
+        "engine": "AppleVision"
+      },
+      "ocr_receipt_sha256": "f968c6d8724d51b40b11c6cf4ecf8859327283aa1643546e90f5cd0d5bdda800",
+      "ocr_engine_binary_sha256": "ea0f41d6e5641dfaaee7c4a4a0b8cbd65973dd18674b5f3c9d001bc223d67fb5",
+      "ocr_engine_source_sha256": "371d9cbde355d2251c73ff31ee48a85b3eaccc7d08d6e18e6ba7919720d56b0a",
+      "recognition_languages": [
+        "zh-Hans",
+        "en-US"
+      ],
+      "verified_image_text": [
+        {
+          "block_id": "p18-ocr-1",
+          "text": "客户价值",
+          "bbox": [
+            0.08053803574789742,
+            0.05870008018155415,
+            0.39677952034725883,
+            0.12443945112377608
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p18-ocr-2",
+          "text": "是价值之源",
+          "bbox": [
+            0.07818149680234411,
+            0.12535291490476863,
+            0.48592106458782625,
+            0.19441452369909218
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p18-ocr-3",
+          "text": "坚持“以客户为中心，为客户创造价值”的核心价值观，",
+          "bbox": [
+            0.08875738994831037,
+            0.2063953487724195,
+            0.8224852106434055,
+            0.24131789846090645
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p18-ocr-4",
+          "text": "打造“最佳客户服务银行”",
+          "bbox": [
+            0.08875740176849403,
+            0.23686553920446252,
+            0.4319526608350561,
+            0.26758682148407065
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        }
+      ],
+      "visual_corrections": [],
+      "additional_ocr": [],
+      "coverage_validation": "all_visible_text_checked_against_render_by_development_ai_not_professional_signoff",
+      "financial_fact_admission": false,
+      "human_review_status": "not_performed",
+      "image_content_policy": "retain printed text; do not identify a person from a face or treat marketing text as verified operating quality",
+      "native_and_visible_dates_are_separate": false,
+      "expected_content_sha256": "26db6a717ea5fa437d7d792e681a40e9c24889e1059a21a14558cc6c5f2c0899"
+    },
+    {
+      "pdf_sha256": "44a8759c94e1ba92f1d96897ca3778592d9a7eb33b53420c19268f0b140d81c3",
+      "physical_page": 72,
+      "sample_id": "600036.SH-2024-annual",
+      "source_role": "issuer_values_divider",
+      "native_blocks_sha256": "2873cafbea530d5fe3dcdb6ef193dc0510cbf6a8d82b2b23e41b167ba8963bfd",
+      "render": {
+        "engine": "pdftoppm version 25.05.0",
+        "dpi": 200,
+        "png_sha256": "5e77b5d4266d6dc2b105a6570946a54c38e11bf178a381fa8d5d31b296323c3a"
+      },
+      "ocr_receipt": {
+        "revision": 3,
+        "engine": "AppleVision",
+        "os": "Version 26.3 (Build 25D125)",
+        "input": "cmb-annual-72.png",
+        "lines": [
+          {
+            "bbox": [
+              0.08454187147964548,
+              0.060275269715335145,
+              0.39474807141162854,
+              0.12141077662127553
+            ],
+            "text": "员工价值",
+            "confidence": 1
+          },
+          {
+            "bbox": [
+              0.08284024539478216,
+              0.12936046613918384,
+              0.4832347081555137,
+              0.18749999881098234
+            ],
+            "text": "是价值之基",
+            "confidence": 1
+          },
+          {
+            "bbox": [
+              0.08645179128865864,
+              0.20317710641902909,
+              0.8900686298476445,
+              0.24483059092316495
+            ],
+            "text": "将员工成长与公司发展有机结合，打造“最佳员工成长银行”",
+            "confidence": 1
+          }
+        ]
+      },
+      "ocr_receipt_sha256": "e4c292b4fe79aadafeb7c4e55909f17d3350043bf85706d489596424f750cce3",
+      "ocr_engine_binary_sha256": "ea0f41d6e5641dfaaee7c4a4a0b8cbd65973dd18674b5f3c9d001bc223d67fb5",
+      "ocr_engine_source_sha256": "371d9cbde355d2251c73ff31ee48a85b3eaccc7d08d6e18e6ba7919720d56b0a",
+      "recognition_languages": [
+        "zh-Hans",
+        "en-US"
+      ],
+      "verified_image_text": [
+        {
+          "block_id": "p72-ocr-1",
+          "text": "员工价值",
+          "bbox": [
+            0.08454187147964548,
+            0.060275269715335145,
+            0.39474807141162854,
+            0.12141077662127553
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p72-ocr-2",
+          "text": "是价值之基",
+          "bbox": [
+            0.08284024539478216,
+            0.12936046613918384,
+            0.4832347081555137,
+            0.18749999881098234
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p72-ocr-3",
+          "text": "将员工成长与公司发展有机结合，打造“最佳员工成长银行”",
+          "bbox": [
+            0.08645179128865864,
+            0.20317710641902909,
+            0.8900686298476445,
+            0.24483059092316495
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        }
+      ],
+      "visual_corrections": [],
+      "additional_ocr": [],
+      "coverage_validation": "all_visible_text_checked_against_render_by_development_ai_not_professional_signoff",
+      "financial_fact_admission": false,
+      "human_review_status": "not_performed",
+      "image_content_policy": "retain printed text; do not identify a person from a face or treat marketing text as verified operating quality",
+      "native_and_visible_dates_are_separate": false,
+      "expected_content_sha256": "a4423db1007503524819a90cd8f3482fc5aaf420ab7f64a316cb21678055e3e8"
+    },
+    {
+      "pdf_sha256": "44a8759c94e1ba92f1d96897ca3778592d9a7eb33b53420c19268f0b140d81c3",
+      "physical_page": 82,
+      "sample_id": "600036.SH-2024-annual",
+      "source_role": "issuer_values_divider",
+      "native_blocks_sha256": "681cb7ab33b3488dae9f683b0a225d0f48f18cceb3c8d3c80ea927c75af91427",
+      "render": {
+        "engine": "pdftoppm version 25.05.0",
+        "dpi": 200,
+        "png_sha256": "7d066c8d3c0a977ae1dcfddbaa3261e872480439ece3d67fca4dc7bb9aace964"
+      },
+      "ocr_receipt": {
+        "input": "cmb-annual-82.png",
+        "engine": "AppleVision",
+        "os": "Version 26.3 (Build 25D125)",
+        "revision": 3,
+        "lines": [
+          {
+            "text": "股东价值",
+            "bbox": [
+              0.0828402289514619,
+              0.060997329372644016,
+              0.3944773232115889,
+              0.11932324210639289
+            ],
+            "confidence": 1
+          },
+          {
+            "text": "是价值之本",
+            "bbox": [
+              0.08070423592130035,
+              0.12734193827481877,
+              0.485370716800986,
+              0.19242550399103997
+            ],
+            "confidence": 1
+          },
+          {
+            "text": "保持领先的盈利能力，打造“最佳股东回报银行”",
+            "bbox": [
+              0.09021302241150582,
+              0.2027078035495954,
+              0.7363232157401788,
+              0.24356334034591387
+            ],
+            "confidence": 1
+          }
+        ]
+      },
+      "ocr_receipt_sha256": "3e5947089dbf7b23d692f35feabe6a44769081099b8608ab828410e54b35d122",
+      "ocr_engine_binary_sha256": "ea0f41d6e5641dfaaee7c4a4a0b8cbd65973dd18674b5f3c9d001bc223d67fb5",
+      "ocr_engine_source_sha256": "371d9cbde355d2251c73ff31ee48a85b3eaccc7d08d6e18e6ba7919720d56b0a",
+      "recognition_languages": [
+        "zh-Hans",
+        "en-US"
+      ],
+      "verified_image_text": [
+        {
+          "block_id": "p82-ocr-1",
+          "text": "股东价值",
+          "bbox": [
+            0.0828402289514619,
+            0.060997329372644016,
+            0.3944773232115889,
+            0.11932324210639289
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p82-ocr-2",
+          "text": "是价值之本",
+          "bbox": [
+            0.08070423592130035,
+            0.12734193827481877,
+            0.485370716800986,
+            0.19242550399103997
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p82-ocr-3",
+          "text": "保持领先的盈利能力，打造“最佳股东回报银行”",
+          "bbox": [
+            0.09021302241150582,
+            0.2027078035495954,
+            0.7363232157401788,
+            0.24356334034591387
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        }
+      ],
+      "visual_corrections": [],
+      "additional_ocr": [],
+      "coverage_validation": "all_visible_text_checked_against_render_by_development_ai_not_professional_signoff",
+      "financial_fact_admission": false,
+      "human_review_status": "not_performed",
+      "image_content_policy": "retain printed text; do not identify a person from a face or treat marketing text as verified operating quality",
+      "native_and_visible_dates_are_separate": false,
+      "expected_content_sha256": "1c87f811aba233860c78bda8d05dd89c93151367a71de5d0b2dd5218d26c47df"
+    },
+    {
+      "pdf_sha256": "44a8759c94e1ba92f1d96897ca3778592d9a7eb33b53420c19268f0b140d81c3",
+      "physical_page": 112,
+      "sample_id": "600036.SH-2024-annual",
+      "source_role": "issuer_values_divider",
+      "native_blocks_sha256": "a0f403b735765007d415dd707631d56428e48fc739ff6ab56d4994cab1877371",
+      "render": {
+        "engine": "pdftoppm version 25.05.0",
+        "dpi": 200,
+        "png_sha256": "b1391e79140b8d252a35cd9d89f691749855de49e0a0315fce58a7334134f70e"
+      },
+      "ocr_receipt": {
+        "input": "cmb-annual-112.png",
+        "revision": 3,
+        "lines": [
+          {
+            "bbox": [
+              0.08270167863622928,
+              0.06043960909459678,
+              0.5484620261247987,
+              0.11979294922314132
+            ],
+            "text": "合作伙伴价值",
+            "confidence": 1
+          },
+          {
+            "bbox": [
+              0.08065618991548315,
+              0.12717422403365808,
+              0.48541876241963977,
+              0.19259321475566216
+            ],
+            "text": "是价值之要",
+            "confidence": 1
+          },
+          {
+            "bbox": [
+              0.08875740166223076,
+              0.21220930284949224,
+              0.6508875743732722,
+              0.24131789893111133
+            ],
+            "text": "秉承精诚合作、互惠互利、成果共享原则，",
+            "confidence": 1
+          },
+          {
+            "bbox": [
+              0.08875740449414775,
+              0.23686553917539277,
+              0.49309664246837687,
+              0.267586821455001
+            ],
+            "text": "打造“最受合作伙伴信赖银行”",
+            "confidence": 1
+          }
+        ],
+        "engine": "AppleVision",
+        "os": "Version 26.3 (Build 25D125)"
+      },
+      "ocr_receipt_sha256": "07e9aad2d7b24e7487efd328a58593e7c767f8886f389db8a9910f2c92e49703",
+      "ocr_engine_binary_sha256": "ea0f41d6e5641dfaaee7c4a4a0b8cbd65973dd18674b5f3c9d001bc223d67fb5",
+      "ocr_engine_source_sha256": "371d9cbde355d2251c73ff31ee48a85b3eaccc7d08d6e18e6ba7919720d56b0a",
+      "recognition_languages": [
+        "zh-Hans",
+        "en-US"
+      ],
+      "verified_image_text": [
+        {
+          "block_id": "p112-ocr-1",
+          "text": "合作伙伴价值",
+          "bbox": [
+            0.08270167863622928,
+            0.06043960909459678,
+            0.5484620261247987,
+            0.11979294922314132
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p112-ocr-2",
+          "text": "是价值之要",
+          "bbox": [
+            0.08065618991548315,
+            0.12717422403365808,
+            0.48541876241963977,
+            0.19259321475566216
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p112-ocr-3",
+          "text": "秉承精诚合作、互惠互利、成果共享原则，",
+          "bbox": [
+            0.08875740166223076,
+            0.21220930284949224,
+            0.6508875743732722,
+            0.24131789893111133
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p112-ocr-4",
+          "text": "打造“最受合作伙伴信赖银行”",
+          "bbox": [
+            0.08875740449414775,
+            0.23686553917539277,
+            0.49309664246837687,
+            0.267586821455001
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        }
+      ],
+      "visual_corrections": [],
+      "additional_ocr": [],
+      "coverage_validation": "all_visible_text_checked_against_render_by_development_ai_not_professional_signoff",
+      "financial_fact_admission": false,
+      "human_review_status": "not_performed",
+      "image_content_policy": "retain printed text; do not identify a person from a face or treat marketing text as verified operating quality",
+      "native_and_visible_dates_are_separate": false,
+      "expected_content_sha256": "ffa7a37b1aa8532978f378371a5c5329dca6a36975ea6e2050cce35b9a1c54c4"
+    },
+    {
+      "pdf_sha256": "44a8759c94e1ba92f1d96897ca3778592d9a7eb33b53420c19268f0b140d81c3",
+      "physical_page": 119,
+      "sample_id": "600036.SH-2024-annual",
+      "source_role": "issuer_values_divider",
+      "native_blocks_sha256": "9f9671458bbd688c76eb681ecd4b01634a51d482fc128f0b0e3552c1fe563aeb",
+      "render": {
+        "engine": "pdftoppm version 25.05.0",
+        "dpi": 200,
+        "png_sha256": "b10072f6a2a0f9f0ecd59544cb55c493dee02e248cb5a23c7c21ec3ec6e13293"
+      },
+      "ocr_receipt": {
+        "input": "cmb-annual-119.png",
+        "engine": "AppleVision",
+        "revision": 3,
+        "os": "Version 26.3 (Build 25D125)",
+        "lines": [
+          {
+            "text": "社会价值",
+            "confidence": 1,
+            "bbox": [
+              0.0807622876443113,
+              0.060738578610442184,
+              0.3926104956462195,
+              0.11949397598246292
+            ]
+          },
+          {
+            "text": "是价值之求",
+            "confidence": 1,
+            "bbox": [
+              0.08079873872502616,
+              0.12910027543354918,
+              0.4833038222819337,
+              0.18776018987997822
+            ]
+          },
+          {
+            "text": "积极服务实体经济和民生福祉，打造“最具社会责任银行”",
+            "confidence": 1,
+            "bbox": [
+              0.08830727146985345,
+              0.20302730225591925,
+              0.8585690244644877,
+              0.24473453220986507
+            ]
+          }
+        ]
+      },
+      "ocr_receipt_sha256": "1abe1460db330821ee6c3c65e6450ad2ce91983baaf7f8d4dd0fb3dbad4d0c45",
+      "ocr_engine_binary_sha256": "ea0f41d6e5641dfaaee7c4a4a0b8cbd65973dd18674b5f3c9d001bc223d67fb5",
+      "ocr_engine_source_sha256": "371d9cbde355d2251c73ff31ee48a85b3eaccc7d08d6e18e6ba7919720d56b0a",
+      "recognition_languages": [
+        "zh-Hans",
+        "en-US"
+      ],
+      "verified_image_text": [
+        {
+          "block_id": "p119-ocr-1",
+          "text": "社会价值",
+          "bbox": [
+            0.0807622876443113,
+            0.060738578610442184,
+            0.3926104956462195,
+            0.11949397598246292
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p119-ocr-2",
+          "text": "是价值之求",
+          "bbox": [
+            0.08079873872502616,
+            0.12910027543354918,
+            0.4833038222819337,
+            0.18776018987997822
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        },
+        {
+          "block_id": "p119-ocr-3",
+          "text": "积极服务实体经济和民生福祉，打造“最具社会责任银行”",
+          "bbox": [
+            0.08830727146985345,
+            0.20302730225591925,
+            0.8585690244644877,
+            0.24473453220986507
+          ],
+          "source_method": "ocr_native_and_render_crosscheck"
+        }
+      ],
+      "visual_corrections": [],
+      "additional_ocr": [],
+      "coverage_validation": "all_visible_text_checked_against_render_by_development_ai_not_professional_signoff",
+      "financial_fact_admission": false,
+      "human_review_status": "not_performed",
+      "image_content_policy": "retain printed text; do not identify a person from a face or treat marketing text as verified operating quality",
+      "native_and_visible_dates_are_separate": false,
+      "expected_content_sha256": "4e14daca9f9b50673e8ced6b562dea07db55f5b3ffea33dc9027af62aa359087"
+    }
+  ]
+}

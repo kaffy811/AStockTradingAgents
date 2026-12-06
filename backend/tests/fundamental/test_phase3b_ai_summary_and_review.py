@@ -35,6 +35,7 @@ def _make_settings(
 ):
     s = MagicMock()
     s.ai_provider = ai_provider
+    s.effective_ai_provider = ai_provider
     s.ai_enabled = ai_enabled
     s.deepseek_api_key = deepseek_api_key
     s.openai_api_key = openai_api_key

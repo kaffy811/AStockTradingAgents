@@ -158,6 +158,7 @@ class RealtimeAnalysisRunner:
         stock_name = await ComprehensiveAnalysisCoordinator._fetch_stock_name(
             db, market, symbol
         )
+        await db.rollback()
         stock_identity = (
             f"{stock_name}（{market}/{symbol}）" if stock_name
             else f"{market}/{symbol}"

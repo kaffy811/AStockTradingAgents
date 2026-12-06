@@ -18,9 +18,8 @@ def test_sina_quantity_is_already_shares(monkeypatch):
     assert 9.31 <= result['amount']/result['volume'] <= 9.67
 
 
-@pytest.mark.parametrize('market,expected', [('CN',1000),('HK',10)])
-def test_kline_proxy_normalizes_lots_to_quote_shares(monkeypatch,market,expected):
+def test_kline_cannot_be_published_as_a_quote(monkeypatch):
     import app.services.stock_data_service as module
     monkeypatch.setattr(module.cache,'get_kline_stale',lambda *a: ({'bars':[{'close':10,'volume':10}]},True))
     service = object.__new__(StockDataService)
-    assert service._kline_proxy_quote(market,'600186')['volume'] == expected
+    assert service._kline_proxy_quote('CN','600186') is None

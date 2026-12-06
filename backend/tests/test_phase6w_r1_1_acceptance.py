@@ -51,15 +51,15 @@ class TestCacheKeyIntentSeparationF:
             "Default intent_type must be 'analysis' for backward compatibility"
 
     def test_f4_key_format_has_intent_segment(self):
-        """F-5: Key format must be rc:{version}:{intent_type}:{ts_code}:{qh}:{fh}."""
+        """Cache keys separate safety version, intent, security and retrieval depth."""
         key = self._key("600519.SH", "最新财报如何", intent_type="analysis")
         # Split by ':'
         parts = key.split(":")
         assert parts[0] == "rc", f"Prefix must be 'rc'; key={key!r}"
-        assert parts[2] in ("analysis", "locator"), \
-            f"Third segment must be intent_type; key={key!r}"
-        assert parts[3] == "600519.SH", \
-            f"Fourth segment must be ts_code; key={key!r}"
+        assert parts[2] == "safe-v5-original-pdf" and parts[3] in ("analysis", "locator"), \
+            f"The cache boundary version must precede intent_type; key={key!r}"
+        assert parts[4] == "600519.SH", \
+            f"Fifth segment must be ts_code; key={key!r}"
 
     def test_f5_locator_key_contains_locator_segment(self):
         """F-1 (locator side): key for locator intent contains 'locator'."""

@@ -1,0 +1,18 @@
+{
+  "inputs": [
+    {
+      "name": "PRDV2.pages",
+      "sha256": "6cf64466af131ef8bca4a52952d4032506274c002c4292e3350aa1d72107d5af"
+    },
+    {
+      "name": "panxiao-ai-engine-v2-technical-package-2026-11-24.zip",
+      "sha256": "38d3d7b1d790a650191039acc5eb8ce5124de08b0747aa8299adf0bb3202ca73"
+    },
+    {
+      "name": "盘晓AI引擎详细技术规范与自动化评测方案.md",
+      "sha256": "ac2d2a131e7d7735f993770c002c074d2759e0782925e5d46819d3707d121f19"
+    }
+  ],
+  "matching_reference_files": 22,
+  "pages_extraction": "main body text; table layout supplemented by designated repository full PRD"
+}

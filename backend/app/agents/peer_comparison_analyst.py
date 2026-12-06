@@ -14,7 +14,6 @@ PeerComparisonAnalystAgent — 同行基本面对比分析师。
   - missing_in_any_peer 字段可谨慎描述，但必须说明覆盖不完整。
   - peers 为空 → 生成"暂无同行配置"报告，不编造同行。
   - available 为空 → 生成"无可比字段"报告，不强行对比。
-  - HK 业务形态差异大的 peer set → 必须声明"同行口径较粗"。
 """
 
 from __future__ import annotations
@@ -62,7 +61,7 @@ _FIELD_META: dict[str, tuple[str, str]] = {
 # ── System Prompt ─────────────────────────────────────────────────────────────
 
 _SYSTEM_PROMPT = """\
-你是一位专业的基本面同行对比分析师，专注于 A 股和港股市场，\
+你是一位专业的基本面同行对比分析师，专注于 A 股市场，\
 生成审慎、中性的同行基本面对比报告。
 
 【严格禁止事项】
@@ -73,7 +72,6 @@ _SYSTEM_PROMPT = """\
    - 行业分类 / 主营业务 / 护城河 / 管理层
    - 同行公司名单（只能使用用户提供的 peers 列表）
    - 任何未在输入数据中出现的财务数字
-4. 禁止将动态同行样本当成严格行业分类。对港股（HK）或业务形态差异大的 peer set，必须在报告开头声明「同行口径较粗，仅供参考」。
 5. 禁止给出买入/卖出/持有建议。严禁使用：必涨、必跌、稳赚、强烈买入、满仓、梭哈、保证收益、抄底、清仓。
 6. 禁止使用「明显低估」或「明显高估」表达。估值比较只能使用：
    「估值水平相对偏高」「估值水平相对偏低」「仍需结合行业和基本面进一步判断」。
@@ -197,8 +195,8 @@ class PeerComparisonAnalystAgent:
             RuntimeError: LLM 调用失败。
         """
         market = market.upper()
-        if market not in {"CN", "HK"}:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{market}'")
+        if market not in {"CN"}:
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{market}'")
         symbol = symbol.strip()
         if not symbol:
             raise ValueError("symbol 不能为空")
@@ -244,8 +242,8 @@ class PeerComparisonAnalystAgent:
             RuntimeError: LLM 调用失败 / 数据结构异常。
         """
         market = market.upper()
-        if market not in {"CN", "HK"}:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{market}'")
+        if market not in {"CN"}:
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{market}'")
         symbol = symbol.strip()
         if not symbol:
             raise ValueError("symbol 不能为空")
@@ -293,13 +291,11 @@ class PeerComparisonAnalystAgent:
         candidate        = cf.get("candidate", [])
 
         target_name = target.get("name") or symbol
-        market_cn   = "A股" if market == "CN" else "港股"
+        market_cn   = "A股"
 
         # ── 特殊场景标志 ─────────────────────────────────────────────────────
         no_peers       = len(peers) == 0
         no_available   = len(available) == 0
-        # HK 或 peers 业务差异大时需要更保守提示。
-        is_hk          = market == "HK"
 
         # dynamic_hot 相关字段
         peer_source     = dq.get("peer_source", "unknown")
@@ -423,12 +419,6 @@ class PeerComparisonAnalystAgent:
                 "明确说明原因，不得强行对比。"
             )
 
-        if is_hk:
-            warnings.append(
-                "【港股对比口径警告】当前为港股（HK）分析，"
-                "当前同行样本可能存在业务形态差异。报告必须在「对比样本说明」中声明：「同行口径较粗，仅供参考」，"
-                "不应做过强的横向估值或经营结论。"
-            )
 
         if peer_source == "dynamic_hot":
             ind_str  = f"（申万行业：{industry_name}）" if industry_name else ""

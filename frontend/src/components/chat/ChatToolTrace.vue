@@ -50,8 +50,6 @@ const TOOL_LABELS = {
   stock_quote:                   '获取实时报价',
   stock_kline:                   '分析近期走势',
   financial_news:                '搜索相关新闻',
-  us_quote:                      '获取美股报价',
-  us_news:                       '搜索美股新闻',
   // Phase 2A: financial knowledge-base RAG
   financial_rag_search:          '检索金融知识库',
   // Phase 2B: official report search + verify + ingest

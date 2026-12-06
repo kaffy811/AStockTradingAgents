@@ -1,0 +1,6 @@
+# Same j4/budget code, forced closed compatibility mode. Not an old-code rollback.
+ARG CANDIDATE_IMAGE
+FROM ${CANDIDATE_IMAGE}
+LABEL org.panxiao.acceptance.role=compatibility org.panxiao.acceptance.only=true
+ENTRYPOINT ["/app/.venv/bin/python", "/app/scripts/launch_industry_compat.py"]
+CMD []

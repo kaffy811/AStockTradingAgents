@@ -78,6 +78,8 @@
 </template>
 
 <script setup>
+import { setLocalizedChartOption } from '../../utils/englishPresentation.js'
+
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 
 const props = defineProps({
@@ -201,7 +203,7 @@ function renderChart() {
   const xData = sorted.map(r => r.end_date)
   const yData = sorted.map(r => r.holder_num != null ? Number(r.holder_num) : null)
 
-  chartInstance.setOption({
+  setLocalizedChartOption(chartInstance, {
     tooltip: { trigger: 'axis' },
     grid: { left: 70, right: 20, top: 16, bottom: 45 },
     xAxis: { type: 'category', data: xData, axisLabel: { fontSize: 11, rotate: 30 } },

@@ -6,6 +6,9 @@
 
 FROM python:3.12-slim
 
+ARG DEPLOYMENT_SHA=unknown
+LABEL org.opencontainers.image.revision=$DEPLOYMENT_SHA
+
 # Install uv (pinned version for reproducibility)
 COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /usr/local/bin/uv
 
@@ -44,6 +47,7 @@ RUN uv run python -c \
 
 # ── Application code ─────────────────────────────────────────────────────────
 COPY app/ ./app/
+COPY scripts/refresh_shared_daily.py scripts/refresh_industry_hot_stocks.py scripts/sync_cninfo_announcements.py scripts/collect_industry_v2.py scripts/provider_budget_admin.py scripts/industry_acceptance_preflight.py scripts/launch_industry_compat.py ./scripts/
 
 # Alembic migration files — needed by the one-shot `migrate` service as well as
 # any manual `docker compose exec backend uv run alembic ...` commands.

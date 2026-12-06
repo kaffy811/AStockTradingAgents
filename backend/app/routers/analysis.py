@@ -50,6 +50,13 @@ from app.services.run_registry_protocol import AnalysisRunRegistry
 log = logging.getLogger(__name__)
 
 
+def _analysis_client(user: User):
+    if settings.stock_analysis_enabled:
+        from app.llm.stock_gemini import StockGeminiClient
+        return StockGeminiClient(str(user.id))
+    return get_llm_client()
+
+
 def _safe_get_registry() -> AnalysisRunRegistry:
     """
     获取 AnalysisRunRegistry 单例，Registry 不可用时返回 HTTP 503。
@@ -90,7 +97,7 @@ def _resolve_analysis_engine(engine: str | None) -> str:
         return env_default
     return "custom_coordinator"
 
-_SUPPORTED_MARKETS = {"CN", "HK"}
+_SUPPORTED_MARKETS = {"CN"}
 
 
 # ── Request / Response schemas ────────────────────────────────────────────────
@@ -104,7 +111,7 @@ class TechnicalAnalysisRequest(BaseModel):
     def validate_market(cls, v: str) -> str:
         upper = v.upper()
         if upper not in _SUPPORTED_MARKETS:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{v}'")
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{v}'")
         return upper
 
     @field_validator("symbol")
@@ -130,7 +137,7 @@ async def _run_technical_analysis(
 ) -> TechnicalAnalysisResponse:
     """实际执行分析的共享函数，供两个路由复用。"""
     try:
-        llm   = get_llm_client()
+        llm   = _analysis_client(user)
         agent = TechnicalAnalystAgent(llm)
     except ValueError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
@@ -185,7 +192,7 @@ class FundamentalAnalysisRequest(BaseModel):
     def validate_market(cls, v: str) -> str:
         upper = v.upper()
         if upper not in _SUPPORTED_MARKETS:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{v}'")
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{v}'")
         return upper
 
     @field_validator("symbol")
@@ -209,7 +216,7 @@ async def _run_fundamental_analysis(
 ) -> FundamentalAnalysisResponse:
     """执行基本面分析，供路由复用。"""
     try:
-        llm   = get_llm_client()
+        llm   = _analysis_client(user)
         agent = FundamentalAnalystAgent(llm)
     except ValueError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
@@ -262,7 +269,7 @@ class PeerComparisonRequest(BaseModel):
     def validate_market(cls, v: str) -> str:
         upper = v.upper()
         if upper not in _SUPPORTED_MARKETS:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{v}'")
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{v}'")
         return upper
 
     @field_validator("symbol")
@@ -292,7 +299,7 @@ async def _run_peer_comparison(
     ComprehensiveAnalysisCoordinator 仍使用旧同步 analyze()，本轮不接入。
     """
     try:
-        llm   = get_llm_client()
+        llm   = _analysis_client(user)
         agent = PeerComparisonAnalystAgent(llm)
     except ValueError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
@@ -368,7 +375,7 @@ class ComprehensiveAnalysisRequest(BaseModel):
     def validate_market(cls, v: str) -> str:
         upper = v.upper()
         if upper not in _SUPPORTED_MARKETS:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{v}'")
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{v}'")
         return upper
 
     @field_validator("symbol")
@@ -421,7 +428,7 @@ async def comprehensive_analysis(
     db:   AsyncSession = Depends(get_db),
 ) -> ComprehensiveAnalysisResponse:
     try:
-        llm = get_llm_client()
+        llm = _analysis_client(user)
     except ValueError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
 
@@ -453,7 +460,7 @@ class ComprehensiveV2Request(BaseModel):
     def validate_market(cls, v: str) -> str:
         upper = v.upper()
         if upper not in _SUPPORTED_MARKETS:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{v}'")
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{v}'")
         return upper
 
     @field_validator("symbol")
@@ -530,7 +537,7 @@ async def comprehensive_analysis_v2(
     db:   AsyncSession = Depends(get_db),
 ) -> ComprehensiveV2Response:
     try:
-        llm = get_llm_client()
+        llm = _analysis_client(user)
     except ValueError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
 
@@ -586,7 +593,7 @@ class AnalysisRunRequest(BaseModel):
     def validate_market(cls, v: str) -> str:
         upper = v.upper()
         if upper not in _SUPPORTED_MARKETS:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{v}'")
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{v}'")
         return upper
 
     @field_validator("symbol")
@@ -645,7 +652,7 @@ async def create_analysis_run(
     db:   AsyncSession = Depends(get_db),
 ) -> AnalysisRunResponse:
     try:
-        llm = get_llm_client()
+        llm = _analysis_client(user)
     except ValueError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
 
@@ -874,7 +881,7 @@ class NewsAnalysisRequest(BaseModel):
     def validate_market(cls, v: str) -> str:
         upper = v.upper()
         if upper not in _SUPPORTED_MARKETS:
-            raise ValueError(f"market 只支持 CN 或 HK，收到 '{v}'")
+            raise ValueError(f"market 只支持 CN（A 股），收到 '{v}'")
         return upper
 
     @field_validator("symbol")
@@ -925,7 +932,7 @@ async def news_analysis(
     user: User = Depends(get_current_user),
 ) -> NewsAnalysisResponse:
     try:
-        llm = get_llm_client()
+        llm = _analysis_client(user)
     except ValueError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
 

@@ -36,6 +36,8 @@ def _sentences(text: str) -> list[str]:
 
 
 def _best_sentences(excerpt: str, question: str, limit: int = 3) -> list[str]:
+    from app.agents.bilingual_query import routing_query
+    question = routing_query(question)
     keywords = [
         "营业收入", "归属于上市公司股东的净利润", "净利润", "经营活动产生的现金流量净额",
         "现金流", "风险", "前五名客户", "销售额占比", "主营业务", "主要业务", "利润保证",
@@ -242,11 +244,11 @@ class CompanyV2ReportRagAnswerService:
 
         citations = _make_citations(chunks, question)
         answer_sentences = _best_sentences(chunks[0]["text_excerpt"], question, limit=3)
-        prefix = "根据所选报告披露，"
+        prefix = "以下为关键词匹配的原文片段，尚未核验表格列、期间及单位：\n"
         if classification.category == "risk_factor":
-            prefix = "根据所选报告的风险相关披露，"
+            prefix = "以下为风险相关的原文匹配片段：\n"
         elif classification.category == "business_segment":
-            prefix = "根据所选报告的业务相关披露，"
+            prefix = "以下为业务相关的原文匹配片段：\n"
         answer = prefix + "；".join(answer_sentences)
         if citations:
             pages = "、".join(str(cite["page"]) for cite in citations[:2])
@@ -312,6 +314,8 @@ class CompanyV2ReportRagAnswerService:
         cross_report_leakage_detected: bool = False,
     ) -> dict[str, Any]:
         return {
+            "answer_kind": "source_locator",
+            "is_analysis": False,
             "status": status,
             "report_id": report_id,
             "symbol": symbol,

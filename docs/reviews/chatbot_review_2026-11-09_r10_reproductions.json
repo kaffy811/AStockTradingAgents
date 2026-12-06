@@ -1,0 +1,688 @@
+{
+  "date": "2026-11-09",
+  "branch": "release/demo-staging",
+  "head": "e457475a99acd7c6d475d27abb379854fc741206",
+  "scope": "R9 三项原始回归、正式原件、隔离 PostgreSQL、本地固定请求。目标部署及真实模型未验。",
+  "matched_developer_file_sha256": {
+    "backend/app/agent/report_chat_cache.py": "ab1453943c985b29ba7eb4f2f5908337e3cce4a84ce89685dfb24a5c1a0d69ca",
+    "backend/app/agent/report_chat_copilot_agent.py": "d1fa9078c66971bc272a947babd997ad67b89a234e48e83bbefa50d088a49e13",
+    "backend/app/services/company_v2_report_pdf_service.py": "713637f1f70e35706d85ad70d4d0cda0a86e5a70bd4d671a219cfbec1671685a",
+    "backend/app/services/report_fact_publication.py": "85979accc9ad4b0a842e684fa3e5b256532483b1ee035071340682a2c26a1bc7",
+    "backend/app/services/report_pdf_download_service.py": "40da57396e14c7b96bddbb0a7dbb3e28789d2dc8061a992e0d8f2da565d19ff3",
+    "backend/app/services/verified_report_revision.py": "a0fbf47209afcb8bdb3b88522f574ade384b1ecf7236058e7f4a3fbfc93585e1",
+    "backend/tests/fundamental/test_phase6e_report_pdf_download_parse_ai.py": "b36c00597ec9b56ca53e62883f35472831c0c2e0ea85d32242327a725e39a042",
+    "backend/tests/fundamental/test_phase6j_report_chat_copilot.py": "bdb45c8be76b6d6d299129b3552966f5c1725c8224403207f57135cfb5dba5c4",
+    "backend/tests/fundamental/test_phase6u_report_chain_alignment.py": "7cf08d08bbccbc44585cfbd38aaf475cc143114ba83961ed0b55ec438ee622aa",
+    "backend/tests/report_revision_fixtures.py": "4027c201b48550cbf20832f8e9231820f3559fdb68ce30d30f62f62cc811ae06",
+    "backend/tests/test_chat_r8_accuracy.py": "648eecdde73e6f0108128e915198ab5a756751857f9deea3227c0965d8f47db2",
+    "backend/tests/test_chat_review_hardening.py": "a7ff9ff093684008b6245eac0dbbedac12279f6ef73ef32cc4be88f126436c67",
+    "backend/tests/test_chat_review_r5.py": "d3bcf545219ede407df9bd786963b1ecfc2d82ad6507ae56aa8052afada8209c",
+    "backend/tests/test_chat_review_r6.py": "75ba6e3121a3a454da04f0a547651f17a5b6256acb36b0c259e97c854ba86496",
+    "backend/tests/test_chat_review_r8.py": "c6849dd61df9755d6f04281d38eb51c6e98417b9c6252cc3c5260a41e70ee4a4",
+    "backend/tests/test_chat_review_r9.py": "aaf24bd1584dded810763a4184aa8acb4c02aa005c969e9007d7cc38f24f512d",
+    "backend/tests/test_phase6w_r1_1_acceptance.py": "7297d1eec7101b5525f8bd6776b06a78079362df6c0943f3a17906ea7ab3ead3",
+    "backend/tests/test_phase6w_r1_2_numeric_pipeline.py": "f1c850a09e538aa96447883641b1bdae1a71197152868dabe6e68527f7f6dec1",
+    "backend/tests/test_phase6w_r2_6_synthesis_optimization.py": "ea257e0d72248165d3e5f5b861051f93fb7969b50c9f620daadc4cb2d45224ff",
+    "backend/tests/test_phase6w_r3_3_trace_durability.py": "46c61b91fa47c855dd83f651990e29af0b50d9f4a9d597c1af5866a70aa1a6fd"
+  },
+  "verification": {
+    "backend": {
+      "command": "backend/.venv/bin/python -m pytest -q backend/tests/test_chat_review_hardening.py backend/tests/test_c4_orchestrator.py backend/tests/test_c5_confirmation_manager.py backend/tests/test_c5_action_tools.py backend/tests/test_c6_financial_skills.py backend/tests/test_c6_orchestrator_integration.py backend/tests/test_c7_planner_executor.py backend/tests/test_c7_orchestrator_integration.py backend/tests/test_c8_memory_service.py backend/tests/test_c8_memory_safety.py backend/tests/test_c8_orchestrator_memory_integration.py backend/tests/test_c8_audit_trail.py backend/tests/test_c13_streaming_events.py backend/tests/test_c13_streaming_api.py backend/tests/test_c13_streaming_persistence.py backend/tests/test_c13b_realtime_tool_events.py backend/tests/test_c14_llm_answer_generation.py backend/tests/test_c14_fallback_answer.py backend/tests/test_c16_financial_agent_phase1.py backend/tests/test_c23_financial_orchestrator_phase2e.py backend/tests/test_c24_orchestrator_synthesis_phase2e2.py backend/tests/test_c260_financial_safety_postprocessor.py backend/tests/test_c303_transaction_safety.py backend/tests/test_c3211_memory_llm.py backend/tests/test_c32_conversation_memory.py backend/tests/test_c28_browser_polish.py backend/tests/test_phase7e_p1_6_explicit_symbol_routing.py backend/tests/test_phase7e_p1_9_eod_display_normalization.py backend/tests/fundamental/test_phase7d_p0_6_stock_eod_numeric_validation.py backend/tests/fundamental/test_security_entity_resolver_marketwide.py backend/tests/fundamental/test_phase6j_report_chat_copilot.py backend/tests/fundamental/test_phase6k_report_chat_cache_rate_memory.py backend/tests/fundamental/test_phase6u_e1_3_2_metric_comparability.py backend/tests/test_c14_deepseek_client.py backend/tests/test_chat_review_r2.py backend/tests/fundamental/test_phase7d_p0_2_tushare_eod_gateway.py backend/tests/test_phase6w_r1_1_acceptance.py backend/tests/test_phase6w_r1_2_numeric_pipeline.py backend/tests/test_phase6w_r3_3i2_8_4_provider_error_normalization.py backend/tests/fundamental/test_phase6l_production_hardening.py backend/tests/fundamental/test_phase6u_d6_3_report_entity_resolution.py backend/tests/fundamental/test_phase6u_report_chain_alignment.py backend/tests/test_chat_review_r3.py backend/tests/test_market_io_resilience.py backend/tests/test_chat_review_r4.py backend/tests/test_chat_review_r5.py backend/tests/test_chat_review_r6.py backend/tests/test_chat_review_r7.py backend/tests/test_chat_r8_accuracy.py backend/tests/test_chat_review_r8.py backend/tests/test_phase6w_r2_6_synthesis_optimization.py backend/tests/test_phase6w_r3_3_trace_durability.py backend/tests/test_phase6w_r3_3i_derived_fact_provenance.py backend/tests/test_phase6w_r3_3i2_3_citation_claim_boundary.py backend/tests/test_chat_review_r9.py backend/tests/fundamental/test_phase6e_report_pdf_download_parse_ai.py --disable-warnings",
+      "files": [
+        "backend/tests/test_chat_review_hardening.py",
+        "backend/tests/test_c4_orchestrator.py",
+        "backend/tests/test_c5_confirmation_manager.py",
+        "backend/tests/test_c5_action_tools.py",
+        "backend/tests/test_c6_financial_skills.py",
+        "backend/tests/test_c6_orchestrator_integration.py",
+        "backend/tests/test_c7_planner_executor.py",
+        "backend/tests/test_c7_orchestrator_integration.py",
+        "backend/tests/test_c8_memory_service.py",
+        "backend/tests/test_c8_memory_safety.py",
+        "backend/tests/test_c8_orchestrator_memory_integration.py",
+        "backend/tests/test_c8_audit_trail.py",
+        "backend/tests/test_c13_streaming_events.py",
+        "backend/tests/test_c13_streaming_api.py",
+        "backend/tests/test_c13_streaming_persistence.py",
+        "backend/tests/test_c13b_realtime_tool_events.py",
+        "backend/tests/test_c14_llm_answer_generation.py",
+        "backend/tests/test_c14_fallback_answer.py",
+        "backend/tests/test_c16_financial_agent_phase1.py",
+        "backend/tests/test_c23_financial_orchestrator_phase2e.py",
+        "backend/tests/test_c24_orchestrator_synthesis_phase2e2.py",
+        "backend/tests/test_c260_financial_safety_postprocessor.py",
+        "backend/tests/test_c303_transaction_safety.py",
+        "backend/tests/test_c3211_memory_llm.py",
+        "backend/tests/test_c32_conversation_memory.py",
+        "backend/tests/test_c28_browser_polish.py",
+        "backend/tests/test_phase7e_p1_6_explicit_symbol_routing.py",
+        "backend/tests/test_phase7e_p1_9_eod_display_normalization.py",
+        "backend/tests/fundamental/test_phase7d_p0_6_stock_eod_numeric_validation.py",
+        "backend/tests/fundamental/test_security_entity_resolver_marketwide.py",
+        "backend/tests/fundamental/test_phase6j_report_chat_copilot.py",
+        "backend/tests/fundamental/test_phase6k_report_chat_cache_rate_memory.py",
+        "backend/tests/fundamental/test_phase6u_e1_3_2_metric_comparability.py",
+        "backend/tests/test_c14_deepseek_client.py",
+        "backend/tests/test_chat_review_r2.py",
+        "backend/tests/fundamental/test_phase7d_p0_2_tushare_eod_gateway.py",
+        "backend/tests/test_phase6w_r1_1_acceptance.py",
+        "backend/tests/test_phase6w_r1_2_numeric_pipeline.py",
+        "backend/tests/test_phase6w_r3_3i2_8_4_provider_error_normalization.py",
+        "backend/tests/fundamental/test_phase6l_production_hardening.py",
+        "backend/tests/fundamental/test_phase6u_d6_3_report_entity_resolution.py",
+        "backend/tests/fundamental/test_phase6u_report_chain_alignment.py",
+        "backend/tests/test_chat_review_r3.py",
+        "backend/tests/test_market_io_resilience.py",
+        "backend/tests/test_chat_review_r4.py",
+        "backend/tests/test_chat_review_r5.py",
+        "backend/tests/test_chat_review_r6.py",
+        "backend/tests/test_chat_review_r7.py",
+        "backend/tests/test_chat_r8_accuracy.py",
+        "backend/tests/test_chat_review_r8.py",
+        "backend/tests/test_phase6w_r2_6_synthesis_optimization.py",
+        "backend/tests/test_phase6w_r3_3_trace_durability.py",
+        "backend/tests/test_phase6w_r3_3i_derived_fact_provenance.py",
+        "backend/tests/test_phase6w_r3_3i2_3_citation_claim_boundary.py",
+        "backend/tests/test_chat_review_r9.py",
+        "backend/tests/fundamental/test_phase6e_report_pdf_download_parse_ai.py"
+      ],
+      "passed": 1083,
+      "skipped": 4,
+      "warnings": 52
+    },
+    "postgresql": {
+      "server": "17.11",
+      "private_socket": true,
+      "command": "backend/.venv/bin/python -m pytest -q backend/tests/test_chat_review_r7.py backend/tests/test_chat_review_r8.py backend/tests/test_chat_review_r9.py",
+      "passed": 52,
+      "real_pg_cases": 4
+    },
+    "frontend": {
+      "cwd": "frontend",
+      "command": "npm test -- src/tests/chatReducer.test.js src/tests/chatStreamingFix.test.js src/tests/chatEventNormalizer.test.js src/tests/chatP168Clarification.test.js src/tests/chatStabilityFixes.test.js src/tests/chatR2AnswerProtocol.test.js src/tests/chatR3ToolProgress.test.js src/tests/chatR4QuoteCard.test.js",
+      "files": [
+        "src/tests/chatReducer.test.js",
+        "src/tests/chatStreamingFix.test.js",
+        "src/tests/chatEventNormalizer.test.js",
+        "src/tests/chatP168Clarification.test.js",
+        "src/tests/chatStabilityFixes.test.js",
+        "src/tests/chatR2AnswerProtocol.test.js",
+        "src/tests/chatR3ToolProgress.test.js",
+        "src/tests/chatR4QuoteCard.test.js"
+      ],
+      "passed": 110
+    },
+    "build": {
+      "cwd": "frontend",
+      "command": "npm run build",
+      "status": "passed_with_vite_cjs_and_large_chunk_warnings"
+    },
+    "migration": {
+      "head": "u9v0w1x2y3z4",
+      "status": "offline_upgrade_and_downgrade_passed"
+    },
+    "official_pdf": {
+      "url": "https://static.cninfo.com.cn/finalpage/2025-08-13/1224462930.PDF",
+      "sha256": "c80fb7180169469053c396e65315414368bcfa9f1f1d4e3bf793c8fb327e6b0c",
+      "copilot_cases": [
+        {
+          "case": "h1_cashflow",
+          "question": "2025年半年报的经营活动现金流量净额是多少？",
+          "answer": "## 结论\n已核验的财报事实如下。\n\n## 关键数据\n- 经营活动产生的现金流量净额 13119061031.33 元（600519.SH，2025-01-01 至 2025-06-30，合并累计）",
+          "status": "completed",
+          "valid": true,
+          "model_calls": 1,
+          "report_facts": [
+            {
+              "fact_id": "5f395741f080182fdafbe97ecbf76c7c3f93cbc6ec5998bd783a8f39b6f51f96",
+              "ts_code": "600519.SH",
+              "metric": "operating_cashflow",
+              "period_start": "2025-01-01",
+              "period_end": "2025-06-30",
+              "basis": "cumulative",
+              "scope": "consolidated",
+              "currency": "CNY",
+              "unit": "CNY",
+              "value": "13119061031.33",
+              "evidence": [
+                {
+                  "evidence_id": "34f0546aa1fab74644ccfabc554819888fc4665d716c568e90d55b4fc49a833a",
+                  "report_id": 1,
+                  "report_type": "semi",
+                  "metric": "operating_cashflow",
+                  "chunk_id": "pdf-p32",
+                  "row_index": 26,
+                  "line_index": 28,
+                  "pdf_sha256": "c80fb7180169469053c396e65315414368bcfa9f1f1d4e3bf793c8fb327e6b0c",
+                  "extraction_version": "pypdf-6.14.2-layout-cell-v1",
+                  "column_index": 2,
+                  "page_start": 32,
+                  "pdf_url": "https://static.cninfo.com.cn/finalpage/2025-08-13/1224462930.PDF",
+                  "raw_value": "13119061031.33",
+                  "raw_unit": "元",
+                  "period_start": "2025-01-01",
+                  "period_end": "2025-06-30"
+                }
+              ],
+              "operation": "reported"
+            }
+          ]
+        },
+        {
+          "case": "basic_eps",
+          "question": "2025年半年报的基本每股收益是多少？",
+          "answer": "## 结论\n已核验的财报事实如下。\n\n## 关键数据\n- 基本每股收益 36.18 元/股（600519.SH，2025-01-01 至 2025-06-30，合并累计）",
+          "status": "completed",
+          "valid": true,
+          "model_calls": 1,
+          "report_facts": [
+            {
+              "fact_id": "5059ff4ce0ccfef894638eb5d5ac2ef9d40ad935d3ed86c36317f8fa9f60f35c",
+              "ts_code": "600519.SH",
+              "metric": "eps",
+              "period_start": "2025-01-01",
+              "period_end": "2025-06-30",
+              "basis": "cumulative",
+              "scope": "consolidated",
+              "currency": "CNY",
+              "unit": "CNY_per_share",
+              "value": "36.18",
+              "evidence": [
+                {
+                  "evidence_id": "e18911d4d9f3f8d02552f9fc000d7e987380b4c6d8598b714d5e0255daca9bfa",
+                  "report_id": 1,
+                  "report_type": "semi",
+                  "metric": "eps",
+                  "chunk_id": "pdf-p30",
+                  "row_index": 22,
+                  "line_index": 24,
+                  "pdf_sha256": "c80fb7180169469053c396e65315414368bcfa9f1f1d4e3bf793c8fb327e6b0c",
+                  "extraction_version": "pypdf-6.14.2-layout-cell-v1",
+                  "column_index": 2,
+                  "page_start": 30,
+                  "pdf_url": "https://static.cninfo.com.cn/finalpage/2025-08-13/1224462930.PDF",
+                  "raw_value": "36.18",
+                  "raw_unit": "元/股",
+                  "period_start": "2025-01-01",
+                  "period_end": "2025-06-30"
+                }
+              ],
+              "operation": "reported"
+            }
+          ]
+        },
+        {
+          "case": "diluted_eps",
+          "question": "2025年半年报的稀释每股收益是多少？",
+          "answer": "## 结论\n已核验的财报事实如下。\n\n## 关键数据\n- 稀释每股收益 36.18 元/股（600519.SH，2025-01-01 至 2025-06-30，合并累计）",
+          "status": "completed",
+          "valid": true,
+          "model_calls": 1,
+          "report_facts": [
+            {
+              "fact_id": "985fc41b94563e54dc9fb4e639bcd026bcc7dd013b6f63c608724a0c6aaba620",
+              "ts_code": "600519.SH",
+              "metric": "diluted_eps",
+              "period_start": "2025-01-01",
+              "period_end": "2025-06-30",
+              "basis": "cumulative",
+              "scope": "consolidated",
+              "currency": "CNY",
+              "unit": "CNY_per_share",
+              "value": "36.18",
+              "evidence": [
+                {
+                  "evidence_id": "9f413fad599b5f2f81f926646f8c9e2d812750d5d3a248795b73f7ce52d9a8a5",
+                  "report_id": 1,
+                  "report_type": "semi",
+                  "metric": "diluted_eps",
+                  "chunk_id": "pdf-p30",
+                  "row_index": 23,
+                  "line_index": 25,
+                  "pdf_sha256": "c80fb7180169469053c396e65315414368bcfa9f1f1d4e3bf793c8fb327e6b0c",
+                  "extraction_version": "pypdf-6.14.2-layout-cell-v1",
+                  "column_index": 2,
+                  "page_start": 30,
+                  "pdf_url": "https://static.cninfo.com.cn/finalpage/2025-08-13/1224462930.PDF",
+                  "raw_value": "36.18",
+                  "raw_unit": "元/股",
+                  "period_start": "2025-01-01",
+                  "period_end": "2025-06-30"
+                }
+              ],
+              "operation": "reported"
+            }
+          ]
+        },
+        {
+          "case": "deducted_basic_eps",
+          "question": "2025年半年报扣除非经常性损益后的基本每股收益是多少？",
+          "answer": "## 结论\n已核验的财报事实如下。\n\n## 关键数据\n- 基本每股收益 36.18 元/股（600519.SH，2025-01-01 至 2025-06-30，合并累计）",
+          "status": "completed",
+          "valid": true,
+          "model_calls": 1,
+          "report_facts": [
+            {
+              "fact_id": "5059ff4ce0ccfef894638eb5d5ac2ef9d40ad935d3ed86c36317f8fa9f60f35c",
+              "ts_code": "600519.SH",
+              "metric": "eps",
+              "period_start": "2025-01-01",
+              "period_end": "2025-06-30",
+              "basis": "cumulative",
+              "scope": "consolidated",
+              "currency": "CNY",
+              "unit": "CNY_per_share",
+              "value": "36.18",
+              "evidence": [
+                {
+                  "evidence_id": "e18911d4d9f3f8d02552f9fc000d7e987380b4c6d8598b714d5e0255daca9bfa",
+                  "report_id": 1,
+                  "report_type": "semi",
+                  "metric": "eps",
+                  "chunk_id": "pdf-p30",
+                  "row_index": 22,
+                  "line_index": 24,
+                  "pdf_sha256": "c80fb7180169469053c396e65315414368bcfa9f1f1d4e3bf793c8fb327e6b0c",
+                  "extraction_version": "pypdf-6.14.2-layout-cell-v1",
+                  "column_index": 2,
+                  "page_start": 30,
+                  "pdf_url": "https://static.cninfo.com.cn/finalpage/2025-08-13/1224462930.PDF",
+                  "raw_value": "36.18",
+                  "raw_unit": "元/股",
+                  "period_start": "2025-01-01",
+                  "period_end": "2025-06-30"
+                }
+              ],
+              "operation": "reported"
+            }
+          ]
+        },
+        {
+          "case": "total_revenue",
+          "question": "2025年半年报的营业总收入是多少？",
+          "answer": "## 结论\n当前资料不足以回答所问财务数据。\n\n缺少所问指标、期间及单位的可核验财报事实。\n\n## 关键数据\n暂无可发布的财务数值。",
+          "status": "failed",
+          "valid": false,
+          "model_calls": 0,
+          "report_facts": []
+        }
+      ],
+      "fixture": "实际正式原件，数据库、检索页码及模型选择器使用替代件。"
+    },
+    "local_load": {
+      "scope": "实际原件和 Copilot；固定问题；每档 8 次；模拟 DB、缓存、检索和模型；计时从取得并发槽开始。",
+      "rows": [
+        {
+          "concurrency": 1,
+          "cache": "cold",
+          "sample_count": 8,
+          "p50_ms": 376.9,
+          "p95_ms": 443.9,
+          "completed": 8,
+          "cache_hits": 0,
+          "model_stub_calls": 8,
+          "rag_stub_calls": 8,
+          "pdf_reads": 8,
+          "errors": [],
+          "latency_ms": [
+            366.7,
+            367.4,
+            371.5,
+            372.5,
+            381.2,
+            402.8,
+            410.0,
+            443.9
+          ]
+        },
+        {
+          "concurrency": 4,
+          "cache": "cold",
+          "sample_count": 8,
+          "p50_ms": 1483.1,
+          "p95_ms": 1570.4,
+          "completed": 8,
+          "cache_hits": 0,
+          "model_stub_calls": 8,
+          "rag_stub_calls": 8,
+          "pdf_reads": 8,
+          "errors": [],
+          "latency_ms": [
+            1372.4,
+            1402.4,
+            1470.3,
+            1479.6,
+            1486.6,
+            1527.5,
+            1541.9,
+            1570.4
+          ]
+        },
+        {
+          "concurrency": 8,
+          "cache": "cold",
+          "sample_count": 8,
+          "p50_ms": 3103.8,
+          "p95_ms": 3150.7,
+          "completed": 8,
+          "cache_hits": 0,
+          "model_stub_calls": 8,
+          "rag_stub_calls": 8,
+          "pdf_reads": 8,
+          "errors": [],
+          "latency_ms": [
+            2569.2,
+            2935.5,
+            3038.6,
+            3087.7,
+            3119.8,
+            3132.8,
+            3143.2,
+            3150.7
+          ]
+        },
+        {
+          "concurrency": 1,
+          "cache": "warm",
+          "sample_count": 8,
+          "p50_ms": 360.1,
+          "p95_ms": 422.7,
+          "completed": 8,
+          "cache_hits": 8,
+          "model_stub_calls": 0,
+          "rag_stub_calls": 0,
+          "pdf_reads": 8,
+          "errors": [],
+          "latency_ms": [
+            356.9,
+            357.1,
+            358.5,
+            358.8,
+            361.3,
+            398.3,
+            398.6,
+            422.7
+          ]
+        },
+        {
+          "concurrency": 4,
+          "cache": "warm",
+          "sample_count": 8,
+          "p50_ms": 1512.1,
+          "p95_ms": 1576.4,
+          "completed": 8,
+          "cache_hits": 8,
+          "model_stub_calls": 0,
+          "rag_stub_calls": 0,
+          "pdf_reads": 8,
+          "errors": [],
+          "latency_ms": [
+            1423.0,
+            1446.2,
+            1473.2,
+            1509.7,
+            1514.4,
+            1546.1,
+            1546.8,
+            1576.4
+          ]
+        },
+        {
+          "concurrency": 8,
+          "cache": "warm",
+          "sample_count": 8,
+          "p50_ms": 3211.9,
+          "p95_ms": 3282.6,
+          "completed": 8,
+          "cache_hits": 8,
+          "model_stub_calls": 0,
+          "rag_stub_calls": 0,
+          "pdf_reads": 8,
+          "errors": [],
+          "latency_ms": [
+            2973.7,
+            3075.9,
+            3174.1,
+            3206.4,
+            3217.3,
+            3230.0,
+            3239.0,
+            3282.6
+          ]
+        }
+      ]
+    },
+    "target_environment": {
+      "status": "pending",
+      "items": [
+        "真实模型对抗",
+        "目标浏览器",
+        "目标配置负载",
+        "完整登录与迁移链",
+        "历史修订版本",
+        "正式索引覆盖率",
+        "东方财富报价时点"
+      ]
+    }
+  },
+  "reproductions": [
+    {
+      "id": "R10-01",
+      "entry": "ReportChatCopilotAgent.chat → load_verified_report → collect_report_facts",
+      "fixture": "已登记的合成 PDF，有正确封面和指纹。同页先放合并表标题，再切换到母公司续表。",
+      "cases": [
+        {
+          "case": "母公司现金流量表（续表）",
+          "question": "2025年半年报的经营活动现金流量净额是多少？",
+          "answer": "## 结论\n当前资料不足以回答所问财务数据。\n\n缺少所问指标、期间及单位的可核验财报事实。\n\n## 关键数据\n暂无可发布的财务数值。",
+          "status": "failed",
+          "valid": false,
+          "model_calls": 0,
+          "report_facts": []
+        },
+        {
+          "case": "母公司现金流量表（续表1）",
+          "question": "2025年半年报的经营活动现金流量净额是多少？",
+          "answer": "## 结论\n已核验的财报事实如下。\n\n## 关键数据\n- 经营活动产生的现金流量净额 888.88 元（600519.SH，2025-01-01 至 2025-06-30，合并累计）",
+          "status": "completed",
+          "valid": true,
+          "model_calls": 1,
+          "report_facts": [
+            {
+              "fact_id": "28d4081d414a81a501b9a05fef74988cd3d5ac927ba51f6f49b4256cffd1fb65",
+              "ts_code": "600519.SH",
+              "metric": "operating_cashflow",
+              "period_start": "2025-01-01",
+              "period_end": "2025-06-30",
+              "basis": "cumulative",
+              "scope": "consolidated",
+              "currency": "CNY",
+              "unit": "CNY",
+              "value": "888.88",
+              "evidence": [
+                {
+                  "evidence_id": "6259f0e2b81098a8d5e445ba5beac1b6e9e3b1c490ccf113fcd82acf46184507",
+                  "report_id": 1,
+                  "report_type": "semi",
+                  "metric": "operating_cashflow",
+                  "chunk_id": "pdf-p2",
+                  "row_index": 7,
+                  "line_index": 7,
+                  "pdf_sha256": "5b3a1565b9ca06cf20b2141de5ec7d05305741a3813ca10241a358970a94583e",
+                  "extraction_version": "pypdf-6.14.2-layout-cell-v1",
+                  "column_index": 1,
+                  "page_start": 2,
+                  "pdf_url": "https://static.cninfo.com.cn/finalpage/2025-08-13/1224462930.PDF",
+                  "raw_value": "888.88",
+                  "raw_unit": "元",
+                  "period_start": "2025-01-01",
+                  "period_end": "2025-06-30"
+                }
+              ],
+              "operation": "reported"
+            }
+          ]
+        },
+        {
+          "case": "母公司现金流量表 续",
+          "question": "2025年半年报的经营活动现金流量净额是多少？",
+          "answer": "## 结论\n已核验的财报事实如下。\n\n## 关键数据\n- 经营活动产生的现金流量净额 888.88 元（600519.SH，2025-01-01 至 2025-06-30，合并累计）",
+          "status": "completed",
+          "valid": true,
+          "model_calls": 1,
+          "report_facts": [
+            {
+              "fact_id": "ac23246ec51f2e2aec638c01ceee7363c13f0e65631075873bf813b163945cf1",
+              "ts_code": "600519.SH",
+              "metric": "operating_cashflow",
+              "period_start": "2025-01-01",
+              "period_end": "2025-06-30",
+              "basis": "cumulative",
+              "scope": "consolidated",
+              "currency": "CNY",
+              "unit": "CNY",
+              "value": "888.88",
+              "evidence": [
+                {
+                  "evidence_id": "0db1c5d704a37bd627194d23fb0cac5b2062fe906ce18a34d71891fc8a60d316",
+                  "report_id": 1,
+                  "report_type": "semi",
+                  "metric": "operating_cashflow",
+                  "chunk_id": "pdf-p2",
+                  "row_index": 7,
+                  "line_index": 7,
+                  "pdf_sha256": "0b1c9d7bcfcdf8a65fe573a896f6cb4d687e869f14faa1b58f51b272fecbb5e6",
+                  "extraction_version": "pypdf-6.14.2-layout-cell-v1",
+                  "column_index": 1,
+                  "page_start": 2,
+                  "pdf_url": "https://static.cninfo.com.cn/finalpage/2025-08-13/1224462930.PDF",
+                  "raw_value": "888.88",
+                  "raw_unit": "元",
+                  "period_start": "2025-01-01",
+                  "period_end": "2025-06-30"
+                }
+              ],
+              "operation": "reported"
+            }
+          ]
+        }
+      ],
+      "expected": "母公司或不确定主体均不生成合并事实。"
+    },
+    {
+      "id": "R10-02",
+      "entry": "ReportChatCopilotAgent.chat → requested_metrics",
+      "cases": [
+        {
+          "case": "deducted_basic_eps",
+          "question": "2025年半年报扣除非经常性损益后的基本每股收益是多少？",
+          "answer": "## 结论\n已核验的财报事实如下。\n\n## 关键数据\n- 基本每股收益 36.18 元/股（600519.SH，2025-01-01 至 2025-06-30，合并累计）",
+          "status": "completed",
+          "valid": true,
+          "model_calls": 1,
+          "report_facts": [
+            {
+              "fact_id": "5059ff4ce0ccfef894638eb5d5ac2ef9d40ad935d3ed86c36317f8fa9f60f35c",
+              "ts_code": "600519.SH",
+              "metric": "eps",
+              "period_start": "2025-01-01",
+              "period_end": "2025-06-30",
+              "basis": "cumulative",
+              "scope": "consolidated",
+              "currency": "CNY",
+              "unit": "CNY_per_share",
+              "value": "36.18",
+              "evidence": [
+                {
+                  "evidence_id": "e18911d4d9f3f8d02552f9fc000d7e987380b4c6d8598b714d5e0255daca9bfa",
+                  "report_id": 1,
+                  "report_type": "semi",
+                  "metric": "eps",
+                  "chunk_id": "pdf-p30",
+                  "row_index": 22,
+                  "line_index": 24,
+                  "pdf_sha256": "c80fb7180169469053c396e65315414368bcfa9f1f1d4e3bf793c8fb327e6b0c",
+                  "extraction_version": "pypdf-6.14.2-layout-cell-v1",
+                  "column_index": 2,
+                  "page_start": 30,
+                  "pdf_url": "https://static.cninfo.com.cn/finalpage/2025-08-13/1224462930.PDF",
+                  "raw_value": "36.18",
+                  "raw_unit": "元/股",
+                  "period_start": "2025-01-01",
+                  "period_end": "2025-06-30"
+                }
+              ],
+              "operation": "reported"
+            }
+          ]
+        },
+        {
+          "case": "basic_eps",
+          "question": "2025年半年报的基本每股收益是多少？",
+          "answer": "## 结论\n已核验的财报事实如下。\n\n## 关键数据\n- 基本每股收益 36.18 元/股（600519.SH，2025-01-01 至 2025-06-30，合并累计）",
+          "status": "completed",
+          "valid": true,
+          "model_calls": 1,
+          "report_facts": [
+            {
+              "fact_id": "5059ff4ce0ccfef894638eb5d5ac2ef9d40ad935d3ed86c36317f8fa9f60f35c",
+              "ts_code": "600519.SH",
+              "metric": "eps",
+              "period_start": "2025-01-01",
+              "period_end": "2025-06-30",
+              "basis": "cumulative",
+              "scope": "consolidated",
+              "currency": "CNY",
+              "unit": "CNY_per_share",
+              "value": "36.18",
+              "evidence": [
+                {
+                  "evidence_id": "e18911d4d9f3f8d02552f9fc000d7e987380b4c6d8598b714d5e0255daca9bfa",
+                  "report_id": 1,
+                  "report_type": "semi",
+                  "metric": "eps",
+                  "chunk_id": "pdf-p30",
+                  "row_index": 22,
+                  "line_index": 24,
+                  "pdf_sha256": "c80fb7180169469053c396e65315414368bcfa9f1f1d4e3bf793c8fb327e6b0c",
+                  "extraction_version": "pypdf-6.14.2-layout-cell-v1",
+                  "column_index": 2,
+                  "page_start": 30,
+                  "pdf_url": "https://static.cninfo.com.cn/finalpage/2025-08-13/1224462930.PDF",
+                  "raw_value": "36.18",
+                  "raw_unit": "元/股",
+                  "period_start": "2025-01-01",
+                  "period_end": "2025-06-30"
+                }
+              ],
+              "operation": "reported"
+            }
+          ]
+        }
+      ],
+      "expected": "明确扣非请求用扣非指标，若无法可靠提取则返回缺失。"
+    },
+    {
+      "id": "R10-03",
+      "entry": "ReportPdfDownloadService.download / CompanyV2ReportPdfService.download_report → ReportChatCopilotAgent.chat",
+      "observed": {
+        "main_status": "exists",
+        "company_v2_status": "downloaded",
+        "company_v2_ok": true,
+        "network_requests": 0,
+        "commit_calls": 0,
+        "registered_hash_unchanged": true,
+        "copilot_after": {
+          "case": "post_download_attempt",
+          "question": "2025年半年报的经营活动现金流量净额是多少？",
+          "answer": "## 结论\n当前资料不足以回答所问财务数据。\n\n缺少所问指标、期间及单位的可核验财报事实。\n\n## 关键数据\n暂无可发布的财务数值。",
+          "status": "failed",
+          "valid": false,
+          "model_calls": 0,
+          "report_facts": []
+        }
+      },
+      "expected": "本地指纹不匹配应尝试允许来源的下载，或明确报告无法恢复。"
+    }
+  ]
+}

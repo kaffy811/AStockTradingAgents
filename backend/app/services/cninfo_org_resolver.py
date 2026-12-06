@@ -48,8 +48,7 @@ _MEMORY_CACHE: dict[str, tuple[str, float]] = {}  # stock_code → (org_id, cach
 _CACHE_TTL_SECONDS = 7 * 24 * 3600  # 7 days
 _FAIL_TTL_SECONDS = 24 * 3600       # 1 day for not-found
 
-# ── CNINFO 股票搜索接口 ────────────────────────────────────────────────────────
-_CNINFO_SEARCH_URL = "http://www.cninfo.com.cn/new/information/topSearch/detailOfQuery"
+# ── CNINFO 官方证券目录 ────────────────────────────────────────────────────────
 _TIMEOUT = 8.0
 _USER_AGENT = (
     "Mozilla/5.0 (compatible; TradingAgentsResearch/1.0; "
@@ -57,7 +56,7 @@ _USER_AGENT = (
 )
 _HEADERS = {
     "User-Agent": _USER_AGENT,
-    "Referer": "http://www.cninfo.com.cn/",
+    "Referer": "https://www.cninfo.com.cn/",
     "Accept": "application/json, */*; q=0.01",
 }
 
@@ -80,29 +79,19 @@ def _cache_set(stock_code: str, org_id: str) -> None:
 
 async def _query_cninfo(stock_code: str) -> str | None:
     """
-    通过 CNINFO 股票搜索接口查询 orgId。
+    通过 CNINFO 官方证券目录按代码精确查询 orgId。
     返回 orgId 字符串，未找到时返回 None。
     """
-    params = {"keyWord": stock_code, "matchType": "accurate"}
     try:
+        from app.services.cninfo_announcement_sync import _request_json
+
+        directory = "bj_stock.json" if stock_code.startswith(("4", "8", "92")) else "szse_stock.json"
         async with httpx.AsyncClient(headers=_HEADERS, timeout=_TIMEOUT) as client:
-            resp = await client.get(_CNINFO_SEARCH_URL, params=params)
-            if resp.status_code != 200:
-                log.debug("CNINFO org search HTTP %d for %s", resp.status_code, stock_code)
-                return None
-            data = resp.json()
-            # Response: {"data": [{"orgId": "...", "stockCode": "...", "orgName": "..."}]}
-            items = data.get("data") or []
-            for item in items:
-                if item.get("stockCode") == stock_code:
-                    org_id = str(item.get("orgId") or "").strip()
-                    if org_id:
-                        return org_id
-            if items:
-                org_id = str(items[0].get("orgId") or "").strip()
-                if org_id:
-                    log.debug("CNINFO orgId fuzzy match for %s: %s", stock_code, org_id)
-                    return org_id
+            data = await _request_json(client, "GET", f"https://www.cninfo.com.cn/new/data/{directory}")
+            org_ids = {str(item.get("orgId") or "").strip() for item in data.get("stockList", [])
+                       if isinstance(item, dict) and item.get("code") == stock_code and item.get("orgId")}
+            if len(org_ids) == 1:
+                return org_ids.pop()
     except httpx.TimeoutException:
         log.debug("CNINFO org search timeout for %s", stock_code)
     except Exception as exc:
@@ -116,15 +105,13 @@ async def resolve_org_id(stock_code: str) -> str:
 
     优先级：
     1. 内存缓存
-    2. 本地 seed mapping
-    3. CNINFO 搜索接口
+    2. CNINFO 官方证券目录
+    3. 本地 seed mapping（来源不可用时回退）
     4. 失败 → ORG_ID_NOT_FOUND
 
     Returns:
         orgId 字符串，或 "ORG_ID_NOT_FOUND"
     """
-    code = stock_code.strip().lstrip("0") or stock_code.strip()
-    # Some codes need leading zeros preserved
     code = stock_code.strip()
 
     # 1. 内存缓存
@@ -132,19 +119,18 @@ async def resolve_org_id(stock_code: str) -> str:
     if valid and cached:
         return cached
 
-    # 2. Seed mapping
+    # 2. Resolve an exact code from the same official directory used by notice sync.
+    org_id = await _query_cninfo(code)
+    if org_id:
+        _cache_set(code, org_id)
+        return org_id
+
+    # 3. Seed mapping when the directory is temporarily unavailable.
     seed = _SEED_ORG_MAP.get(code)
     if seed:
         _cache_set(code, seed)
         log.debug("OrgId from seed for %s: %s", code, seed)
         return seed
-
-    # 3. CNINFO 搜索
-    org_id = await _query_cninfo(code)
-    if org_id:
-        _cache_set(code, org_id)
-        log.info("OrgId resolved for %s: %s", code, org_id)
-        return org_id
 
     # 4. 失败
     _cache_set(code, ORG_ID_NOT_FOUND)

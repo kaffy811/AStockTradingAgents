@@ -44,47 +44,13 @@ def _mock_db():
 class TestStreamingTransactionIsolation:
     """Verify chat_streaming uses isolated short DB operations."""
 
-    def test_t1_chat_streaming_imports_commit_after_user_message(self):
-        """T1: user-message persistence is wrapped in a short transaction."""
+    def test_chat_registration_wraps_user_save_and_title_in_one_transaction(self):
         import inspect
-        import app.agents.chat_streaming as cs
-        src = inspect.getsource(cs)
-        save_pos = src.find("save_user_message(")
-        helper_pos = src.find("_run_short_db_operation(", 0)
-        assert save_pos > 0, "save_user_message must be in chat_streaming"
-        assert helper_pos > 0, "short DB operation helper must be in chat_streaming"
-        assert '"chat_stream.user_message"' in src, "user message save must declare an operation owner"
+        from app.services.chat_turn_service import ChatTurnService
 
-    def test_t2_title_catch_block_calls_rollback(self):
-        """T2: short DB operation helper rolls back on failure."""
-        import inspect
-        import app.agents.chat_streaming as cs
-        src = inspect.getsource(cs)
-        title_try = src.find("maybe_update_session_title(")
-        assert title_try > 0, "maybe_update_session_title must be in chat_streaming"
-        helper_pos = src.find("async def _run_short_db_operation")
-        rollback_pos = src.find("_rollback_safely(session", helper_pos)
-        close_pos = src.find("async with _session_context", helper_pos)
-        assert rollback_pos > helper_pos, "short DB operation helper must rollback failed operations"
-        assert close_pos > helper_pos, "short DB operation helper must scope/close sessions"
-
-    def test_t3_title_update_commits_when_successful(self):
-        """T3: title update uses the short transaction helper."""
-        import inspect
-        import app.agents.chat_streaming as cs
-        src = inspect.getsource(cs)
-        title_pos = src.find("maybe_update_session_title(")
-        owner_pos = src.find('"chat_stream.session_title"', 0)
-        assert title_pos > 0
-        assert owner_pos > 0, "title update must declare an operation owner"
-
-    def test_t4_user_message_commit_is_c3031_annotated(self):
-        """T4: The commit after save_user_message has a C30.3.1 annotation."""
-        import inspect
-        import app.agents.chat_streaming as cs
-        src = inspect.getsource(cs)
-        # The C30.3.1 comment must appear near the db.commit() call
-        assert "C30.3.1" in src, "C30.3.1 annotation must be present in chat_streaming"
+        source = inspect.getsource(ChatTurnService.register)
+        assert source.index("self.sessions.begin()") < source.index("save_user_message(")
+        assert source.index("save_user_message(") < source.index("maybe_update_session_title(")
 
     @pytest.mark.asyncio
     async def test_t5_safe_flush_leaves_session_clean_on_failure(self):
@@ -236,69 +202,21 @@ class TestP3CompletedRegressionAfterC303:
         assert completed_pos > 0
         assert save_pos < completed_pos
 
-    def test_t16_chat_streaming_commit_does_not_remove_assistant_message_save(self):
-        """T16: After adding Phase 1 commit, Phase 9 (save_assistant_message) is still present."""
+    def test_sse_reads_the_shared_committed_result(self):
         import inspect
-        import app.agents.chat_streaming as cs
-        src = inspect.getsource(cs)
-        assert "save_assistant_message(" in src, (
-            "chat_streaming must still call save_assistant_message in Phase 9"
-        )
-        assert '"chat_stream.assistant_message"' in src and "_run_short_db_operation(" in src, (
-            "chat_streaming must persist assistant messages through the short transaction helper"
-        )
+        from app.agents.chat_streaming import stream_registered_turn
+        from app.services.chat_turn_service import ChatTurnService
 
+        persistence = inspect.getsource(ChatTurnService._complete)
+        stream = inspect.getsource(stream_registered_turn)
+        assert persistence.index("self.sessions.begin()") < persistence.index("save_assistant_message(")
+        assert stream.index("view = task.result()") < stream.index("yield event(ETYPE_MESSAGE_PERSISTED")
+        assert "save_assistant_message(" not in stream
 
-# ══════════════════════════════════════════════════════════════════════════════
-# T17-T20: C30.3.6 — User-visible error message sanitization
-# ══════════════════════════════════════════════════════════════════════════════
-
-class TestErrorMessageSanitization:
-
-    def test_t17_sanitize_function_exists(self):
-        """T17: _sanitize_error_for_user is defined in chat_streaming."""
-        import app.agents.chat_streaming as cs
-        assert hasattr(cs, "_sanitize_error_for_user"), (
-            "_sanitize_error_for_user must be defined in chat_streaming"
-        )
-
-    def test_t18_db_errors_are_sanitized(self):
-        """T18: PendingRollbackError is replaced with a generic friendly message."""
-        from app.agents.chat_streaming import _sanitize_error_for_user
-
-        class FakePendingRollback(Exception):
-            pass
-        FakePendingRollback.__name__ = "PendingRollbackError"
-
-        exc = FakePendingRollback("can't reconnect until invalid transaction is rolled back")
-        result = _sanitize_error_for_user(exc)
-        # Must NOT include the raw SQLAlchemy message
-        assert "rolled back" not in result
-        assert "sqlalchemy" not in result.lower()
-
-    def test_t19_sqlalchemy_in_message_is_sanitized(self):
-        """T19: Exception with 'sqlalchemy' in message is sanitized."""
-        from app.agents.chat_streaming import _sanitize_error_for_user
-
-        exc = ValueError("sqlalchemy.exc.IntegrityError: DETAIL: Key (user_id)=(xxx) conflicts")
-        result = _sanitize_error_for_user(exc)
-        assert "sqlalchemy" not in result.lower()
-        assert "IntegrityError" not in result
-
-    def test_t20_non_db_errors_pass_through(self):
-        """T20: Non-DB errors are passed through (truncated to 200 chars)."""
-        from app.agents.chat_streaming import _sanitize_error_for_user
-
-        exc = ValueError("LLM rate limit exceeded")
-        result = _sanitize_error_for_user(exc)
-        assert "LLM rate limit" in result
-
-    def test_t21_fallback_uses_sanitized_error(self):
-        """T21: The except block in _orchestrate uses _sanitize_error_for_user."""
+    def test_stream_error_contains_a_public_code_and_generic_summary(self):
         import inspect
-        import app.agents.chat_streaming as cs
-        src = inspect.getsource(cs._orchestrate if hasattr(cs, '_orchestrate') else cs)
-        # The except block must call _sanitize_error_for_user, not raw str(exc)
-        assert "_sanitize_error_for_user(exc)" in src, (
-            "chat_streaming except block must call _sanitize_error_for_user(exc)"
-        )
+        from app.agents.chat_streaming import stream_registered_turn
+
+        source = inspect.getsource(stream_registered_turn)
+        assert '"error_code": exc.code' in source
+        assert 'str(exc)' not in source

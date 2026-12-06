@@ -56,6 +56,8 @@ def make_cache_key(
     years: list[int] | None = None,
     report_id: int | None = None,
     intent_type: str = "analysis",
+    *,
+    top_k: int = 6,
 ) -> str:
     """Build deterministic cache key for a report-chat query.
 
@@ -67,7 +69,7 @@ def make_cache_key(
     version = settings.report_chat_cache_version or _CACHE_VERSION
     qh = _question_hash(normalized_question)
     fh = _filters_hash(report_types, years, report_id)
-    return f"rc:{version}:{intent_type}:{ts_code}:{qh}:{fh}"
+    return f"rc:{version}:safe-v5-original-pdf:{intent_type}:{ts_code}:{qh}:{fh}:k{top_k}"
 
 
 # ── Redis helpers ─────────────────────────────────────────────────────────────
@@ -97,6 +99,8 @@ async def read_cache(
     years: list[int] | None = None,
     report_id: int | None = None,
     intent_type: str = "analysis",
+    *,
+    top_k: int = 6,
 ) -> dict | None:
     """
     Return cached chat result or None.
@@ -111,7 +115,7 @@ async def read_cache(
     if redis is None:
         return None
 
-    key = make_cache_key(ts_code, normalized_question, report_types, years, report_id, intent_type)
+    key = make_cache_key(ts_code, normalized_question, report_types, years, report_id, intent_type, top_k=top_k)
     try:
         raw = await redis.get(key)
         if raw is None:
@@ -135,6 +139,8 @@ async def write_cache(
     report_id: int | None = None,
     is_rejection: bool = False,
     intent_type: str = "analysis",
+    *,
+    top_k: int = 6,
 ) -> bool:
     """
     Write chat result to cache.
@@ -157,7 +163,7 @@ async def write_cache(
     if redis is None:
         return False
 
-    key = make_cache_key(ts_code, normalized_question, report_types, years, report_id, intent_type)
+    key = make_cache_key(ts_code, normalized_question, report_types, years, report_id, intent_type, top_k=top_k)
     ttl = _REJECTION_TTL if is_rejection else settings.report_chat_cache_ttl_seconds
 
     payload = dict(result)

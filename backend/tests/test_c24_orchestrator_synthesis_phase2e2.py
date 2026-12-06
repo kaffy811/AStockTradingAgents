@@ -623,6 +623,7 @@ class TestNoOrchestratorEventsWhenDisabled:
 
                 @dataclass
                 class _FakeResult:
+                    ok = True
                     answer: str = "Disabled-path answer."
                     tool_events: list = None
                     cards: list = None

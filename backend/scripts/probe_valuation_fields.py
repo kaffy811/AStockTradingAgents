@@ -178,12 +178,10 @@ def _check_tushare() -> dict[str, Any]:
         }
     try:
         from app.datasource.tushare_client import TushareAuthError, TushareError
-        import tushare as ts
-        ts.set_token(token)
-        pro = ts.pro_api()
-        # Probe with a single-row, low-cost call
-        df = pro.daily_basic(ts_code="600519.SH", trade_date="20260704",
-                              fields="ts_code,trade_date,pe_ttm,pb,total_mv")
+        from app.datasource.tushare_http import fetch_tushare_rows
+        import pandas as pd
+        df = pd.DataFrame(fetch_tushare_rows("daily_basic", {"ts_code":"600519.SH","trade_date":"20260704"},
+                           "ts_code,trade_date,pe_ttm,pb,total_mv", token=token))
         if df is not None and not df.empty:
             return {
                 "enabled": True,

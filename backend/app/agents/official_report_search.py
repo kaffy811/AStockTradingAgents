@@ -10,7 +10,6 @@ parse_financial_analysis_intent(query)  sync  — enhanced intent parser for rep
 
 Source Authority Levels
 -----------------------
-  A — official_exchange   : sse.com.cn, szse.cn, cninfo.com.cn, hkexnews.hk, sec.gov
   A — official_company    : company IR page (heuristic)
   B — authoritative_media : eastmoney, 10jqka, xueqiu, yahoo finance, nasdaq.com
   C — general             : everything else
@@ -41,13 +40,6 @@ _OFFICIAL_DOMAINS: dict[str, tuple[str, float, str]] = {
     "cninfo.com.cn":   ("official_exchange", 0.96, "巨潮资讯"),
     "www.cninfo.com.cn": ("official_exchange", 0.96, "巨潮资讯"),
     "static.cninfo.com.cn": ("official_exchange", 0.96, "巨潮资讯"),
-    # HK
-    "hkexnews.hk":     ("official_exchange", 0.97, "香港联交所披露平台"),
-    "www.hkexnews.hk": ("official_exchange", 0.97, "香港联交所披露平台"),
-    # US
-    "sec.gov":         ("official_exchange", 0.99, "SEC EDGAR"),
-    "www.sec.gov":     ("official_exchange", 0.99, "SEC EDGAR"),
-    "efts.sec.gov":    ("official_exchange", 0.99, "SEC EDGAR"),
     # B-level authoritative third-party
     "finance.eastmoney.com": ("authoritative_media", 0.72, "东方财富"),
     "eastmoney.com":   ("authoritative_media", 0.72, "东方财富"),
@@ -192,13 +184,8 @@ _SYMBOL_EXCHANGE: dict[str, str] = {
 
 
 def _infer_exchange(symbol: str, market: str) -> str:
-    if market != "CN" or not symbol:
-        return ""
-    if symbol.startswith(("6", "9")):
-        return "SSE"
-    if symbol.startswith(("0", "3", "2")):
-        return "SZSE"
-    return ""
+    from app.services.security_entity_resolver import infer_exchange
+    return infer_exchange(market, symbol) if market == "CN" else ""
 
 
 def parse_financial_analysis_intent(query: str) -> dict:
@@ -212,6 +199,8 @@ def parse_financial_analysis_intent(query: str) -> dict:
     """
     # Imports here to avoid circular import with financial_agent
     from app.agents.financial_agent import _detect_intent  # noqa: PLC0415
+    from app.agents.bilingual_query import routing_query
+    query = routing_query(query)
 
     base = _detect_intent(query)
     symbol  = base["symbol"]
@@ -226,15 +215,6 @@ def parse_financial_analysis_intent(query: str) -> dict:
             symbol  = m.group(1)
             market  = "CN"
             exchange = _infer_exchange(symbol, "CN")
-
-    # US ticker
-    if not symbol:
-        m = re.search(r"\b([A-Z]{1,5})\b", query)
-        if m:
-            candidate = m.group(1)
-            from app.agents.financial_agent import _KNOWN_US_TICKERS  # noqa: PLC0415
-            if candidate in _KNOWN_US_TICKERS:
-                symbol = candidate; market = "US"
 
     # Need-report detection
     _REPORT_TRIGGER = re.compile(
@@ -466,65 +446,6 @@ async def _search_cninfo(
     return candidates
 
 
-async def _search_sec_edgar(
-    symbol: str,
-    company_name: str,
-    report_year: int | None,
-    report_type: str,
-) -> list[dict]:
-    """
-    Search SEC EDGAR for US company filings.
-
-    Returns up to 3 candidates with source_level=official_exchange.
-    Falls back to [] on any error.
-    """
-    form_map = {
-        "annual_report":     "10-K",
-        "quarterly_report":  "10-Q",
-        "semi_annual_report": "20-F",
-    }
-    form = form_map.get(report_type, "10-K")
-
-    edgar_url = (
-        f"https://efts.sec.gov/LATEST/search-index?q=%22{symbol}%22"
-        f"&dateRange=custom&startdt={report_year}-01-01&enddt={report_year + 1}-12-31"
-        f"&forms={form}"
-    ) if report_year else (
-        f"https://efts.sec.gov/LATEST/search-index?q=%22{symbol}%22&forms={form}"
-    )
-
-    try:
-        import httpx  # noqa: PLC0415
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.get(
-                edgar_url,
-                headers={"User-Agent": "TradingAgents Research Bot contact@example.com"},
-            )
-            resp.raise_for_status()
-            data = resp.json()
-    except Exception as exc:
-        log.warning("SEC EDGAR search failed: %s", exc)
-        return []
-
-    hits = data.get("hits", {}).get("hits", [])[:3]
-    candidates = []
-    for hit in hits:
-        src = hit.get("_source", {})
-        candidates.append({
-            "title":        src.get("display_names", [company_name or symbol])[0] + f" {form}",
-            "url":          "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany"
-                            f"&CIK={symbol}&type={form}&dateb=&owner=include&count=5",
-            "source_domain": "sec.gov",
-            "source_name":  "SEC EDGAR",
-            "source_level": "official_exchange",
-            "report_year":  report_year,
-            "report_type":  report_type,
-            "published_at": src.get("period_of_report", ""),
-            "file_type":    "html",
-            "confidence":   0.95,
-            "reason":       f"SEC EDGAR 官方申报数据库，表格类型 {form}",
-        })
-    return candidates
 
 
 # ── Main search function ───────────────────────────────────────────────────────
@@ -577,15 +498,6 @@ async def official_financial_report_search(
         )
         candidates.extend(cn_results)
 
-    elif market == "US":
-        us_results = await _search_sec_edgar(
-            symbol, company_name, report_year, report_type
-        )
-        candidates.extend(us_results)
-
-    elif market == "HK":
-        # HKEX search — stub for Phase 2B; returns empty (upgrade in Phase 2C)
-        log.info("HK report search not yet implemented; returning empty candidates")
 
     if not candidates:
         return {

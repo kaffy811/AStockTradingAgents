@@ -1,0 +1,102 @@
+{
+  "purpose": "independent-assisted reference values; regression only, no approval",
+  "cases": [
+    {
+      "sample_id": "000333.SZ-2023-annual",
+      "sha256": "22f4915d91ada74a37eab8d074aef4c15420f3b1a8b5f5bd5777c00f97d58b86",
+      "expected_revenue_CNY": "372037280000",
+      "physical_pages": [
+        161
+      ]
+    },
+    {
+      "sample_id": "000333.SZ-2024-annual",
+      "sha256": "b17a9b9b84bca1d2a4e4a3cadc5dd5ba5c85e3f1fd2d758acd3315b5b040ecd9",
+      "expected_revenue_CNY": "407149600000",
+      "physical_pages": [
+        158
+      ]
+    },
+    {
+      "sample_id": "000333.SZ-2025-q1",
+      "sha256": "d99c61dec30e4fe226734c95ec5aa5508b1e994ed9e234a26846c7abcb147c21",
+      "expected_revenue_CNY": "127838538000",
+      "physical_pages": [
+        8
+      ]
+    },
+    {
+      "sample_id": "000333.SZ-2025-q3",
+      "sha256": "9367216dcb6d6aaf15d3cfe5b7dc375b665eb3c8946d82d0725fefde48913a90",
+      "expected_revenue_CNY": "363056751000",
+      "physical_pages": [
+        8
+      ]
+    },
+    {
+      "sample_id": "000333.SZ-2025-semi_annual",
+      "sha256": "cec88d9c6ded328ac9b467ba55254ab831b906dfc613982f6ac0504fc2055a12",
+      "expected_revenue_CNY": "251123714000",
+      "physical_pages": [
+        54,
+        96
+      ]
+    },
+    {
+      "sample_id": "000651.SZ-2023-annual",
+      "sha256": "32ebc475a2291ce4f1b5c1a9f9da55227e03192f07e75041e976c29d213ec8aa",
+      "expected_revenue_CNY": "203979266387.09",
+      "physical_pages": [
+        116
+      ]
+    },
+    {
+      "sample_id": "000651.SZ-2024-annual",
+      "sha256": "c7184706caf5f57c04a795990967cfc4f4253024e02f8bdaffe2b260df2c6006",
+      "expected_revenue_CNY": "189163654064.64",
+      "physical_pages": [
+        113
+      ]
+    },
+    {
+      "sample_id": "600519.SH-2023-annual",
+      "sha256": "2125ff97a452ea79b0d784e2432f7d224b6aecc330b644b593477d69e22f4ed1",
+      "expected_revenue_CNY": "147693604994.14",
+      "physical_pages": [
+        63
+      ]
+    },
+    {
+      "sample_id": "600519.SH-2024-annual",
+      "sha256": "5299f4940e2ce4e91084b73dc457d558b9d335fa76fbfee6227e4254eb7f4a30",
+      "expected_revenue_CNY": "170899152276.34",
+      "physical_pages": [
+        63
+      ]
+    },
+    {
+      "sample_id": "600519.SH-2025-q1",
+      "sha256": "f3197b2a4ef7b617bec762b99613eecaf8ea27d1950d4bed5e9ce5f1943d1128",
+      "expected_revenue_CNY": "50600957885.78",
+      "physical_pages": [
+        8
+      ]
+    },
+    {
+      "sample_id": "600519.SH-2025-q3",
+      "sha256": "622935d03b23310dcde1ba3c3d398b130c3fbf73b753fb79fab934999524307a",
+      "expected_revenue_CNY": "128453707655.86",
+      "physical_pages": [
+        8
+      ]
+    },
+    {
+      "sample_id": "600519.SH-2025-semi_annual",
+      "sha256": "c80fb7180169469053c396e65315414368bcfa9f1f1d4e3bf793c8fb327e6b0c",
+      "expected_revenue_CNY": "89389354416.84",
+      "physical_pages": [
+        28
+      ]
+    }
+  ]
+}

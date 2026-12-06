@@ -15,20 +15,17 @@ Phase 2.1 数据覆盖（本轮新增）：
   CN: valuation.market_cap → AkShare spot_em "总市值"（元 CNY）
   CN: company.name fallback → AkShare spot_em → Sina quote → quote_optional
   yfinance: 降级为 CN market_cap optional fallback（AkShare 已填则跳过）
-  HK yfinance: 已禁用（经常 429，无稳定 HK provider）
 
 Phase 1 数据覆盖（保留）：
   CN: company.name → AkShare spot_em（备用：Sina quote → quote_optional）
       valuation.pe → AkShare spot_em "市盈率-动态"
       valuation.pb → AkShare spot_em "市净率"
       valuation.market_cap → AkShare spot_em "总市值"（备用：yfinance optional）
-  HK: company.name → quote_optional（Tencent HK / AkShare HK）
       其余字段 → null
 
 仍为 null 的字段（当前不覆盖）：
   company.industry, company.business_summary
   valuation.ps, valuation.dividend_yield
-  HK 的所有 valuation/财报字段（无稳定数据源）
 
 缓存策略（Phase 2 更新）：
   - TTL = 3600 秒（1 小时）：财报数据变化频率为季报级别，1 小时缓存合理。
@@ -66,7 +63,7 @@ _FUNDAMENTALS_DEGRADED_TTL: int = 600  # 降级结果（stale / 数据缺失）�
 _NEGATIVE_AKSHARE_TTL: int = 300    # AkShare 失败 negative cache：5 分钟
 _NEGATIVE_YFINANCE_TTL: int = 600   # yfinance 429 negative cache：10 分钟
 
-_SUPPORTED_MARKETS = {"CN", "HK"}
+_SUPPORTED_MARKETS = {"CN"}
 
 # ── 内部缓存（独立于 stock_cache_service）────────────────────────────────────
 
@@ -174,29 +171,19 @@ def _calc_missing(snapshot: dict, sources: dict, market: str) -> list[str]:
     """
     missing: list[str] = []
 
-    if market == "CN":
-        checks = [
-            ("company.name",                    snapshot["company"]["name"]),
-            ("valuation.pe",                    snapshot["valuation"]["pe"]),
-            ("valuation.pb",                    snapshot["valuation"]["pb"]),
-            ("valuation.market_cap",            snapshot["valuation"]["market_cap"]),
-            ("profitability.roe",               snapshot["profitability"]["roe"]),
-            ("profitability.gross_margin",       snapshot["profitability"]["gross_margin"]),
-            ("profitability.net_margin",         snapshot["profitability"]["net_margin"]),
-            ("growth.revenue_growth_yoy",        snapshot["growth"]["revenue_growth_yoy"]),
-            ("growth.net_profit_growth_yoy",     snapshot["growth"]["net_profit_growth_yoy"]),
-            ("financial_health.debt_ratio",      snapshot["financial_health"]["debt_ratio"]),
-            ("financial_health.operating_cashflow", snapshot["financial_health"]["operating_cashflow"]),
-        ]
-    else:  # HK：valuation 暂无稳定数据源，均列入 missing
-        checks = [
-            ("company.name",          snapshot["company"]["name"]),
-            ("valuation.pe",          snapshot["valuation"]["pe"]),
-            ("valuation.pb",          snapshot["valuation"]["pb"]),
-            ("valuation.market_cap",  snapshot["valuation"]["market_cap"]),
-            ("company.industry",      snapshot["company"]["industry"]),
-            ("company.business_summary", snapshot["company"]["business_summary"]),
-        ]
+    checks = [
+        ("company.name",                    snapshot["company"]["name"]),
+        ("valuation.pe",                    snapshot["valuation"]["pe"]),
+        ("valuation.pb",                    snapshot["valuation"]["pb"]),
+        ("valuation.market_cap",            snapshot["valuation"]["market_cap"]),
+        ("profitability.roe",               snapshot["profitability"]["roe"]),
+        ("profitability.gross_margin",       snapshot["profitability"]["gross_margin"]),
+        ("profitability.net_margin",         snapshot["profitability"]["net_margin"]),
+        ("growth.revenue_growth_yoy",        snapshot["growth"]["revenue_growth_yoy"]),
+        ("growth.net_profit_growth_yoy",     snapshot["growth"]["net_profit_growth_yoy"]),
+        ("financial_health.debt_ratio",      snapshot["financial_health"]["debt_ratio"]),
+        ("financial_health.operating_cashflow", snapshot["financial_health"]["operating_cashflow"]),
+    ]
 
     for field_path, value in checks:
         if value is None:
@@ -263,7 +250,7 @@ class FundamentalDataService:
         if market not in _SUPPORTED_MARKETS:
             snap = _empty_snapshot(market, symbol)
             snap["data_quality"]["message"] = (
-                f"不支持的市场 '{market}'，只支持 CN / HK。"
+                f"不支持的市场 '{market}'，只支持 CN。"
             )
             snap["data_quality"]["missing_fields"] = ["company.name"]
             return snap
@@ -286,10 +273,7 @@ class FundamentalDataService:
 
         snapshot = _empty_snapshot(market, symbol)
 
-        if market == "CN":
-            has_data = self._fill_cn(symbol, snapshot)
-        else:
-            has_data = self._fill_hk(symbol, snapshot)
+        has_data = self._fill_cn(symbol, snapshot)
 
         if has_data:
             _cache_set(mem_key, snapshot)
@@ -462,33 +446,7 @@ class FundamentalDataService:
             if not dq.get("latest_report_date") and cf.get("report_date"):
                 dq["latest_report_date"] = cf["report_date"]
 
-    # ── HK 填充（Phase 2 不扩展，维持 Phase 1）───────────────────────────────
 
-    def _fill_hk(self, symbol: str, snapshot: dict) -> bool:
-        dq      = snapshot["data_quality"]
-        sources: dict[str, str] = {}
-
-        try:
-            q = stock_data_service.get_quote_optional("HK", symbol)
-            if q and q.get("name"):
-                snapshot["company"]["name"] = q["name"]
-                sources["company.name"] = "quote_optional"
-                dq["provider"] = "quote_optional"
-        except Exception as exc:
-            log.warning("fundamentals HK name failed [%s]: %s", symbol, exc)
-
-        # yfinance 已禁用：在 HK 不稳定且经常 429，不调用。
-        # valuation.pe / pb / market_cap 本阶段无稳定 HK 数据源，保持 null。
-
-        dq["data_sources"]   = sources
-        dq["missing_fields"] = _calc_missing(snapshot, sources, "HK")
-        _append_msg(
-            dq,
-            "HK valuation/fundamentals provider not configured; "
-            "yfinance disabled to avoid rate limits. "
-            "pe/pb/market_cap/industry remain null.",
-        )
-        return bool(sources)
 
     # ── yfinance market_cap（optional）───────────────────────────────────────
 
@@ -500,7 +458,6 @@ class FundamentalDataService:
 
         跳过条件：
         - market_cap 已从 AkShare spot_em 填充（避免无谓 yfinance 调用）；
-        - HK 不调用（yfinance HK 经常 429，已在 _fill_hk 禁用）。
         """
         if snapshot["valuation"]["market_cap"] is not None:
             log.debug(
@@ -521,7 +478,7 @@ class FundamentalDataService:
             mc = yf_data.get("market_cap")
             if mc is not None and mc > 0:
                 snapshot["valuation"]["market_cap"]      = mc
-                snapshot["valuation"]["market_cap_unit"] = "CNY" if market == "CN" else "HKD"
+                snapshot["valuation"]["market_cap_unit"] = "CNY"
                 sources["valuation.market_cap"] = "yfinance_fast_info"
                 log.info("fundamentals yfinance market_cap OK [%s/%s]: %s", market, symbol, mc)
         except Exception as exc:

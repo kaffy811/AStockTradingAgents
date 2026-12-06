@@ -196,10 +196,12 @@ DEFAULT_ANALYSIS_ENGINE=custom_coordinator
 # DEFAULT_ANALYSIS_ENGINE=langgraph
 
 # ── LLM ───────────────────────────────────────────────────────────────────────
-LLM_PROVIDER=deepseek
-DEEPSEEK_API_KEY=sk-your-deepseek-api-key
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-# 如果使用 OpenAI 兼容接口
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.8-flash
+AI_PROVIDER=system
+REPORT_CHAT_MODEL_PROVIDER=system
+# 问财报选择 OpenAI 时填写
 OPENAI_API_KEY=
 
 # ── CORS ──────────────────────────────────────────────────────────────────────
@@ -214,13 +216,13 @@ CORS_ORIGINS=["https://your-domain.com","http://your-server-ip"]
 2. `DATABASE_URL` 密码不要使用默认值
 3. `.env` 文件权限收紧：`chmod 600 .env`
 4. 不要将 `.env` 提交到 Git（已在 `.gitignore` 中排除）
-5. `DEEPSEEK_API_KEY` 不要写入代码，只在 `.env` 中配置
+5. Gemini 密钥放入后端私有运行配置，文件权限按上文收紧。
 
 ---
 
 ## 五、Docker Compose 部署
 
-### 首次部署
+### 隔离项目初始化
 
 ```bash
 # 1. 启动 Redis（其他服务依赖 Redis 健康检查）
@@ -240,19 +242,14 @@ docker compose up -d backend frontend
 docker compose ps
 ```
 
-### 后续部署（代码变更后）
+### 生产发布与恢复
+
+代码、镜像及配置变更统一使用 [固定镜像与发布清单](deployment_docker.md#d2-f-私有候选发布门禁)。首次生产基线按单独批准的初始化与验收流程建立。
+
+问财报切换到 Gemini 时，按 [问财报接入 Gemini](deployment_docker.md#问财报接入-gemini) 准备原件挂载、索引和真实模型验收。
 
 ```bash
-git pull
-docker compose build
-docker compose run --rm migrate
-docker compose up -d
-```
-
-### 仅重启（无 schema 变更）
-
-```bash
-docker compose up -d
+bash scripts/deploy_smoke_check.sh /absolute/path/release-manifest.json
 ```
 
 ### 查看日志
@@ -273,18 +270,7 @@ docker compose logs -f migrate
 docker compose exec backend uv run alembic current
 ```
 
-预期输出（RC 版本）：
-
-```
-c5e9f12a3b87 (head)
-```
-
-如果不是 `(head)`，说明存在未执行的 migration：
-
-```bash
-docker compose run --rm migrate
-# 等价于：docker compose exec backend uv run alembic upgrade head
-```
+将当前版本与发布清单核对。版本不符时按发布检查点恢复，生产迁移由清单控制器执行。
 
 ---
 
@@ -335,18 +321,7 @@ curl -s -X POST http://localhost:8000/api/v1/analysis/runs \
 DEFAULT_ANALYSIS_ENGINE=langgraph
 ```
 
-重启后端：
-
-```bash
-docker compose restart backend
-```
-
-或修改 `docker-compose.yml` backend 的 environment 块（注释已预留）：
-
-```yaml
-# - DEFAULT_ANALYSIS_ENGINE=custom_coordinator
-- DEFAULT_ANALYSIS_ENGINE=langgraph
-```
+将引擎设置写入候选配置并通过生产发布清单验证。
 
 验证：创建任务后检查 `metadata.workflow_engine` 字段应为 `"langgraph"`。
 
@@ -430,7 +405,7 @@ print(f'workflow_engine={r.get(\"metadata\",{}).get(\"workflow_engine\")}')
 ANALYSIS_RUN_REGISTRY=memory
 ```
 
-直接 `docker compose up -d` 即可，单 worker 默认。
+隔离开发项目按上文初始化，单 worker 为默认配置。
 
 ### 生产 / 多 worker（推荐）
 
@@ -655,9 +630,6 @@ docker compose logs redis | tail -20
 # 查看详细错误
 docker compose logs migrate
 
-# 手动运行
-docker compose exec backend uv run alembic upgrade head
-
 # 查看当前 revision
 docker compose exec backend uv run alembic current
 
@@ -679,11 +651,7 @@ docker compose exec backend uv run alembic history
 docker compose logs backend | grep -i "api\|llm\|key\|error" | tail -20
 ```
 
-**修复**：更新 `.env` 中的 `DEEPSEEK_API_KEY`，重启 backend：
-
-```bash
-docker compose restart backend
-```
+**修复**：更新候选运行配置，通过发布清单验证并切换。
 
 ---
 
@@ -853,14 +821,6 @@ docker compose logs -f backend
 docker compose logs -f frontend
 docker compose logs -f redis
 
-# 重启单个服务
-docker compose restart backend
-
-# 停止所有服务
-docker compose down
-
-# 重新构建并启动（代码变更后）
-docker compose up -d --build
 ```
 
 ### 数据库备份与恢复
@@ -903,16 +863,14 @@ docker compose exec redis redis-cli info memory | grep used_memory_human
 - [ ] .env 已从 .env.example 复制并填写
 - [ ] SECRET_KEY 已修改（非示例值）
 - [ ] DATABASE_URL 已填写（Supabase Transaction Pooler，端口 6543）
-- [ ] DEEPSEEK_API_KEY 有效
+- [ ] 系统 Gemini 密钥及模型已通过真实调用验收，问财报跟随系统模型
 - [ ] CORS_ORIGINS 已填写（JSON 数组格式）
 - [ ] .env 权限已收紧：chmod 600 .env
 
-## 服务启动
-- [ ] docker compose up -d redis → health: healthy
-- [ ] docker compose run --rm migrate → alembic current: c5e9f12a3b87 (head)
-- [ ] docker compose up -d backend frontend → 两服务均 running
-- [ ] docker compose logs backend → 无启动报错
-- [ ] curl http://localhost:8000/health → {"status":"ok"}
+## 服务发布
+- [ ] 使用固定镜像和核准清单运行发布控制器
+- [ ] 记录迁移前后版本、私有候选严格就绪和真实认证冒烟
+- [ ] 核对公共入口 release ID 及轮次、证据回读
 
 ## 功能验证
 - [ ] 首页可访问（curl http://your-domain.com/）

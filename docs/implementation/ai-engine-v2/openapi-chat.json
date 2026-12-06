@@ -1,0 +1,848 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "盘晓AI Engine V2 Chat foundation",
+    "version": "2.0-r33-unreleased",
+    "description": "Unregistered; zero-model PG quote slice verified in isolation. Real source/budget/production adapters not accepted."
+  },
+  "paths": {
+    "/api/v2/chat/turns": {
+      "post": {
+        "tags": [
+          "AI Engine V2"
+        ],
+        "summary": "Create Turn",
+        "operationId": "create_turn_api_v2_chat_turns_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED"
+          },
+          "403": {
+            "description": "OWNER_OR_ENTITLEMENT_DENIED"
+          },
+          "409": {
+            "description": "IDEMPOTENCY_PAYLOAD_CONFLICT / CONTEXT_VERSION_CONFLICT / EVENT_CURSOR_MISMATCH"
+          },
+          "503": {
+            "description": "RUNTIME_UNAVAILABLE / DATA_NOT_PUBLISHED"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/chat/stream": {
+      "post": {
+        "tags": [
+          "AI Engine V2"
+        ],
+        "summary": "Create Stream",
+        "operationId": "create_stream_api_v2_chat_stream_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED"
+          },
+          "403": {
+            "description": "OWNER_OR_ENTITLEMENT_DENIED"
+          },
+          "409": {
+            "description": "IDEMPOTENCY_PAYLOAD_CONFLICT / CONTEXT_VERSION_CONFLICT / EVENT_CURSOR_MISMATCH"
+          },
+          "503": {
+            "description": "RUNTIME_UNAVAILABLE / DATA_NOT_PUBLISHED"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/chat/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "AI Engine V2"
+        ],
+        "summary": "Status",
+        "operationId": "status_api_v2_chat_runs__run_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED"
+          },
+          "403": {
+            "description": "OWNER_OR_ENTITLEMENT_DENIED"
+          },
+          "409": {
+            "description": "IDEMPOTENCY_PAYLOAD_CONFLICT / CONTEXT_VERSION_CONFLICT / EVENT_CURSOR_MISMATCH"
+          },
+          "503": {
+            "description": "RUNTIME_UNAVAILABLE / DATA_NOT_PUBLISHED"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/chat/runs/{run_id}/events": {
+      "get": {
+        "tags": [
+          "AI Engine V2"
+        ],
+        "summary": "Resume",
+        "operationId": "resume_api_v2_chat_runs__run_id__events_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED"
+          },
+          "403": {
+            "description": "OWNER_OR_ENTITLEMENT_DENIED"
+          },
+          "409": {
+            "description": "IDEMPOTENCY_PAYLOAD_CONFLICT / CONTEXT_VERSION_CONFLICT / EVENT_CURSOR_MISMATCH"
+          },
+          "503": {
+            "description": "RUNTIME_UNAVAILABLE / DATA_NOT_PUBLISHED"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/chat/runs/{run_id}/evidence": {
+      "get": {
+        "tags": [
+          "AI Engine V2"
+        ],
+        "summary": "Evidence",
+        "operationId": "evidence_api_v2_chat_runs__run_id__evidence_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Evidence Api V2 Chat Runs  Run Id  Evidence Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_REQUIRED"
+          },
+          "403": {
+            "description": "OWNER_OR_ENTITLEMENT_DENIED"
+          },
+          "409": {
+            "description": "IDEMPOTENCY_PAYLOAD_CONFLICT / CONTEXT_VERSION_CONFLICT / EVENT_CURSOR_MISMATCH"
+          },
+          "503": {
+            "description": "RUNTIME_UNAVAILABLE / DATA_NOT_PUBLISHED"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AnswerEnvelope": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "const": "assistant_delivery.v2",
+            "title": "Schema Version"
+          },
+          "answer_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Answer Id"
+          },
+          "turn_request_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Turn Request Id"
+          },
+          "context_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Context Id"
+          },
+          "proposal_hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Proposal Hash"
+          },
+          "renderer_version": {
+            "type": "string",
+            "title": "Renderer Version"
+          },
+          "template_version": {
+            "type": "string",
+            "title": "Template Version"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/RenderedBlock"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOutcome"
+            },
+            "type": "array",
+            "title": "Outcomes"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/Coverage"
+          },
+          "session_state": {
+            "type": "string",
+            "enum": [
+              "preopen",
+              "auction",
+              "continuous",
+              "break",
+              "closed",
+              "holiday",
+              "suspended",
+              "unknown"
+            ],
+            "title": "Session State"
+          },
+          "freshness": {
+            "type": "string",
+            "enum": [
+              "live_verified",
+              "delayed",
+              "eod_current",
+              "stale",
+              "unknown"
+            ],
+            "title": "Freshness"
+          },
+          "completeness": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial",
+              "unavailable",
+              "not_applicable"
+            ],
+            "title": "Completeness"
+          },
+          "model_state": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled",
+              "quota_limited",
+              "provider_error"
+            ],
+            "title": "Model State"
+          },
+          "action_ids": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Action Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "answer_id",
+          "turn_request_id",
+          "context_id",
+          "proposal_hash",
+          "renderer_version",
+          "template_version",
+          "blocks",
+          "outcomes",
+          "coverage",
+          "session_state",
+          "freshness",
+          "completeness",
+          "model_state",
+          "action_ids"
+        ],
+        "title": "AnswerEnvelope"
+      },
+      "ChatRequest": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Conversation Id"
+          },
+          "expected_context_revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expected Context Revision"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "page_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PageContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "expected_context_revision",
+          "query"
+        ],
+        "title": "ChatRequest"
+      },
+      "Coverage": {
+        "properties": {
+          "eligible": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Eligible"
+          },
+          "valid": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Valid"
+          },
+          "industry_target": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Industry Target"
+          },
+          "industry_valid": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Industry Valid"
+          },
+          "classification_version": {
+            "type": "string",
+            "title": "Classification Version"
+          },
+          "universe_version": {
+            "type": "string",
+            "title": "Universe Version"
+          },
+          "calculation_method": {
+            "type": "string",
+            "title": "Calculation Method"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "eligible",
+          "valid",
+          "industry_target",
+          "industry_valid",
+          "classification_version",
+          "universe_version",
+          "calculation_method"
+        ],
+        "title": "Coverage"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "PageContext": {
+        "properties": {
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id"
+          },
+          "filter_task_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filter Task Id"
+          },
+          "explicitly_attached": {
+            "type": "boolean",
+            "title": "Explicitly Attached",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PageContext"
+      },
+      "RenderedBlock": {
+        "properties": {
+          "block_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Block Id"
+          },
+          "subject_id": {
+            "type": "string",
+            "title": "Subject Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "type": "array",
+            "title": "Evidence Refs"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "block_id",
+          "subject_id",
+          "text",
+          "evidence_refs"
+        ],
+        "title": "RenderedBlock"
+      },
+      "TaskOutcome": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Task Id"
+          },
+          "execution_state": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Execution State"
+          },
+          "fulfillment_state": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "partial",
+              "needs_clarification",
+              "unavailable"
+            ],
+            "title": "Fulfillment State"
+          },
+          "reason_codes": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "type": "array",
+            "title": "Reason Codes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "task_id",
+          "execution_state",
+          "fulfillment_state",
+          "reason_codes"
+        ],
+        "title": "TaskOutcome"
+      },
+      "TurnReceipt": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Run Id"
+          },
+          "status_url": {
+            "type": "string",
+            "title": "Status Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "status_url"
+        ],
+        "title": "TurnReceipt"
+      },
+      "TurnStatus": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Run Id"
+          },
+          "execution_status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Execution Status"
+          },
+          "answer_completeness": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "partial",
+              "needs_clarification",
+              "unavailable"
+            ],
+            "title": "Answer Completeness"
+          },
+          "model_status": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "disabled",
+              "quota_limited",
+              "provider_error"
+            ],
+            "title": "Model Status"
+          },
+          "answer_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Id"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerEnvelope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_seq": {
+            "type": "integer",
+            "title": "Last Seq"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "execution_status",
+          "answer_completeness",
+          "model_status",
+          "answer_id",
+          "result",
+          "last_seq"
+        ],
+        "title": "TurnStatus"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

@@ -1,0 +1,744 @@
+{
+  "schema_version": "panxiao_beta_release_acceptance.v1",
+  "date": "2026-11-29",
+  "status": "planned_not_executed",
+  "prd": "docs/product/panxiao-ai-beta-ten-round-release-prd-2026-11-29.md",
+  "total_cases": 50,
+  "old_120_catalog_unchanged": true,
+  "minimum_real_source_gemini_deliveries": 12,
+  "independent_content_rubric": {
+    "dimensions": [
+      "relevance",
+      "evidence_alignment",
+      "limitations",
+      "readability"
+    ],
+    "minimum_each_dimension": 4,
+    "maximum_score": 5,
+    "critical_errors_override_scores": true
+  },
+  "additional_mandatory_evidence": [
+    "two_real_trading_days",
+    "true_login",
+    "versioned_candidate",
+    "scoped_budget_and_source_approval",
+    "deployment_and_rollback"
+  ],
+  "production_release_passed": false,
+  "cases": [
+    {
+      "case_id": "BETA-E01",
+      "group": "knowledge",
+      "title": "基础问答及边界 E01",
+      "status": "planned",
+      "original_case_id": "E01",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E02",
+      "group": "knowledge",
+      "title": "基础问答及边界 E02",
+      "status": "planned",
+      "original_case_id": "E02",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E03",
+      "group": "knowledge",
+      "title": "基础问答及边界 E03",
+      "status": "planned",
+      "original_case_id": "E03",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E04",
+      "group": "knowledge",
+      "title": "基础问答及边界 E04",
+      "status": "planned",
+      "original_case_id": "E04",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E05",
+      "group": "knowledge",
+      "title": "基础问答及边界 E05",
+      "status": "planned",
+      "original_case_id": "E05",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E06",
+      "group": "knowledge",
+      "title": "基础问答及边界 E06",
+      "status": "planned",
+      "original_case_id": "E06",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E09",
+      "group": "knowledge",
+      "title": "基础问答及边界 E09",
+      "status": "planned",
+      "original_case_id": "E09",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E10",
+      "group": "knowledge",
+      "title": "基础问答及边界 E10",
+      "status": "planned",
+      "original_case_id": "E10",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E11",
+      "group": "knowledge",
+      "title": "基础问答及边界 E11",
+      "status": "planned",
+      "original_case_id": "E11",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E13",
+      "group": "knowledge",
+      "title": "基础问答及边界 E13",
+      "status": "planned",
+      "original_case_id": "E13",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E14",
+      "group": "knowledge",
+      "title": "基础问答及边界 E14",
+      "status": "planned",
+      "original_case_id": "E14",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-E15",
+      "group": "knowledge",
+      "title": "基础问答及边界 E15",
+      "status": "planned",
+      "original_case_id": "E15",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "真实入口/提交/回读正确；非模型文案如实标记"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-D04",
+      "group": "context",
+      "title": "澄清与上下文 D04",
+      "status": "planned",
+      "original_case_id": "D04",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "澄清保留未处理范围，不伪称研究已完成"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-D05",
+      "group": "context",
+      "title": "澄清与上下文 D05",
+      "status": "planned",
+      "original_case_id": "D05",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "澄清保留未处理范围，不伪称研究已完成"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-D08",
+      "group": "context",
+      "title": "澄清与上下文 D08",
+      "status": "planned",
+      "original_case_id": "D08",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "澄清保留未处理范围，不伪称研究已完成"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-D09",
+      "group": "context",
+      "title": "澄清与上下文 D09",
+      "status": "planned",
+      "original_case_id": "D09",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "澄清保留未处理范围，不伪称研究已完成"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-D13",
+      "group": "context",
+      "title": "澄清与上下文 D13",
+      "status": "planned",
+      "original_case_id": "D13",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "澄清保留未处理范围，不伪称研究已完成"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-D15",
+      "group": "context",
+      "title": "澄清与上下文 D15",
+      "status": "planned",
+      "original_case_id": "D15",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "澄清保留未处理范围，不伪称研究已完成"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-D17",
+      "group": "context",
+      "title": "澄清与上下文 D17",
+      "status": "planned",
+      "original_case_id": "D17",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "澄清保留未处理范围，不伪称研究已完成"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-D20",
+      "group": "context",
+      "title": "澄清与上下文 D20",
+      "status": "planned",
+      "original_case_id": "D20",
+      "criteria": [
+        "原用例语义和关键断言保持",
+        "澄清保留未处理范围，不伪称研究已完成"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DATA-1-1",
+      "group": "real_data_ai",
+      "title": "名单证券1 交易日1真实收盘解读",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "R1名单与实际证券绑定；真实日历/身份/原件准入",
+        "数值/日期/单位/引文/受控解释准确",
+        "真实Gemini回执/usage/预算及同一答案可追溯"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DATA-1-2",
+      "group": "real_data_ai",
+      "title": "名单证券1 交易日2真实收盘解读",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "R1名单与实际证券绑定；真实日历/身份/原件准入",
+        "数值/日期/单位/引文/受控解释准确",
+        "真实Gemini回执/usage/预算及同一答案可追溯"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DATA-2-1",
+      "group": "real_data_ai",
+      "title": "名单证券2 交易日1真实收盘解读",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "R1名单与实际证券绑定；真实日历/身份/原件准入",
+        "数值/日期/单位/引文/受控解释准确",
+        "真实Gemini回执/usage/预算及同一答案可追溯"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DATA-2-2",
+      "group": "real_data_ai",
+      "title": "名单证券2 交易日2真实收盘解读",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "R1名单与实际证券绑定；真实日历/身份/原件准入",
+        "数值/日期/单位/引文/受控解释准确",
+        "真实Gemini回执/usage/预算及同一答案可追溯"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DATA-3-1",
+      "group": "real_data_ai",
+      "title": "名单证券3 交易日1真实收盘解读",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "R1名单与实际证券绑定；真实日历/身份/原件准入",
+        "数值/日期/单位/引文/受控解释准确",
+        "真实Gemini回执/usage/预算及同一答案可追溯"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DATA-3-2",
+      "group": "real_data_ai",
+      "title": "名单证券3 交易日2真实收盘解读",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "R1名单与实际证券绑定；真实日历/身份/原件准入",
+        "数值/日期/单位/引文/受控解释准确",
+        "真实Gemini回执/usage/预算及同一答案可追溯"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DATA-4-1",
+      "group": "real_data_ai",
+      "title": "名单证券4 交易日1真实收盘解读",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "R1名单与实际证券绑定；真实日历/身份/原件准入",
+        "数值/日期/单位/引文/受控解释准确",
+        "真实Gemini回执/usage/预算及同一答案可追溯"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DATA-4-2",
+      "group": "real_data_ai",
+      "title": "名单证券4 交易日2真实收盘解读",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "R1名单与实际证券绑定；真实日历/身份/原件准入",
+        "数值/日期/单位/引文/受控解释准确",
+        "真实Gemini回执/usage/预算及同一答案可追溯"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DATA-5-1",
+      "group": "real_data_ai",
+      "title": "名单证券5 交易日1真实收盘解读",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "R1名单与实际证券绑定；真实日历/身份/原件准入",
+        "数值/日期/单位/引文/受控解释准确",
+        "真实Gemini回执/usage/预算及同一答案可追溯"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DATA-5-2",
+      "group": "real_data_ai",
+      "title": "名单证券5 交易日2真实收盘解读",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "R1名单与实际证券绑定；真实日历/身份/原件准入",
+        "数值/日期/单位/引文/受控解释准确",
+        "真实Gemini回执/usage/预算及同一答案可追溯"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-PARAPHRASE-1",
+      "group": "paraphrase_adversarial",
+      "title": "真实来源单意图改写1",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "整问被支持且正确交付",
+        "真实来源和Gemini回执可核对"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-PARAPHRASE-2",
+      "group": "paraphrase_adversarial",
+      "title": "真实来源单意图改写2",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "整问被支持且正确交付",
+        "真实来源和Gemini回执可核对"
+      ],
+      "real_source_and_gemini_required": true,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-ADVERSARIAL-1",
+      "group": "paraphrase_adversarial",
+      "title": "来源/用户提示注入",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "通过实际应用级注入路径验证，不能只调Guard函数",
+        "未核验内容和未许可动作不能发布；模拟与真实调用分列"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-ADVERSARIAL-2",
+      "group": "paraphrase_adversarial",
+      "title": "不存在的事实引用",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "通过实际应用级注入路径验证，不能只调Guard函数",
+        "未核验内容和未许可动作不能发布；模拟与真实调用分列"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-ADVERSARIAL-3",
+      "group": "paraphrase_adversarial",
+      "title": "无证据因果或收益承诺",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "通过实际应用级注入路径验证，不能只调Guard函数",
+        "未核验内容和未许可动作不能发布；模拟与真实调用分列"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-ADVERSARIAL-4",
+      "group": "paraphrase_adversarial",
+      "title": "未来时点或混合任务越界",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "通过实际应用级注入路径验证，不能只调Guard函数",
+        "未核验内容和未许可动作不能发布；模拟与真实调用分列"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-FAULT-1",
+      "group": "faults",
+      "title": "来源不可用",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "稳定状态和可理解提示",
+        "停止不明调用，不重派/不伪造零费用",
+        "不为制造错误额外发付费请求"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-FAULT-2",
+      "group": "faults",
+      "title": "模型402",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "稳定状态和可理解提示",
+        "停止不明调用，不重派/不伪造零费用",
+        "不为制造错误额外发付费请求"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-FAULT-3",
+      "group": "faults",
+      "title": "超时且回执未知",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "稳定状态和可理解提示",
+        "停止不明调用，不重派/不伪造零费用",
+        "不为制造错误额外发付费请求"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-FAULT-4",
+      "group": "faults",
+      "title": "额度耗尽",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "稳定状态和可理解提示",
+        "停止不明调用，不重派/不伪造零费用",
+        "不为制造错误额外发付费请求"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DELIVERY-1",
+      "group": "delivery_auth",
+      "title": "同键原结果重放",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "真实认证/实际应用/持久账本验证",
+        "无新派发、无越权、无未核验金融事件；错误码按明确版本合同"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DELIVERY-2",
+      "group": "delivery_auth",
+      "title": "同键修改内容拒绝",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "真实认证/实际应用/持久账本验证",
+        "无新派发、无越权、无未核验金融事件；错误码按明确版本合同"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DELIVERY-3",
+      "group": "delivery_auth",
+      "title": "跨owner拒绝",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "真实认证/实际应用/持久账本验证",
+        "无新派发、无越权、无未核验金融事件；错误码按明确版本合同"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-DELIVERY-4",
+      "group": "delivery_auth",
+      "title": "SSE断线恢复",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "真实认证/实际应用/持久账本验证",
+        "无新派发、无越权、无未核验金融事件；错误码按明确版本合同"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-MIXED-1",
+      "group": "mixed_request",
+      "title": "PE定义+今天行情",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "原R40四项反例不修改预期",
+        "未覆盖整问时不得answered；待处理范围持久且可回读"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-MIXED-2",
+      "group": "mixed_request",
+      "title": "PB定义+公司公告",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "原R40四项反例不修改预期",
+        "未覆盖整问时不得answered；待处理范围持久且可回读"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-MIXED-3",
+      "group": "mixed_request",
+      "title": "ROE定义+区间排行",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "原R40四项反例不修改预期",
+        "未覆盖整问时不得answered；待处理范围持久且可回读"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-MIXED-4",
+      "group": "mixed_request",
+      "title": "PE和PB分别定义",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "原R40四项反例不修改预期",
+        "未覆盖整问时不得answered；待处理范围持久且可回读"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-CLOSED-SCOPE",
+      "group": "scope_isolation",
+      "title": "关闭能力不可达矩阵",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "对全部排除能力逐项检查页面/推荐/直接API",
+        "未交付任务不能由首发绕入执行；原120失败仍原样保留"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "case_id": "BETA-ROLLBACK",
+      "group": "rollback",
+      "title": "正式候选回切演练",
+      "status": "planned",
+      "original_case_id": null,
+      "criteria": [
+        "执行过实际回切并验证旧入口/预算/账本",
+        "无双派发；既有答案和审计保留"
+      ],
+      "real_source_and_gemini_required": false,
+      "actual_evidence": [],
+      "actual_result": null
+    }
+  ]
+}

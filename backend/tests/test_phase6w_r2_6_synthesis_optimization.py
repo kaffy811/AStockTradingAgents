@@ -28,6 +28,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from tests.report_revision_fixtures import load_fixture_revision
+
 
 def run(coro):
     return asyncio.run(coro)
@@ -154,15 +156,20 @@ def _make_selection(report_id: int = 17, report_year: int = 2024):
         period_end=f"{report_year}-12-31",
         title=f"贵州茅台{report_year}年年度报告",
         disclosure_date=f"{report_year + 1}-03-30",
+        source_url="https://static.cninfo.com.cn/example.pdf",
         selection_reason="latest_formal_report",
         parsed=True,
         rag_status="indexed",
     )
 
 
-def _make_chunk(content: str = "营收1708.99亿，净利862.28亿。", chunk_id: str = "c1") -> dict:
+def _make_chunk(
+    content: str = "2024年1—12月合并口径。单位：亿元 币种：人民币。营业收入1708.99亿元。", chunk_id: str = "c1",
+) -> dict:
     return {
         "chunk_id": chunk_id,
+        "report_id": 17,
+        "ts_code": "600519.SH",
         "report_type": "annual",
         "report_year": 2024,
         "period": "2024-12-31",
@@ -174,7 +181,7 @@ def _make_chunk(content: str = "营收1708.99亿，净利862.28亿。", chunk_id
 
 def _run_agent(
     question: str = "贵州茅台2024年财报表现如何？",
-    llm_answer: str = "营收1708.99亿元，净利862.28亿元。",
+    llm_answer: str | None = None,
     chunks: list[dict] | None = None,
     force_refresh: bool = False,
     cached_selection_meta: dict | None = None,
@@ -201,6 +208,7 @@ def _run_agent(
     mock_cache_get = AsyncMock(return_value=cached_selection_meta)
 
     with (
+        patch("app.agent.report_chat_copilot_agent.load_verified_report", side_effect=load_fixture_revision),
         patch("app.agent.report_chat_cache.read_cache", new_callable=AsyncMock, return_value=None),
         patch("app.agent.report_chat_cache.write_cache", new_callable=AsyncMock, return_value=False),
         patch("app.agent.report_chat_session_memory.load_memory", new_callable=AsyncMock, return_value=[]),
@@ -228,7 +236,13 @@ def _run_agent(
         ),
         patch("app.llm.deepseek_client.DeepSeekClient") as MockLLM,
     ):
-        MockLLM.return_value.chat = MagicMock(return_value=llm_payload)
+        async def respond(messages, **kwargs):
+            if llm_answer is not None:
+                return llm_payload
+            facts = json.loads(messages[-1]["content"])["facts"]
+            return json.dumps({"fact_ids": [f["fact_id"] for f in facts]})
+
+        MockLLM.return_value.achat_flash = AsyncMock(side_effect=respond)
 
         result = run(agent.chat(
             market="CN",
@@ -339,45 +353,30 @@ class TestCitationMetadataContainment:
         safe = _strip_model_visible_chunk_metadata(raw)
         assert safe == {"fields": [{"value": 1708.99}]}
 
-    def test_cm8_agent_resolves_e1_and_can_complete(self):
-        chunks = [_make_chunk("营业收入同比增长，盈利能力保持改善。", chunk_id=3670)]
-        result, _ = _run_agent(
-            llm_answer="营业收入同比增长，盈利能力保持改善。",
-            chunks=chunks,
-            force_refresh=True,
-            citations=[{"evidence_id": "E1", "claim": "营业收入同比增长"}],
-        )
+    def test_cm8_agent_resolves_fact_and_can_complete(self):
+        result, _ = _run_agent(chunks=[_make_chunk(chunk_id=3670)], force_refresh=True)
         assert result["status"] == "completed"
-        assert result["source_chunks"][0]["chunk_id"] == 3670
-        assert "E1" not in result["answer"]
+        assert result["source_chunks"][0]["source_chunk_id"] == "pdf-p5"
         assert "3670" not in result["answer"]
-        assert result["numeric_validation"]["citation_validation"]["valid"] is True
+        assert result["numeric_validation"]["valid"] is True
         assert result["performance_meta"]["indexed_fast_path"] is True
-        assert result["performance_meta"]["llm_evidence_ids"] == ["E1"]
 
-    def test_cm9_agent_unknown_evidence_id_degrades(self):
-        chunks = [_make_chunk("营业收入同比增长。", chunk_id=3670)]
+    def test_cm9_agent_legacy_unknown_evidence_id_degrades(self):
         result, _ = _run_agent(
-            llm_answer="营业收入同比增长。",
-            chunks=chunks,
-            force_refresh=True,
+            llm_answer="营业收入同比增长。", force_refresh=True,
             citations=[{"evidence_id": "E99", "claim": "营业收入同比增长"}],
         )
-        assert result["status"] != "completed"
-        assert "CITATION_VALIDATION_FAILED" in result["errors"]
+        assert result["status"] == "partial_success"
+        assert "REPORT_CLAIMS_UNVERIFIED" in result["errors"]
+        assert "E99" not in json.dumps(result, ensure_ascii=False)
 
     def test_cm10_agent_leaked_raw_id_is_not_published_as_success(self):
-        chunks = [_make_chunk("营业收入同比增长。", chunk_id=3670)]
         result, _ = _run_agent(
-            llm_answer="根据 chunk 3670，营业收入同比增长。",
-            chunks=chunks,
-            force_refresh=True,
-            citations=[{"evidence_id": "E1", "claim": "营业收入同比增长"}],
+            llm_answer="根据 chunk 3670，营业收入同比增长。", force_refresh=True,
         )
-        assert result["status"] != "completed"
-        assert "CITATION_METADATA_LEAK" in result["errors"]
+        assert result["status"] == "partial_success"
+        assert "REPORT_CLAIMS_UNVERIFIED" in result["errors"]
         assert "chunk 3670" not in result["answer"]
-        assert result["numeric_validation"]["citation_metadata_leak"] is True
 
 
 class TestSelectionCacheBypass:

@@ -1,0 +1,100 @@
+{
+  "schema_version": "assistant_answer.v2",
+  "context_id": "diagnosis_fixture",
+  "blocks": [
+    {
+      "block_id": "block_quote_contract",
+      "contract_id": "quote_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SZSE/300166",
+      "kind": "observation",
+      "predicate": "quote_observation",
+      "template_id": "quote",
+      "text": "已核对报价为{{ref:close}}；其时点与适用范围以证据卡为准。",
+      "evidence_refs": [
+        "close"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "quotes"
+      ]
+    },
+    {
+      "block_id": "block_fund_contract",
+      "contract_id": "fund_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SZSE/300166",
+      "kind": "observation",
+      "predicate": "fund_flow_observation",
+      "template_id": "fund_observation",
+      "text": "近期大单口径净主动额为{{ref:funds}}，反映该口径下的交易流向，不能据此识别机构身份。",
+      "evidence_refs": [
+        "funds"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "daily_factors"
+      ]
+    },
+    {
+      "block_id": "block_counter_contract",
+      "contract_id": "counter_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SZSE/300166",
+      "kind": "counter",
+      "predicate": "flow_profit_tension",
+      "template_id": "profit_counter",
+      "text": "已披露报告期归母净利润为{{ref:profit}}。交易流向偏强与报告期亏损并存，不能据此推导盈利改善；相关指标观察窗口不同。",
+      "evidence_refs": [
+        "funds",
+        "profit"
+      ],
+      "conflict_id": "flow_loss_conflict",
+      "required_capabilities": [
+        "daily_factors",
+        "financial_factors"
+      ]
+    },
+    {
+      "block_id": "block_roe_contract",
+      "contract_id": "roe_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SZSE/300166",
+      "kind": "limitation",
+      "predicate": "missing_roe",
+      "template_id": "missing_roe",
+      "text": "净资产收益率资料暂缺，相关盈利质量判断保留，不用空值代替正常水平。",
+      "evidence_refs": [
+        "roe_missing"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "financial_factors"
+      ]
+    },
+    {
+      "block_id": "block_pe_contract",
+      "contract_id": "pe_contract",
+      "task_id": "task_main",
+      "subject_id": "CN/SZSE/300166",
+      "kind": "limitation",
+      "predicate": "loss_pe_not_applicable",
+      "template_id": "loss_pe",
+      "text": "亏损状态下市盈率不适合用于便宜程度排序，不能把空值当成低估。",
+      "evidence_refs": [
+        "pe_na"
+      ],
+      "conflict_id": null,
+      "required_capabilities": [
+        "financial_factors"
+      ]
+    }
+  ],
+  "missing_reason_codes": [
+    "source_field_unavailable",
+    "negative_earnings"
+  ],
+  "action_ids": [
+    "view_evidence"
+  ]
+}

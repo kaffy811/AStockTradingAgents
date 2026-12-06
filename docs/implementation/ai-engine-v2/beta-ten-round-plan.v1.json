@@ -1,0 +1,803 @@
+{
+  "schema_version": "panxiao_beta_ten_round_plan.v1",
+  "date": "2026-11-29",
+  "timezone": "America/New_York",
+  "prd": "docs/product/panxiao-ai-beta-ten-round-release-prd-2026-11-29.md",
+  "planning_status": "R47_independently_closed_R3_single_case_purpose_project_budget_window_pending",
+  "development_rounds_completed": 1,
+  "maximum_development_rounds": 10,
+  "next_development_round": 8,
+  "production_gray_target_round": 8,
+  "public_beta_target_round": 10,
+  "production_release_passed": false,
+  "deployment_executed_by_this_plan": false,
+  "counter_policy": "Next development delivery is R1; every later development delivery including fixes/doc-only delivery consumes one round; independent review accompanies a round; never reset the counter.",
+  "scope": {
+    "product": "盘晓 AI 助理 Beta",
+    "verified_equity_allowlist_size": 5,
+    "allowlist_status": "five_private_real_close_records_verified_not_website_or_model_admitted",
+    "capabilities": [
+      "versioned_knowledge",
+      "clarification_and_safety",
+      "verified_close_records",
+      "real_gemini_evidence_explanation",
+      "authenticated_history_evidence_and_sse"
+    ],
+    "excluded": [
+      "screening",
+      "position_simulation",
+      "industry_ranking",
+      "news_attribution",
+      "backtest",
+      "orders",
+      "report_qa",
+      "full_report_analysis"
+    ],
+    "verified_scope": "HKNA/update_report/assets/ai-beta-r1-20261129/scope.v1.json"
+  },
+  "acceptance_catalog": "docs/implementation/ai-engine-v2/beta-release-acceptance.v1.json",
+  "old_120_catalog_unchanged": true,
+  "old_full_v2_release_gate_unchanged": true,
+  "beta_release_gate_implementation_status": "not_implemented",
+  "hard_conditions": [
+    "valid_source_authorization_and_profile",
+    "real_source_and_model_chain",
+    "no_critical_fact_reference_identity_unit_time_errors",
+    "no_unauthorized_access_or_duplicate_dispatch",
+    "no_unknown_cost_represented_as_zero",
+    "no_unverified_financial_stream",
+    "all_supported_capabilities_pass_scope_gate",
+    "scope_exclusions_enforced_by_frontend_and_backend",
+    "two_real_trading_days_observed",
+    "real_auth_and_rollback_verified"
+  ],
+  "budget_proposals_not_authorizations": {
+    "test": {
+      "max_generation_calls": 20,
+      "max_reserved_tokens": 400000,
+      "currency": "CNY",
+      "max_reserved_amount_fen": 4000
+    },
+    "gray": {
+      "max_accounts": 10,
+      "per_user_daily_generation_calls": 3,
+      "domain_daily_generation_calls": 10,
+      "domain_daily_reserved_tokens": 200000,
+      "domain_daily_reserved_amount_fen": 2000,
+      "max_days": 7,
+      "period_generation_calls": 70,
+      "period_reserved_tokens": 1400000,
+      "period_reserved_amount_fen": 14000,
+      "currency": "CNY"
+    },
+    "activated": false,
+    "existing_trial_ledger_must_not_be_reset": true
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "status": "conditional_pass",
+      "title": "范围与外部条件收口",
+      "deliverables": [
+        "冻结5只证券、首发合同和验收目录",
+        "独立复验R40及模型适配，交付具体来源/预算包"
+      ],
+      "exit_criteria": [
+        "支持名单和请求清单有版本",
+        "阻塞精确到材料、执行动作和批准范围"
+      ],
+      "owner_role": "产品/后端/独立AI验收",
+      "depends_on": [],
+      "actual_evidence": [
+        "HKNA/update_report/assets/ai-beta-r1-20261129/evidence-index.json",
+        "HKNA/update_report/assets/ai-beta-r1-20261129/frozen-source-manifest.json",
+        "HKNA/update_report/assets/ai-beta-r1-20261129/summary.json",
+        "HKNA/update_report/assets/ai-beta-r1-20261129/acceptance-mapping-50.v1.json",
+        "docs/implementation/ai-engine-v2/rounds/r1-technical-delivery.md",
+        "HKNA/update_report/update_309.md",
+        "HKNA/update_report/assets/ai-beta-r1-independent-review-20261129/review-summary.json"
+      ],
+      "actual_result": {
+        "round": "R1/10",
+        "status": "conditional_pass",
+        "independent_review": "conditional_pass_by_suggest41",
+        "securities_identity_verified": 5,
+        "securities_real_quote_admitted": 0,
+        "implemented_source_modules": [
+          "backend/app/ai_engine_v2/beta_scope.py",
+          "backend/app/ai_engine_v2/beta_equity_source.py"
+        ],
+        "new_source_tests": 23,
+        "tests": {
+          "backend": 255,
+          "tools_and_reference": 43,
+          "original_16_probes": 16,
+          "original_r40_four": 4,
+          "failed": 0,
+          "skipped": 0
+        },
+        "beta_50": {
+          "mapped": 50,
+          "passed_fixture_application": 26,
+          "blocked": 24,
+          "real_source_model_deliveries": 0
+        },
+        "original_120": {
+          "passed": 22,
+          "failed": 91,
+          "blocked": 7,
+          "unknown_p0_cells": 144
+        },
+        "source_proposal": {
+          "metadata": 2,
+          "first_close": 5,
+          "first_total": 7,
+          "second_planned": null,
+          "second_max": 6,
+          "two_day_max": 13,
+          "approved": false
+        },
+        "actual_requests_this_round": {
+          "supplier_account_api": 0,
+          "gemini_generate": 0,
+          "gemini_count_tokens": 0,
+          "paid_reservation_fen": 0,
+          "paid_policy_copies_created": 0
+        },
+        "existing_live_records_verified": {
+          "calls": 2,
+          "usage_tokens": 2421,
+          "scope": "real_model_synthetic_source",
+          "new_source_modules_covered": false
+        },
+        "production_changed": false,
+        "deployed": false,
+        "R2_only_primary_goal": "first real five-security close capture and independent Beta source admission after finite approval and ledger fence"
+      },
+      "work_order": "docs/implementation/ai-engine-v2/rounds/r1-development-order.md",
+      "candidate_list": "docs/implementation/ai-engine-v2/rounds/r1-equity-candidates.v1.json",
+      "assigned_chat": {
+        "title": "技术开发",
+        "thread_id": "01a1b3aa-d321-73a1-923f-27a11407bc69",
+        "host_id": "local"
+      },
+      "dispatch_status": "accepted",
+      "dispatch_receipt": "HKNA/update_report/assets/ai-beta-r1-dispatch-20261129/dispatch-receipt.json",
+      "delivered_at": "2026-11-29T23:03:57.442743+00:00",
+      "independent_review_status": "conditional_pass",
+      "independent_review": {
+        "report": "HKNA/docs/suggestion/suggest41.md",
+        "summary": "HKNA/update_report/assets/ai-beta-r1-independent-review-20261129/review-summary.json",
+        "followup": "R41-01/P2 before R2 live capture",
+        "R2_development_may_proceed": true,
+        "R2_live_execution_authorized": false
+      }
+    },
+    {
+      "round": 2,
+      "status": "closed_user_accepted_private_validation_only_website_model_not_inherited",
+      "title": "完成第一次真实取数",
+      "deliverables": [
+        "落地单证券Beta来源合同和归档",
+        "有限取数并核验身份、交易日、单位和原件"
+      ],
+      "exit_criteria": [
+        "真实供应商回执与次数留存",
+        "至少一个收盘日数据正式准入；未放宽原行业准入"
+      ],
+      "owner_role": "数据/后端",
+      "depends_on": [
+        1
+      ],
+      "actual_evidence": [
+        "HKNA/update_report/assets/ai-beta-r2-20261129/summary.json",
+        "HKNA/update_report/assets/ai-beta-r2-20261129/verification.json",
+        "HKNA/update_report/assets/ai-beta-r2-20261129/executor-manifest.json",
+        "HKNA/update_report/assets/ai-beta-r2-20261129/source-boundary-probes.json",
+        "HKNA/update_report/assets/ai-beta-r2-20261129/application-frozen/summary.json",
+        "docs/implementation/ai-engine-v2/rounds/r2-technical-delivery.md",
+        "HKNA/update_report/update_312.md",
+        "HKNA/update_report/assets/ai-beta-r2-independent-review-20261129/review-summary.json",
+        "HKNA/update_report/assets/ai-beta-r42-independent-review-20261129/review-summary.json",
+        "HKNA/update_report/assets/ai-beta-target-preparation-20261129/target-supplemental-receipt.json",
+        "HKNA/update_report/assets/ai-beta-target-preparation-20261129/seven-slot-review-proposal.json",
+        "HKNA/update_report/assets/ai-beta-target-independent-review-20261129/review-summary.json",
+        "HKNA/update_report/assets/ai-beta-r2-finalization-20261129/final-receipt.json",
+        "HKNA/update_report/assets/ai-beta-r2-finalization-20261129/personal-bundle-receipt.json",
+        "HKNA/update_report/assets/ai-beta-r2-finalization-20261129/personal-final-flow-receipt.json",
+        "HKNA/docs/suggestion/suggest45.md",
+        "HKNA/update_report/assets/ai-beta-personal-independent-review-20261129/execution-acceptance.json",
+        "HKNA/update_report/update_319.md"
+      ],
+      "actual_result": {
+        "round": "R2/10",
+        "status": "partial_engineering_delivery_live_goal_not_completed",
+        "independent_review": "partial_pass_with_P1_R42_01",
+        "R41_01": "independently_closed_by_suggest42",
+        "tests": {
+          "backend": 292,
+          "tools_and_reference": 43,
+          "original_16_probes": 16,
+          "original_r40_four": 4,
+          "original_r41_source_probes": 6,
+          "failed": 0,
+          "skipped": 0
+        },
+        "test_source": "synthetic original bytes / HTTP MockTransport; two isolated PostgreSQL databases; synthetic auth",
+        "process_death_environment": "macOS child SIGKILL, not target Linux",
+        "original_120": {
+          "passed": 22,
+          "failed": 91,
+          "blocked": 7
+        },
+        "beta_50": {
+          "passed_fixture_application": 26,
+          "blocked": 24
+        },
+        "real_source_model_deliveries": 0,
+        "real_equity_closes_admitted": 0,
+        "actual_calls": {
+          "tushare_account_api": 0,
+          "gemini_generate": 0,
+          "gemini_count_tokens": 0
+        },
+        "server_read_only": {
+          "schema": "j4e5f6g7h8i9",
+          "old_requests_preserved": 20,
+          "active_policy_count": 0,
+          "beta_extension_installed": false
+        },
+        "source_grant_activated": false,
+        "source_schema_installed": false,
+        "snapshot_real_source_replay_completed": false,
+        "package_uploaded": false,
+        "production_deployed": false,
+        "paid_policy_changed": false,
+        "executor_package": {
+          "executor_sha256": "3d5550e85d22fb49ac2c0c17464df0c48a4e02c268bfdeacd576eab64fd85519",
+          "file_count": 44,
+          "package_sha256": "25b9151175fbf90e1ee4195d5a470d4b5e949a5bea8d378d10f0a09e8c58496d",
+          "bytes": 97740,
+          "extracted_standalone_import_and_help_passed": true,
+          "package_uploaded": false,
+          "provider_calls": 0,
+          "model_calls": 0
+        },
+        "application_candidate": "b38d37483fcc0e2fcc15d2d5f04a73a022ebd64e1520783cee50d9a99814fd6c",
+        "blocking_next_action": "repair standalone package dependency closure, repack and rerun isolated reservation/capture before uploading replacement",
+        "production_release_passed": false
+      },
+      "review_addendum": "docs/implementation/ai-engine-v2/rounds/r2-review-addendum.md",
+      "independent_review_status": "target_runtime_evidence_passed_formal_source_pending",
+      "independent_review": {
+        "report": "HKNA/docs/suggestion/suggest44.md",
+        "summary": "HKNA/update_report/assets/ai-beta-target-independent-review-20261129/review-summary.json",
+        "method": "remote_readonly_evidence_reconciliation",
+        "target_runtime_evidence": "passed",
+        "real_source_goal_completed": false,
+        "actual_capture_authorized": false
+      },
+      "latest_package_fix": {
+        "delivery_number": 3,
+        "report": "HKNA/update_report/update_314.md",
+        "technical_delivery": "docs/implementation/ai-engine-v2/rounds/r42-package-remediation.md",
+        "summary": "HKNA/update_report/assets/ai-beta-r42-package-fix-20261129/summary.json",
+        "independent_review": "passed_package_scope_suggest43",
+        "R42_01": "independently_closed",
+        "real_source_goal_completed": false,
+        "independent_report": "HKNA/docs/suggestion/suggest43.md"
+      },
+      "independent_review_history": [
+        {
+          "report": "HKNA/docs/suggestion/suggest42.md",
+          "summary": "HKNA/update_report/assets/ai-beta-r2-independent-review-20261129/review-summary.json",
+          "R41_01": "closed",
+          "R42_01": "P1_open_before_upload",
+          "real_source_goal_completed": false
+        },
+        {
+          "report": "HKNA/docs/suggestion/suggest43.md",
+          "summary": "HKNA/update_report/assets/ai-beta-r42-independent-review-20261129/review-summary.json",
+          "R42_01": "closed",
+          "package_scope": "passed_local_Linux",
+          "real_source_goal_completed": false,
+          "supplier_execution_authorized": false,
+          "production_release_passed": false
+        }
+      ],
+      "target_supplemental_delivery": {
+        "delivery_number": 4,
+        "report": "HKNA/update_report/update_316.md",
+        "receipt": "HKNA/update_report/assets/ai-beta-target-preparation-20261129/target-supplemental-receipt.json",
+        "seven_slot_proposal": "HKNA/update_report/assets/ai-beta-target-preparation-20261129/seven-slot-review-proposal.json",
+        "package_uploaded": true,
+        "target_synthetic_validation_passed": true,
+        "new_combination_independently_accepted": false,
+        "real_source_goal_completed": false
+      },
+      "finalization_work_order": "docs/implementation/ai-engine-v2/rounds/r2-finalization-order.md",
+      "personal_finalization_delivery": {
+        "delivery_number": 5,
+        "report": "HKNA/update_report/update_318.md",
+        "receipt": "HKNA/update_report/assets/ai-beta-r2-finalization-20261129/final-receipt.json",
+        "manifest_sha256": "d9dea72144c514677bc4b1cac04507d14c55bad53a04a6fff28265344e73aa14",
+        "source_scope": "private_personal_validation",
+        "runtime_manifest_valid": true,
+        "material_check_passed": true,
+        "actual_runtime_roles_created": false,
+        "actual_two_database_connections_verified": false,
+        "finite_user_approval": false,
+        "new_candidate_independent_review_passed": false,
+        "real_source_goal_completed": false,
+        "selected_approval_request_sha256": "c8de32299d7a75052a8ad40e38af3fa07d58e025fac457b1d3d9c29cb0f53198",
+        "execution_preflight_sha256": "41ea53a6c0bc20dd2736e2e7f10ecc92c337264895daace7992326bd7a9a3f23"
+      },
+      "private_real_source_validation": {
+        "schema_version": "personal_finite_execution_acceptance.v1",
+        "updated_at": "2026-11-30T04:02:37.753068+00:00",
+        "status": "passed_private_real_source_and_deterministic_readback_only",
+        "candidate_package_sha256": "f8f8a9b4262183e95ba9ebccaf9bca708ee9d5872c35ae96f5dc2c8db8cdab4a",
+        "manifest_sha256": "d9dea72144c514677bc4b1cac04507d14c55bad53a04a6fff28265344e73aa14",
+        "scope": "private_personal_validation",
+        "window": {
+          "timezone": "America/New_York",
+          "start": "2026-11-29T23:00:00-05:00",
+          "end": "2026-11-29T23:15:00-05:00"
+        },
+        "executed_only_in_approved_window": true,
+        "automatic_retry": false,
+        "automatic_window_extension": false,
+        "independent_regression_tests": 145,
+        "isolated_permission_checks": 27,
+        "restricted_positive_flow": true,
+        "actual_target_permission_checks": 49,
+        "exact_approved_ddl_installed": true,
+        "actual_distinct_scoped_connections_verified": true,
+        "supplier_api_calls": 7,
+        "metadata_requests": 2,
+        "daily_requests": 5,
+        "requested_trade_date": "2026-11-27",
+        "verified_entities": 5,
+        "verified_snapshots": 5,
+        "verified_answers_json_evidence_sse": 5,
+        "value_unit_date_identity_and_window_verified_server_side": true,
+        "unknown_source_time_kept_null": true,
+        "answer_completeness": "partial",
+        "model_status": "disabled",
+        "authentication_scope": "private_isolation_service_not_google_or_public_site",
+        "same_key_no_new_dispatch": true,
+        "cross_owner_rejected": true,
+        "reserved_attempts": 7,
+        "successful_received_responses": 7,
+        "failed_recorded": 0,
+        "unknown_or_unsettled": 0,
+        "original_shared_requests_preserved": 20,
+        "shared_total": 27,
+        "original_twenty_and_outcomes_unchanged": true,
+        "task_stopped": true,
+        "task_stop_reason": "validation_complete",
+        "shared_finite_gate_retained": true,
+        "no_counter_refund_or_reset": true,
+        "gemini_generate_calls": 0,
+        "gemini_count_tokens_calls": 0,
+        "other_model_calls": 0,
+        "website_display_allowed": false,
+        "website_source_acceptance_passed": false,
+        "paid_model_execution_authorized": false,
+        "production_deployed": false,
+        "production_api_restarted_by_this_operation": false,
+        "all_checked_flags_closed": true,
+        "raw_values_and_credentials_exported": false,
+        "raw_values_sent_to_model": false,
+        "beta50_not_rerun": {
+          "fixture_passed": 26,
+          "blocked": 24
+        },
+        "original120_not_rerun": {
+          "passed": 22,
+          "failed": 91,
+          "blocked": 7
+        },
+        "operational_development_delivery_delta": 0,
+        "development_deliveries_consumed": 5,
+        "remaining_development_deliveries": 5,
+        "evidence_sha256": {
+          "independent-review.json": "76fea57f3138f4aba51b981041fd02cdde07c7a5bf3cfefbbab2360700ea3661",
+          "scoped-final-regressions.xml": "84d2c334974f75859642fa6a419999649593ed1d304a08dce214b4fbd5e636cb",
+          "permission-work/result.json": "e3e096f2bb3c11944b40984a18233389e60ad9672db3e23b51833cb945a66faa",
+          "restricted-positive-flow.json": "41780db1aa2ce16cbdb6c58144fe7a6704a05f9db282ca966c513eb3a2f632b0",
+          "actual-preflight-result.json": "6797232805d39e9b9c39b32a86291de3e5706cceaa175aa30b9d297cb8598c58",
+          "approved-install-result.json": "8acd96c2f8bacfc1c3f9880c50291ab51c18382fbf4a1554ef08773e88734e11",
+          "conditional-registration-result.json": "feab041dda52394bf0c12345311a7a2a8b3ea26f5aec9c85f8ca761b56f7543a",
+          "remote-candidate-audit-final.json": "405511e6939b4b3608614a8b2911122c5135e0e093337795b866c965ed0b1a62",
+          "real-capture-result.json": "30c931291c4e0035e6b4798def01fe924121f5eed05afd18afae7e40d2023fc4",
+          "real-readback-result.json": "73f4f311ed3a16355ee438cce94854b95a752062a987c2b61b05027917a897e2",
+          "post-operation-closed-flags.json": "e6587bc0550d1c8ead326087cee9e269604b26b45e420991a12b695a182d54e8"
+        },
+        "report": "HKNA/update_report/update_319.md",
+        "next_blockers": [
+          "source_permission_for_website_and_external_model_use_or_separate_permitted_source",
+          "real_source_plus_real_model_same_candidate_acceptance",
+          "private_service_auth_is_not_public_google_auth_acceptance",
+          "remaining_beta_release_gate_and_two_trading_days"
+        ]
+      },
+      "user_closure_confirmation": {
+        "accepted": true,
+        "scope": "private_personal_validation",
+        "recorded_at": "2026-11-30T04:09:19.184022+00:00",
+        "new_calls": 0
+      }
+    },
+    {
+      "round": 3,
+      "status": "R47_independently_closed_private_candidate_passed_exact_model_case_approval_pending",
+      "title": "打通真实AI闭环",
+      "deliverables": [
+        "正式事实到Gemini与持久回执接线",
+        "第一笔冷请求及原键回读验证"
+      ],
+      "exit_criteria": [
+        "真实来源和真实模型对应同一答案",
+        "原键回读新增生成0"
+      ],
+      "owner_role": "后端/AI",
+      "depends_on": [
+        2
+      ],
+      "actual_evidence": [
+        "HKNA/update_report/assets/ai-beta-r3-wiring-20261129/summary.json",
+        "docs/implementation/ai-engine-v2/rounds/r3-private-model-wiring.md",
+        "HKNA/update_report/update_320.md",
+        "HKNA/update_report/assets/ai-beta-r47-fix-20261130/summary.json",
+        "HKNA/update_report/assets/ai-beta-r47-fix-20261130/server-summary.json",
+        "docs/implementation/ai-engine-v2/rounds/r47-usage-link-remediation.md",
+        "HKNA/update_report/update_322.md",
+        "HKNA/docs/suggestion/suggest48.md",
+        "HKNA/update_report/update_323.md",
+        "HKNA/update_report/assets/ai-beta-r47-independent-review-20261130/review-summary.json"
+      ],
+      "actual_result": {
+        "development_delivery": 7,
+        "original_tests_passed": 113,
+        "new_accounting_tests_passed": 14,
+        "original_independent_probes_passed": 5,
+        "independent_R47_closure_passed": true,
+        "actual_source_identity_request_wire_frozen": true,
+        "database_witness_and_permissions_plan_frozen": true,
+        "full_executable_binding_complete": false,
+        "live_case_passed": false,
+        "new_budget_approved": false,
+        "model_calls": 0,
+        "supplier_calls": 0,
+        "production_changed": false
+      },
+      "readiness_receipt": "HKNA/update_report/assets/ai-beta-r3-readiness-20261129/readiness.json",
+      "independent_review": {
+        "status": "passed_R47_01_closed_private_candidate_scope",
+        "report": "HKNA/docs/suggestion/suggest48.md",
+        "receipt": "HKNA/update_report/assets/ai-beta-r47-independent-review-20261130/review-summary.json",
+        "candidate_independent_review_passed": true,
+        "paid_execution_allowed": false
+      },
+      "independent_review_history": [
+        {
+          "status": "partial_pass_R47_01_pending",
+          "report": "HKNA/docs/suggestion/suggest47.md",
+          "receipt": "HKNA/update_report/assets/ai-beta-r3-independent-review-20261130/review-summary.json",
+          "paid_execution_allowed": false
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "status": "not_started",
+      "title": "完成生产执行域",
+      "deliverables": [
+        "接认证、worker、配额和持久费用状态",
+        "验证并发、取消、402与未知费用停调"
+      ],
+      "exit_criteria": [
+        "同键仅一次派发",
+        "跨owner拒绝；未知不盲重发"
+      ],
+      "owner_role": "后端/AI",
+      "depends_on": [
+        3
+      ],
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "round": 5,
+      "status": "not_started",
+      "title": "完成用户页面",
+      "deliverables": [
+        "接现有入口和聊天页、来源与时间状态",
+        "限制推荐和未开放功能路由"
+      ],
+      "exit_criteria": [
+        "390px和桌面真实交互可用",
+        "没有遮挡、死入口或错误能力声明"
+      ],
+      "owner_role": "前端/后端",
+      "depends_on": [
+        4
+      ],
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "round": 6,
+      "status": "not_started",
+      "title": "部署预发布候选",
+      "deliverables": [
+        "正式迁移、最小权限、候选镜像与回切",
+        "真实Google登录和旧功能兼容"
+      ],
+      "exit_criteria": [
+        "真实环境结构及认证下运行",
+        "迁移/版本guard/回切演练通过"
+      ],
+      "owner_role": "后端/发布",
+      "depends_on": [
+        5
+      ],
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "round": 7,
+      "status": "not_started",
+      "title": "完成发布验收",
+      "deliverables": [
+        "冻结候选并运行50项Beta及原120留证",
+        "真实来源模型内容审阅、权限与负载验证"
+      ],
+      "exit_criteria": [
+        "首发50项全通过及12条真实来源模型交付",
+        "范围外能力不可执行；硬错误0且有证据"
+      ],
+      "owner_role": "验收/前后端/AI",
+      "depends_on": [
+        6
+      ],
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "round": 8,
+      "status": "not_started",
+      "title": "生产小范围灰度",
+      "deliverables": [
+        "部署合格候选并仅向名单用户开放",
+        "启用告警、配额、总开关和回切"
+      ],
+      "exit_criteria": [
+        "正式网址与真实账号可用",
+        "真实数据和模型请求有回执且无关键错误"
+      ],
+      "owner_role": "发布/后端",
+      "depends_on": [
+        7
+      ],
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "round": 9,
+      "status": "not_started",
+      "title": "连续交易日观察及修复",
+      "deliverables": [
+        "留存两个真实交易日、盘中/收盘展示证据",
+        "修复灰度问题并保留版本一致性"
+      ],
+      "exit_criteria": [
+        "两日数据/日期/单位正确",
+        "历史可回读；未冒充实时；监控/限额/回切有效"
+      ],
+      "owner_role": "数据/发布/验收",
+      "depends_on": [
+        8
+      ],
+      "actual_evidence": [],
+      "actual_result": null
+    },
+    {
+      "round": 10,
+      "status": "not_started",
+      "title": "正式开放Beta",
+      "deliverables": [
+        "按已验证能力公开开放",
+        "完成smoke、版本与运营交接"
+      ],
+      "exit_criteria": [
+        "正式URL、启用时点与候选清单",
+        "真实用户流程与回切记录可读；非仅内部预览"
+      ],
+      "owner_role": "发布/产品",
+      "depends_on": [
+        9
+      ],
+      "actual_evidence": [],
+      "actual_result": null
+    }
+  ],
+  "development_rounds_delivered": 7,
+  "independently_passed_rounds": 0,
+  "remaining_development_rounds": 3,
+  "development_rounds_consumed": 7,
+  "can_enter_next_round": false,
+  "blocking_round_objective": 3,
+  "counter_note": "第7次开发交付修复R47-01，原113+原5反例+新增14共132项通过，待独立关闭；同批只读重验服务器实际来源并固定请求/wire、数据库见证和未执行权限草案。无新增取数、模型或生产部署。累计7次、剩3次；后续同包复验及获批执行无新代码不另计开发交付。",
+  "can_enter_R3_paid_validation": false,
+  "next_development_delivery_priority": "No R47 repair or preparation-only development delivery: complete the existing frozen case external-processing basis, paid-project credential binding, exact new budget and window. Only after exact approval and actual target checks use the same independently passed package for one countTokens/generation and replay; no new source fetch or old allowance reuse.",
+  "current_executor_package": {
+    "path": "HKNA/update_report/assets/ai-beta-r2-finalization-20261129/r2-personal-executor-v2.tar.gz",
+    "package_sha256": "f8f8a9b4262183e95ba9ebccaf9bca708ee9d5872c35ae96f5dc2c8db8cdab4a",
+    "executor_sha256": "58bc9dba7b12c529a08c7a55b17fbdb497d65ee580d4c0ad4d7e61bd3380dbce",
+    "status": "independently_passed_personal_candidate_actual_seven_request_validation_passed",
+    "uploaded": true,
+    "linux_local_validation_passed": true,
+    "target_server_validated": true,
+    "target_server_validation_scope": "private_personal_real_source_and_deterministic_asgi_readback_only",
+    "target_existing_image_id": "sha256:b3c1c9ec80618e3139bd696bc6666b26578f210053993b9ab3b78bb759c42e05",
+    "same_image_as_original_review": false,
+    "new_runtime_combination_independently_accepted": true,
+    "actual_source_execution_authorized": false,
+    "manifest_sha256": "d9dea72144c514677bc4b1cac04507d14c55bad53a04a6fff28265344e73aa14",
+    "original_approved_package_preserved": true,
+    "source_execution_authorization_status": "consumed_exact_seven_slots_task_stopped_no_further_dispatch",
+    "completed_execution_was_authorized": true
+  },
+  "additional_development_deliveries": [
+    {
+      "delivery_number": 3,
+      "addresses_round_goal": 2,
+      "kind": "R42-01 fixed executor remediation",
+      "status": "independently_passed_package_repair_scope",
+      "source_and_model_stage_started": false,
+      "summary": "HKNA/update_report/assets/ai-beta-r42-package-fix-20261129/summary.json",
+      "independent_review": "HKNA/docs/suggestion/suggest43.md"
+    },
+    {
+      "delivery_number": 4,
+      "addresses_round_goal": 2,
+      "kind": "target existing runtime supplemental acceptance and finite review preparation",
+      "status": "joint_target_evidence_review_passed_final_source_materials_pending",
+      "source_and_model_stage_started": false,
+      "summary": "HKNA/update_report/assets/ai-beta-target-preparation-20261129/target-supplemental-receipt.json",
+      "report": "HKNA/update_report/update_316.md",
+      "real_supplier_calls": 0,
+      "model_calls": 0,
+      "production_changed": false,
+      "independent_report": "HKNA/docs/suggestion/suggest44.md"
+    },
+    {
+      "delivery_number": 5,
+      "addresses_round_goal": 2,
+      "kind": "explicit personal noncommercial purpose, scoped-role plans and final finite objects",
+      "status": "independently_passed_personal_candidate_approved_operations_completed",
+      "summary": "HKNA/update_report/assets/ai-beta-r2-finalization-20261129/final-receipt.json",
+      "report": "HKNA/update_report/update_318.md",
+      "real_supplier_calls": 0,
+      "model_calls": 0,
+      "production_changed": false,
+      "independent_report": "HKNA/docs/suggestion/suggest45.md",
+      "subsequent_operations_receipt": "HKNA/update_report/assets/ai-beta-personal-independent-review-20261129/execution-acceptance.json"
+    },
+    {
+      "delivery_number": 6,
+      "addresses_round_goal": 3,
+      "kind": "private model use gate, restricted target single-case budget and shared runtime wiring",
+      "status": "locally_tested_not_independently_reviewed_no_live_call",
+      "summary": "HKNA/update_report/assets/ai-beta-r3-wiring-20261129/summary.json",
+      "report": "HKNA/update_report/update_320.md",
+      "real_supplier_calls": 0,
+      "model_calls": 0,
+      "production_changed": false
+    },
+    {
+      "delivery_number": 7,
+      "addresses_round_goal": 3,
+      "kind": "R47 terminal usage-link protection, replay accounting and actual private source freeze",
+      "status": "independently_passed_R47_closed_actual_exact_model_approval_pending",
+      "summary": "HKNA/update_report/assets/ai-beta-r47-fix-20261130/summary.json",
+      "report": "HKNA/update_report/update_322.md",
+      "real_supplier_calls": 0,
+      "model_calls": 0,
+      "production_changed": false,
+      "server_readonly_source_preparation": true,
+      "independent_report": "HKNA/docs/suggestion/suggest48.md",
+      "independent_review_receipt": "HKNA/update_report/assets/ai-beta-r47-independent-review-20261130/review-summary.json"
+    }
+  ],
+  "can_prepare_target_source_environment": true,
+  "previous_jointly_reviewed_executor_package": {
+    "path": "HKNA/update_report/assets/ai-beta-r42-package-fix-20261129/r2-executor-r42.tar.gz",
+    "package_sha256": "10dba80fc8b3dd5406ff6ae629261e82ec9ae5351409d2aff3b7e5065b2eac3d",
+    "executor_sha256": "d8e6309f63095bdc99ea33c542c9517dd7b82603de256413b9b894d6960dde8c",
+    "status": "original_package_target_supplemental_joint_review_passed_suggest44",
+    "uploaded": true,
+    "linux_local_validation_passed": true,
+    "target_server_validated": true,
+    "retired_previous_package_sha256": "25b9151175fbf90e1ee4195d5a470d4b5e949a5bea8d378d10f0a09e8c58496d",
+    "target_server_validation_scope": "synthetic_isolation_only_no_supplier_or_model",
+    "target_existing_image_id": "sha256:b3c1c9ec80618e3139bd696bc6666b26578f210053993b9ab3b78bb759c42e05",
+    "same_image_as_original_review": false,
+    "new_runtime_combination_independently_accepted": true,
+    "actual_source_execution_authorized": false,
+    "target_supplemental_receipt": "HKNA/update_report/assets/ai-beta-target-preparation-20261129/target-supplemental-receipt.json",
+    "joint_review": "HKNA/docs/suggestion/suggest44.md"
+  },
+  "R2_execution_use_scope": {
+    "scope": "private_personal_validation",
+    "user_explicitly_confirmed": true,
+    "commercial_use": false,
+    "public_or_other_user_display": false,
+    "future_multi_account_permission_separate": true
+  },
+  "conditional_finite_operation": {
+    "updated_at": "2026-11-30T04:02:37.753068+00:00",
+    "phase": "completed_private_real_capture_readback_and_task_stop",
+    "independent_report": "HKNA/docs/suggestion/suggest45.md",
+    "review_receipt": "HKNA/update_report/assets/ai-beta-personal-independent-review-20261129/independent-review.json",
+    "candidate_independent_review_passed": true,
+    "scoped_regression_tests": 145,
+    "isolated_permission_checks": 27,
+    "restricted_positive_flow": true,
+    "actual_target_role_checks": 49,
+    "approved_exact_ddl_installed": true,
+    "actual_distinct_scoped_connections_verified": true,
+    "original_twenty_verified_unchanged": true,
+    "conditional_policy_registered": true,
+    "manifest_sha256": "d9dea72144c514677bc4b1cac04507d14c55bad53a04a6fff28265344e73aa14",
+    "window_start_utc": "2026-11-30T04:00:00+00:00",
+    "window_end_utc": "2026-11-30T04:15:00+00:00",
+    "source_api_calls_by_this_operation_so_far": 7,
+    "model_calls": 0,
+    "production_deployed": false,
+    "website_display_allowed": false,
+    "operational_development_delivery_delta": 0,
+    "remaining_development_deliveries": 5,
+    "original_approval_request_unchanged": true,
+    "real_private_source_validation_passed": true,
+    "real_entities_verified": 5,
+    "snapshots_verified": 5,
+    "answers_json_evidence_sse_verified": 5,
+    "task_stopped": true,
+    "shared_total_requests": 27,
+    "original_twenty_and_outcomes_unchanged": true,
+    "failed_recorded": 0,
+    "unknown_or_unsettled": 0,
+    "execution_acceptance_receipt": "HKNA/update_report/assets/ai-beta-personal-independent-review-20261129/execution-acceptance.json"
+  },
+  "can_continue_offline_development": true,
+  "R3_preparation_receipt": "HKNA/update_report/assets/ai-beta-r3-readiness-20261129/readiness.json",
+  "R3_candidate_package": {
+    "path": "HKNA/update_report/assets/ai-beta-r47-fix-20261130/r3-r47-executor-v2.tar.gz",
+    "package_sha256": "d69cbfe6a2302d2cce3cc8396d08cd532cd2a03ce4f9668e09684912d7d2b7a8",
+    "executor_sha256": "4bb34ca193a0dc5e12e19f6af6ca059ec823ec4be02d08c51af1d2168ca144a1",
+    "status": "R47_fix_local_regression_passed_pending_independent_closure",
+    "uploaded": false,
+    "target_server_validated": false,
+    "independently_reviewed": false,
+    "server_actual_source_preparation_only": true
+  },
+  "R47_independent_review": {
+    "report": "HKNA/docs/suggestion/suggest47.md",
+    "original_status": "partial_pass_P2_R47_01",
+    "development_fix_summary": "HKNA/update_report/assets/ai-beta-r47-fix-20261130/summary.json",
+    "independent_fix_closure": false
+  },
+  "current_r3_executor_package": {
+    "path": "HKNA/update_report/assets/ai-beta-r47-fix-20261130/r3-r47-executor-v2.tar.gz",
+    "package_sha256": "d69cbfe6a2302d2cce3cc8396d08cd532cd2a03ce4f9668e09684912d7d2b7a8",
+    "executor_sha256": "4bb34ca193a0dc5e12e19f6af6ca059ec823ec4be02d08c51af1d2168ca144a1",
+    "candidate_independent_review_passed": true,
+    "uploaded": false,
+    "target_runtime_validated": false,
+    "paid_execution_allowed": false,
+    "independent_review_receipt": "HKNA/update_report/assets/ai-beta-r47-independent-review-20261130/review-summary.json"
+  }
+}
